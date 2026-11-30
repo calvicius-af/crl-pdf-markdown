@@ -3,7 +3,9 @@
 Corre o fluxo que a pessoa usa, sem rede e com os modelos locais: converter,
 reauditar, OCR dirigido a uma página, marcar falso alarme na janela de
 revisão, corrigir com o PDF ao lado, aprovar um a um e em lote, entregar e
-exportar uma cópia de revisão. A pasta de saída imita a da estação (nome
+exportar uma cópia de revisão. Antes disso, nomeia um PDF no esquema crl2026
+numa árvore RNC com o nome da pasta sincronizada e escreve o ficheiro de
+metadados para o SharePoint. A pasta de saída imita a da estação (nome
 longo, acentos e espaços), para que as subpastas de auditoria passem os 260
 caracteres do Windows.
 
@@ -19,6 +21,36 @@ from pathlib import Path
 
 ESTACAO = ('eSocial/Centro de Relações Laborais - Negociação Coletiva/'
            'RNC_Dados_2026 - Cópia/2_processamento/texto')
+RAIZ_RNC = ESTACAO.rsplit('/', 2)[0]
+ENTRADA_ENSAIO = {"chave": "2026/31/ensaio", "ano": 2026, "num_bte": 31, "id_dgert": "377/2026",
+                  "tipo": "CCT", "familia": "convencao", "cod_irct": "27251",
+                  "outorgantes": "ACRAL;CESP - Sindicato dos Trabalhadores"}
+
+
+def nomear(pdf: Path, out: Path) -> dict:
+    """Nomeia um PDF no esquema crl2026 e escreve os metadados SharePoint."""
+    from . import metadados, nomeacao
+    from .caminhos import display, longpath
+    from .naming import execute_records, key
+    from .recolha import Registo, sha256_ficheiro
+    from .workspace import initialize
+    root = initialize(out / RAIZ_RNC)
+    item = {**ENTRADA_ENSAIO, "descarga": {"estado": "descarregado", "caminho": str(pdf),
+                                          "sha256": sha256_ficheiro(pdf)}}
+    registo = Registo(out / 'registo_recolha.jsonl', {item["chave"]: item})
+    registo.guardar()
+    tabela = {key(s): s for s in ("ACRAL", "CESP")}
+    resultado = execute_records(registo, root, tabela, {}, apply=True)[0]
+    nome = resultado.get("nome") or ""
+    if resultado.get("estado") != "nomeado" or nomeacao.esquema_do_nome(nome) != "crl2026":
+        raise RuntimeError(f'Nomeação crl2026 falhou: {resultado}')
+    copias = list(longpath(root / '1_fontes/irct').rglob('*.pdf'))
+    if [p.stem for p in copias] != [nome]:
+        raise RuntimeError(f'PDF nomeado não encontrado na pasta plana: {copias}')
+    if not longpath(root / metadados.FICHEIRO).is_file():
+        raise RuntimeError('O ficheiro de metadados SharePoint não foi escrito.')
+    return {'nome': nome, 'comprimento_nome': len(nome),
+            'caminho_pdf': len(display(copias[0]))}
 
 
 def _wait(root, view, seconds=900):
@@ -76,6 +108,7 @@ def check(pdfs: Path, out: Path, *, models=None, steps=None, converter=None, ocr
     from .pipeline import Options, run
     output = out / ESTACAO
     deepest = 0
+    step('nomeacao_crl2026', **nomear(sorted(Path(pdfs).glob('*.pdf'))[0], out))
 
     reports = run(pdfs, output, Options(models=models, offline=True), converter_factory=factory,
                   converter=converter, progress=lambda _line: None)

@@ -3,9 +3,10 @@
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
-A versão **0.4.0rc4**, em preparação, corrige os caminhos longos das pastas
-sincronizadas e pode ser aplicada a uma instalação 0.4.0rc3 com um pacote de
-atualização, sem reinstalar. O estado da construção está no
+A versão **0.4.0rc5**, em preparação, junta a correção dos caminhos longos das
+pastas sincronizadas (0.4.0rc4) à convenção de nomes curta crl2026, com pastas
+planas e o ficheiro de metadados para o SharePoint. Pode ser aplicada a uma
+instalação 0.4.0rc3 ou 0.4.0rc4 com um pacote de atualização, sem reinstalar. O estado da construção está no
 [PR do candidato](https://github.com/calvicius-af/crl-pdf-markdown/pull/20).
 A entrega oficial depende da construção e do
 [ensaio de aceitação numa estação CRL](docs/desenvolvimento/distribuicao-windows.md).
@@ -81,7 +82,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc4**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc5**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.

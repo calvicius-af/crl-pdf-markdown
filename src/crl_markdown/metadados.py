@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from . import nomeacao
+from .caminhos import like, longpath
 
 FICHEIRO = Path("0_gestao/catalogo/metadados_sharepoint.xlsx")
 TABELA = "IRCT"
@@ -68,7 +69,8 @@ def escrever(caminho: Path, linhas: list[dict]) -> Path:
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.table import Table, TableStyleInfo
 
-    caminho = Path(caminho)
+    pedido = Path(caminho)
+    caminho = longpath(pedido)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     livro = Workbook()
     folha = livro.active
@@ -93,5 +95,5 @@ def escrever(caminho: Path, linhas: list[dict]) -> Path:
         temporario.replace(caminho)
     finally:
         temporario.unlink(missing_ok=True)
-    return caminho
+    return like(caminho, pedido)
 

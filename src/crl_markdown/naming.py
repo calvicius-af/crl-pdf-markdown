@@ -11,6 +11,7 @@ from io import StringIO
 from pathlib import Path
 
 from . import ambito, metadados, nomeacao, tipologias
+from .caminhos import longpath
 from .pipeline import atomic_write
 from .recolha import Registo, sha256_ficheiro
 
@@ -61,6 +62,9 @@ def _csv(rows, fields=None):
 
 
 def _copy_verified(source, destination, digest):
+    # Forma estendida só para as operações em disco: a pasta sincronizada do
+    # SharePoint já é longa e o nome temporário acrescenta cerca de 20 caracteres.
+    source, destination = longpath(source), longpath(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, path = tempfile.mkstemp(prefix="." + destination.name + ".", suffix=".part",
                                 dir=destination.parent)

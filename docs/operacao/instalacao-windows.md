@@ -70,7 +70,11 @@ na pasta da aplicação.
 
 As pastas sincronizadas do SharePoint têm nomes longos e as subpastas de
 auditoria ultrapassam os 260 caracteres que o Windows aceita por omissão. A
-partir da 0.4.0rc4 a aplicação usa caminhos estendidos em todas as operações.
+partir da 0.4.0rc4 a aplicação usa caminhos estendidos em todas as operações;
+a 0.4.0rc5 alarga-os à nomeação dos PDF e ao ficheiro de metadados. A partir da
+0.4.0rc5 os nomes seguem o esquema crl2026 (até 63 caracteres) em pastas sem
+subpastas de âmbito. Os PDF já nomeados no esquema anterior mantêm o nome; para
+um ensaio, use uma pasta RNC nova.
 Se aparecer o código `CRL-CAMINHO-LONGO`, escolha uma pasta de saída mais
 curta (por exemplo `C:\CRL\texto`) e entregue o relatório ao apoio.
 
