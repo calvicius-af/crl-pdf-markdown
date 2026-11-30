@@ -143,10 +143,29 @@ def _recolhido(tmp_path, linhas=LINHAS):
     return registo
 
 
-def test_nomear_arruma_por_familia_e_ambito(tmp_path):
+def test_nomear_arruma_em_pastas_planas_no_esquema_crl2026(tmp_path):
     registo = _recolhido(tmp_path)
     destino = tmp_path / "bte"
     resumo = nomear(registo, destino, aplicar=True, tabela=TABELA, aceitar_heuristicas=True)
+    assert resumo["problemas"] == []
+    escritos = sorted(p.relative_to(destino).as_posix() for p in destino.rglob("*.pdf"))
+    assert escritos == [
+        "bte_2026/acordaos/2026_31_P_J_404_027251_ACRAL-CESP.pdf",
+        "bte_2026/acordos_adesao/2026_31_P_D_402_027251_377-2026_ALGRET-CESP.pdf",
+        "bte_2026/acordos_adesao/2026_31_P_D_405_027251_377-2026_SULRET-CESP.pdf",
+        "bte_2026/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf",
+        "bte_2026/convencoes/2026_31_S_C_382_047252_EmpresaMetropolitana-SINTAP.pdf",
+        "bte_2026/portarias_extensao/2026_31_P_E_401_027251_377-2026_ACRAL-CESP.pdf",
+    ]
+    resumo = nomear(registo, destino, aplicar=True, tabela=TABELA, aceitar_heuristicas=True)
+    assert resumo["por_estado"] == {"ja_existente": 6}
+
+
+def test_nomear_arruma_por_familia_e_ambito_no_esquema_adr0022(tmp_path):
+    registo = _recolhido(tmp_path)
+    destino = tmp_path / "bte"
+    resumo = nomear(registo, destino, aplicar=True, tabela=TABELA, aceitar_heuristicas=True,
+                    scheme="adr0022")
     assert resumo["problemas"] == []
     escritos = sorted(p.relative_to(destino).as_posix() for p in destino.rglob("*.pdf"))
     assert escritos == [
@@ -158,7 +177,8 @@ def test_nomear_arruma_por_familia_e_ambito(tmp_path):
         "bte_2026/portarias_extensao/2026_BTE_31_PE_401_0452-2025_27251_ACRAL-CESP.pdf",
     ]
     # repetir não escreve nada de novo nem muda nomes
-    resumo = nomear(registo, destino, aplicar=True, tabela=TABELA, aceitar_heuristicas=True)
+    resumo = nomear(registo, destino, aplicar=True, tabela=TABELA, aceitar_heuristicas=True,
+                    scheme="adr0022")
     assert resumo["por_estado"] == {"ja_existente": 6}
 
 
@@ -179,7 +199,7 @@ def test_nome_atribuido_nao_muda(tmp_path):
     resumo = nomear(registo, destino, aplicar=True, tabela=outra)
     assert resumo["por_estado"] == {"ja_existente": 1}
     assert len(list(destino.rglob("*.pdf"))) == 1
-    assert next(destino.rglob("*.pdf")).name.endswith("ACRAL-CESP+1.pdf")
+    assert next(destino.rglob("*.pdf")).name.endswith("ACRAL-CESP.pdf")
     assert resumo["informacoes"]
 
 
@@ -198,7 +218,7 @@ def test_collect_nomeia_automaticamente(tmp_path, monkeypatch, capsys):
     saida = capsys.readouterr().out
     assert "nomeado: 1" in saida
     nomeados = list((tmp_path / "data" / "raw" / "bte").rglob("*.pdf"))
-    assert [p.name for p in nomeados] == ["2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+1.pdf"]
+    assert [p.name for p in nomeados] == ["2026_31_P_C_377_027251_ACRAL-CESP.pdf"]
     # Registo persistido com o nome, e válido para a próxima leitura.
     registo = Registo.carregar(tmp_path / "data" / "registo" / "registo_bte.jsonl")
     entrada = next(iter(registo.entradas.values()))
@@ -232,7 +252,7 @@ def test_collect_usa_o_vocabulario_de_ambitos_do_pacote(tmp_path, monkeypatch, c
     assert "nomeado: 1" in capsys.readouterr().out
     nomeados = [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("data/raw/bte/**/*.pdf")]
     assert nomeados == [
-        "data/raw/bte/bte_2026/convencoes/SPE/2026_BTE_31_SPE_390_AE_47300_EPAL-SINDEL.pdf"
+        "data/raw/bte/bte_2026/convencoes/2026_31_S_C_390_047300_EPAL-SINDEL.pdf"
     ]
 
 
@@ -285,14 +305,14 @@ def test_siglas_adivinhadas_ficam_num_ficheiro_para_rever(tmp_path, monkeypatch,
     novas = tmp_path / "data" / "registo" / "siglas_novas.csv"
     assert "RefinariaExemplar;Refinaria Exemplar, SA;" in novas.read_text("utf-8-sig")
     assert [p.name for p in tmp_path.rglob("data/raw/bte/**/*.pdf")] == [
-        "2026_BTE_31_PRI_386_AE-ALT_46748_RefinariaExemplar-SITESE.pdf"
+        "2026_31_P_C_386_046748_RefinariaExemplar-SITESE.pdf"
     ]
 
     # A sigla revista fica disponível, mas não renomeia uma identidade atribuída.
     (tmp_path / "siglas.csv").write_bytes("nome;sigla\nRefinaria Exemplar, SA;REFEX\n".encode("cp1252"))
     assert main(argumentos) == 0
     assert [p.name for p in tmp_path.rglob("data/raw/bte/**/*.pdf")] == [
-        "2026_BTE_31_PRI_386_AE-ALT_46748_RefinariaExemplar-SITESE.pdf"
+        "2026_31_P_C_386_046748_RefinariaExemplar-SITESE.pdf"
     ]
     assert not pendentes.exists()
 

@@ -27,7 +27,7 @@ def main(argv=None):
     naming.add_argument("--registo", type=Path)
     naming.add_argument("--siglas", type=Path)
     naming.add_argument("--ambitos", type=Path)
-    naming.add_argument("--esquema", choices=["adr0022", "v4"], default="adr0022")
+    naming.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     naming.add_argument("--aplicar", action="store_true")
     preparation = commands.add_parser(
         "prepare-comparisons",
