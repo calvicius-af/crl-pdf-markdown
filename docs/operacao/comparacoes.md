@@ -20,7 +20,7 @@ O primeiro comando só simula. Com `--aplicar`:
 
 1. para cada convenção cujo título indica «Revisão global», é criada a pasta
    `3_analise/comparacoes/<nome do ficheiro original>/`, por exemplo
-   `2026_BTE_01_PRI_016_ACT_17203_BRISA-SETACCOP+12/`;
+   `2026_31_P_C_377_027251_ACRAL-CESP/`;
 2. o PDF actual é copiado para essa pasta, com o mesmo nome, verificado pelo
    SHA-256;
 3. é escrito `3_analise/comparacoes/pendentes.csv`, com uma linha por convenção.
@@ -48,7 +48,7 @@ A coluna `observacoes` é da equipa e é conservada quando o ficheiro é refeito
 
 ```powershell
 .venv\Scripts\python.exe -m crl_markdown compare --workspace C:\Dados\RNC_Dados_2026
-.venv\Scripts\python.exe -m crl_markdown compare --workspace C:\Dados\RNC_Dados_2026 --pasta 2026_BTE_01_PRI_016_ACT_17203_BRISA-SETACCOP+12 --anterior C:\caminho\outra_versao.pdf
+.venv\Scripts\python.exe -m crl_markdown compare --workspace C:\Dados\RNC_Dados_2026 --pasta 2026_31_P_C_377_027251_ACRAL-CESP --anterior C:\caminho\outra_versao.pdf
 ```
 
 Sem `--pasta`, são comparadas todas as pastas que têm a versão anterior. Uma

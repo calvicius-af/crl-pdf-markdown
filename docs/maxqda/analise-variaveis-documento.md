@@ -4,6 +4,10 @@ Estado: proposta para validação, sem implementação. Data: 2026-11-24.
 As decisões de 2026-11-25 e a tipologia com o índice real estão em
 [tipologia-e-exemplos.md](tipologia-e-exemplos.md), que prevalece em caso de divergência.
 
+Nota (30/11/2026): os nomes RNC desta análise seguem o esquema ADR-0022, em vigor quando
+foi escrita. O esquema atual é o `crl2026`, em vigor desde 30/11/2026. Ver
+[organização das pastas no SharePoint](../README_Organizacao_pastas_sharepoint.md).
+
 ## 1. Objetivo e contexto
 
 A aplicação `crl-pdf-markdown` já recolhe os PDF do BTE a partir dos índices da DGERT
@@ -174,6 +178,10 @@ tabela da equipa. Os restantes ficam `por_confirmar` numa folha de revisão e n�
 XLSX nem na pasta de importação. Critério: o nome não pode mudar depois da codificação.
 Se a confirmação manual for demasiado pesada, a opção B é a alternativa segura.
 
+Nota (30/11/2026): o nome adotado é o do esquema `crl2026`, sem o tipo de documento nem o
+sufixo `+N`. O CCT 377/2026 passa a `2026_31_P_C_377_027251_ACRAL-CESP`. Ver
+[organização das pastas no SharePoint](../README_Organizacao_pastas_sharepoint.md).
+
 ### 4.2 Grupo do documento
 
 Proposta: um grupo por ano e família, por exemplo `Convencoes_2026`, `Extensoes_2026`,
@@ -199,6 +207,8 @@ aderido). Permitem distinguir casos que `SubTipo_conv_Reg` agrega.
 
 Os exemplos de 2026 vêm do BTE 31/2026 usado nos testes. Os campos que dependem de
 tabelas da equipa estão marcados com `[tabela]`; os que ainda não sei obter, com `[?]`.
+Os nomes seguem o esquema ADR-0022; no esquema atual, `crl2026`, o CCT 377/2026 é
+`2026_31_P_C_377_027251_ACRAL-CESP`.
 
 ### 5.1 Convenções: primeira convenção e revisão global
 
