@@ -134,11 +134,11 @@ def test_preview_preserves_assigned_identity_registry_and_catalog_notes(tmp_path
     assert records.caminho.read_bytes() == before
     result = execute_records(records, root, {**table, key("ACRAL"): "NOVO"}, {}, apply=False)
     assert result[0]["estado"] == "nomeado"
-    assert result[0]["nome_proposto"].endswith("NOVO-CESP+3")
+    assert result[0]["nome_proposto"].endswith("NOVO-CESP")
     assert records.caminho.read_bytes() == before
     catalog = root / "0_gestao/catalogo/catalogo_irct_2026.csv"
     row = next(csv.DictReader(catalog.open(encoding="utf-8"), delimiter=";"))
-    assert row["nome_canonico"].endswith("ACRAL-CESP+3")
+    assert row["nome_canonico"].endswith("ACRAL-CESP")
     assert row["estado_nomeacao"] == "nomeado"
     assert row["estado_proposta"] == "nomeado"
 

@@ -21,8 +21,8 @@ FOLDERS = (
     "0_gestao/roteiro", "0_gestao/livro_codigos", "0_gestao/catalogo",
     "0_gestao/vocabularios", "0_gestao/atas", "0_gestao/procedimentos",
     "1_fontes/indices_bte", "1_fontes/bte_completo", "1_fontes/externas",
-    "1_fontes/irct/convencoes/PRI", "1_fontes/irct/convencoes/SPE",
-    "1_fontes/irct/convencoes/APU", "1_fontes/irct/portarias_extensao",
+    # Pastas planas por família desde 30/11/2026: o âmbito está no nome (crl2026).
+    "1_fontes/irct/convencoes", "1_fontes/irct/portarias_extensao",
     "1_fontes/irct/acordos_adesao", "1_fontes/irct/acordaos",
     "1_fontes/irct/cessacoes_vigencia", "1_fontes/irct/avisos",
     "2_processamento/texto", "2_processamento/validacao", "2_processamento/recolha_original",

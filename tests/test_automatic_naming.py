@@ -32,7 +32,9 @@ def test_supplied_index_organizes_all_documents_without_confirmation(tmp_path):
     assert len(files) == 411
     assert all(sha256_ficheiro(p) == sha256_ficheiro(source) for p in files)
     assert all(len(p.stem) <= 63 for p in files)
-    assert len(list((workspace / "1_fontes/irct/convencoes/APU").glob("*.pdf"))) == 55
+    conventions = list((workspace / "1_fontes/irct/convencoes").glob("*.pdf"))
+    assert sum("_A_C_" in p.name for p in conventions) == 55  # pasta plana; âmbito no nome
+    assert not any(p.is_dir() for p in (workspace / "1_fontes/irct/convencoes").iterdir())
     assert len(list((workspace / "1_fontes/irct/cessacoes_vigencia").glob("*.pdf"))) == 2
     assert len(list((workspace / "1_fontes/irct/portarias_extensao").glob("*.pdf"))) == 110
     assert len(list((workspace / "1_fontes/irct/acordos_adesao").glob("*.pdf"))) == 9
@@ -46,7 +48,17 @@ def test_supplied_index_organizes_all_documents_without_confirmation(tmp_path):
     portaria = next(r for r in rows if r["chave"] == "2026/1/00050006")
     assert portaria["portaria_dr"] == "Portaria n.º 457/2025/1"
     assert portaria["data_publicacao_dr"] == "2025-12-22"
-    assert "_0457-2025-1_" in portaria["nome_canonico"]
+    # A portaria 1/2026 estende a versão 193/2025 da convenção 27157.
+    assert portaria["nome_canonico"] == "2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB"
+    from openpyxl import load_workbook
+    sheet = load_workbook(workspace / "0_gestao/catalogo/metadados_sharepoint.xlsx").active
+    assert list(sheet.tables) == ["IRCT"] and sheet.max_row == 412
+    header = [c.value for c in sheet[1]]
+    row = next(dict(zip(header, (c.value for c in r))) for r in sheet.iter_rows(min_row=2)
+               if r[1].value == portaria["nome_canonico"])
+    assert row["Chave do ficheiro"] == "2026_01_P_E_001"
+    assert row["Obra"] == "027157" and row["Versão abrangida"] == "193-2025"
+    assert row["Família"] == "extensão" and row["Tipo de documento"] == "PE"
     names_before = {e["chave"]: e.get("nomeacao", {}).get("nome") for e in entries}
     repeated = execute_records(registry, workspace, table, apply=True)
     assert Counter(r["estado"] for r in repeated) == {"nomeado": 411}

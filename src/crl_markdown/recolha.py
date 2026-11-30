@@ -749,7 +749,7 @@ def add_arguments(p):
     p.add_argument("--destino", default=str(DESTINO_OMISSAO))
     p.add_argument("--registo", default=str(REGISTO_OMISSAO))
     p.add_argument("--workspace", type=Path, help="Raiz RNC_Dados_AAAA")
-    p.add_argument("--esquema", choices=["adr0022", "v4"], default="adr0022")
+    p.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     p.add_argument(
         "--familias",
         default=",".join(FAMILIAS_POR_OMISSAO),
@@ -768,7 +768,7 @@ def add_arguments(p):
     p.add_argument(
         "--nomes",
         default=str(NOMES_OMISSAO),
-        help="pasta onde ficam os PDF com o nome do RNC (bte_ANO/convencoes/PRI/...)",
+        help="pasta onde ficam os PDF com o nome do RNC (bte_ANO/convencoes/...)",
     )
     p.add_argument(
         "--siglas",
@@ -857,7 +857,7 @@ def collect(args, *, progress_event=None):
         registo,
         workspace if workspace and Path(args.nomes) == NOMES_OMISSAO else Path(args.nomes),
         aplicar=True,
-        scheme=getattr(args, "esquema", "adr0022"),
+        scheme=getattr(args, "esquema", "crl2026"),
         workspace=bool(workspace and Path(args.nomes) == NOMES_OMISSAO),
         named_root=getattr(args, "named_root", None),
         progress_event=progress_event,

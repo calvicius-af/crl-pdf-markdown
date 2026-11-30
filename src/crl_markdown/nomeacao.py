@@ -1,20 +1,20 @@
-"""Nomeação dos documentos recolhidos no esquema de nomes do RNC (ADR-0022).
+"""Nomeação dos documentos recolhidos no esquema de nomes do RNC.
 
-Portado de crl-app-cct (cct/nomeacao.py, commit 5fd8ae8), só com o esquema
-obrigatório a partir do corpus de 2026; o esquema de 2025 e a migração do
-ADR-0016 ficam no projeto original. Corre offline e pode repetir-se: lê o
-registo da recolha, deriva as siglas dos outorgantes e copia cada PDF para
+Portado de crl-app-cct (cct/nomeacao.py, commit 5fd8ae8). Corre offline e pode
+repetir-se: lê o registo da recolha, deriva as siglas dos outorgantes e copia
+cada PDF para uma pasta plana da sua família. Esquema por omissão `crl2026`
+(30/11/2026, docs/README_Organizacao_pastas_sharepoint.md, secção 4):
 
-    data/raw/bte/bte_2026/convencoes/PRI/2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3.pdf
-    data/raw/bte/bte_2026/portarias_extensao/2026_BTE_01_PE_012_0452-2025_27251_ACRAL-CESP.pdf
-    data/raw/bte/bte_2026/acordos_adesao/2026_BTE_12_AA_412_27251_ABC-CESP.pdf
-    data/raw/bte/bte_2026/acordaos/2026_BTE_05_JUR_101_27251_ACRAL-CESP.pdf
+    bte_2026/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf
+    bte_2026/portarias_extensao/2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB.pdf
+    bte_2026/acordos_adesao/2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS.pdf
 
-Esquema: cabeça comum `{ANO}_BTE_{NN}_{X}_{SEQ}`, miolo próprio de cada família
-e cauda comum `{CODIRCT}_{SIGLA1}-{SIGLA2}[+N]`, até 63 caracteres (limite do
-MAXQDA). Um nome atribuído não muda. Relações exatas e rótulos documentais
-derivados não exigem confirmação; identidades ausentes, contraditórias ou
-explicitamente recusadas continuam `por_confirmar`.
+`{ANO}_{NN}_{ÂMBITO}_{FAMÍLIA}_{SEQ}_{OBRA}[_{VERSÃO}]_{SIGLA1}-{SIGLA2}`, até 63
+caracteres (limite do MAXQDA). Os esquemas `adr0022` (subpastas PRI/SPE/APU,
+`2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3`) e `v4` continuam disponíveis.
+Um nome atribuído não muda, nem quando o esquema muda. Relações exatas e
+rótulos documentais derivados não exigem confirmação; identidades ausentes,
+contraditórias ou explicitamente recusadas continuam `por_confirmar`.
 """
 
 import csv
@@ -32,7 +32,9 @@ SIGLAS_EQUIPA = Path("siglas.csv")
 # As siglas do registo de organizações da DGERT, versionadas com o código.
 SIGLAS_DGERT = Path(__file__).resolve().parent / "vocabularios" / "siglas_organizacoes.csv"
 SIGLAS_CONSOLIDADAS = Path(__file__).resolve().parent / "vocabularios" / "siglas.csv"
-ESQUEMAS = ("v4", "adr0022")
+ESQUEMAS = ("crl2026", "adr0022", "v4")
+# Esquema por omissão desde 30/11/2026 (docs/README_Organizacao_pastas_sharepoint.md, 4.1).
+ESQUEMA_POR_OMISSAO = "crl2026"
 
 MAX_SIGLAS = 2  # a primeira patronal e a primeira sindical; o resto em "+N"
 
@@ -798,6 +800,66 @@ def resolver_convencoes_base(entradas, regras=None) -> None:
                     e["data_publicacao_dr"] = date[1]
 
 
+# ------------------------------------------------------------- crl2026
+
+LETRA_AMBITO = {"PRI": "P", "SPE": "S", "APU": "A"}
+LETRA_FAMILIA = {"convencao": "C", "extensao": "E", "adesao": "D",
+                 "cessacao": "X", "acordao": "J", "aviso": "V"}
+# Atos que se aplicam a uma versão concreta da convenção: a referência dessa
+# versão (SEQ e ano da DGCP) entra no nome, para sobreviver à perda de metadados.
+FAMILIAS_COM_VERSAO = frozenset({"extensao", "adesao"})
+SUBTIPOS_COM_VERSAO = frozenset({"RECT", "DELI"})
+RE_REF_DGCP = re.compile(r"\.(\d+)/(\d{4})\b|\((\d+)/(\d{4})\)")
+
+
+def obra(codigo: str) -> str:
+    """Identificador da convenção no esquema crl2026.
+
+    `27251` → `027251`; `ACEP1-2026` → `EP001-2026`; `ACCE57-2025` → `CE057-2025`.
+    Outros identificadores ficam como estão."""
+    codigo = str(codigo).strip()
+    if re.fullmatch(r"\d+", codigo):
+        return f"{int(codigo):06d}"
+    m = re.fullmatch(r"AC(EP|CE)(\d+)-(\d{4})", codigo)
+    if m:
+        return f"{m[1]}{int(m[2]):03d}-{m[3]}"
+    return codigo
+
+
+def versoes_abrangidas(entrada: dict) -> list[tuple[int, int]]:
+    """`(seq, ano)` das publicações referidas em DocAlteradosPorEste e em vigor,
+    da mais recente para a mais antiga, sem repetidos."""
+    for campo in ("altera", "em_vigor"):  # o em vigor só quando a cadeia não refere nada
+        refs = {(int(a or c), int(b or d))
+                for a, b, c, d in RE_REF_DGCP.findall(str(entrada.get(campo) or ""))}
+        if refs:
+            return sorted(refs, key=lambda r: (r[1], r[0]), reverse=True)
+    return []
+
+
+RE_NOME_CRL2026 = re.compile(r"^\d{4}_\d{2}_[PSA]_[CEDXJV]_\d{3}_")
+
+
+def esquema_do_nome(nome: str) -> str:
+    """`crl2026` se o nome segue esse esquema; `anterior` nos restantes casos."""
+    return "crl2026" if RE_NOME_CRL2026.match(str(nome or "")) else "anterior"
+
+
+def leva_versao(familia_doc: str, tipo: str) -> bool:
+    return familia_doc in FAMILIAS_COM_VERSAO or (
+        familia_doc == "convencao" and bool(SUBTIPOS_COM_VERSAO & set(tipo.split("-")[1:])))
+
+
+def completa_ou_parcial(entrada: dict) -> str:
+    """C quando a publicação traz o texto integral; P nos restantes casos."""
+    tipo = tipo_normalizado(entrada.get("tipo_documental") or entrada.get("tipo"))
+    if _familia(entrada) != "convencao":
+        return ""
+    if "-" not in tipo or entrada.get("texto_consolidado"):
+        return "C"
+    return "P"
+
+
 # --------------------------------------------------------------------- nome
 
 
@@ -817,7 +879,7 @@ def nome_documento(
     pode ser escrito de todo. Sem `vocabulario_ambito`, usa o do pacote.
     """
     if scheme not in ESQUEMAS:
-        raise NomeRNCInvalido("Esquema desconhecido; use v4 ou adr0022.")
+        raise NomeRNCInvalido("Esquema desconhecido; use crl2026, adr0022 ou v4.")
     if vocabulario_ambito is None:
         vocabulario_ambito = mod_ambito.vocabulario_por_omissao()
     avisos: list[str] = []
@@ -847,6 +909,14 @@ def nome_documento(
     amb, origem, aviso_amb = ambito_documento(entrada, vocabulario_ambito)
     if amb not in mod_ambito.VALORES:
         raise NomeRNCInvalido("Âmbito inválido no vocabulário; use PRI, SPE ou APU.")
+
+    if scheme == "crl2026":
+        if aviso_amb and fam in FAMILIAS_COM_AMBITO:
+            avisos.append(aviso_amb)
+        if tipo == "SEMTIPO":
+            avisos.append("tipo de documento vazio no índice — confirmar")
+        return _nome_crl2026(entrada, tabela, fam=fam, tipo=tipo, ano=ano, num_bte=num_bte,
+                             seq=seq, amb=amb, origem=origem, avisos=avisos)
 
     if fam in QUARTO_CAMPO_TIPO:
         # O âmbito não entra no nome destas famílias; fica no catálogo.
@@ -946,13 +1016,84 @@ def nome_documento(
     return nome, avisos
 
 
+def _codigo_obra(entrada: dict, fam: str, seq: int, ano: int, origem: str, avisos: list[str]) -> str:
+    """Código da convenção de base, com as mesmas fontes do esquema adr0022."""
+    cod = cod_irct_base(entrada)
+    if fam == "convencao":
+        if cod is None and entrada.get("referencia_acordo_base"):
+            numero, ano_base = entrada["referencia_acordo_base"].split("/")
+            cod = f"{entrada['tipo_acordo_base']}{numero}-{ano_base}"
+        if cod is None and origem == "titulo_acep":
+            ref_apu = re.search(r"acordo coletivo de trabalho n\.?\s*[º°o]?\s*(\d+)/(\d{4})",
+                                sem_acentos(entrada.get("titulo", "")), re.IGNORECASE)
+            if ref_apu:
+                cod = f"ACEP{int(ref_apu[1])}-{ref_apu[2]}"
+        if cod is None:
+            raise NomeRNCInvalido("Código IRCT ausente; confirme o índice.")
+        return cod
+    if cod is None:
+        if fam in {"aviso", "cessacao"}:
+            avisos.append(informacao("publicação autónoma; a ausência de uma base no lote não elimina o PDF"))
+            return (_codigos(entrada.get("cod_irct")) or [f"DOC{seq}-{ano}"])[0]
+        raise NomeRNCInvalido("sem código IRCT da convenção de base confirmado (SPEC-0004, passo 0)")
+    if fam != "aviso":
+        if entrada.get("cod_irct_base_origem") == "cadeia_do_indice":
+            avisos.append(informacao("convenção de base identificada pela referência exata do índice"))
+        todos = _codigos(entrada.get("cod_irct_base"))
+        if len(todos) > 1:
+            avisos.append(informacao(
+                f"refere {len(todos)} convenções ({', '.join(todos)}) — o nome "
+                "leva a primeira; as restantes estão no catálogo"))
+    return cod
+
+
+def _nome_crl2026(entrada, tabela, *, fam, tipo, ano, num_bte, seq, amb, origem, avisos):
+    """{ANO}_{NN}_{ÂMBITO}_{FAMÍLIA}_{SEQ}_{OBRA}[_{VERSÃO}]_{SIGLA1}-{SIGLA2}"""
+    codigo = obra(_codigo_obra(entrada, fam, seq, ano, origem, avisos))
+    versao = ""
+    if leva_versao(fam, tipo):
+        refs = versoes_abrangidas(entrada)
+        if refs:
+            versao = f"_{refs[0][0]:03d}-{refs[0][1]:04d}"
+            if len(refs) > 1:
+                avisos.append(informacao(
+                    f"refere {len(refs)} publicações; o nome leva a mais recente "
+                    f"({refs[0][0]}/{refs[0][1]}) e as restantes ficam no catálogo"))
+        else:
+            avisos.append(informacao("versão abrangida sem referência da DGCP no índice; "
+                                     "o nome não leva esse campo"))
+    siglas, _restantes, avisos_siglas = siglas_outorgantes(entrada, tabela)
+    if not siglas:
+        marcador = tipo.split("-")[0]
+        if fam in {"aviso", "cessacao"} or fam == "extensao" and marcador in {"PCT", "PRT"}:
+            siglas, avisos_siglas = [marcador], [informacao(
+                "instrumento sem outorgantes convencionais; marcador de tipo "
+                f"{marcador} no lugar das siglas")]
+        else:
+            raise NomeRNCInvalido("Outorgantes ausentes; confirme o índice.")
+    avisos.extend(avisos_siglas)
+    prefixo = (f"{ano:04d}_{num_bte:02d}_{LETRA_AMBITO[amb]}_{LETRA_FAMILIA[fam]}_"
+               f"{seq:03d}_{codigo}{versao}_")
+    nome = prefixo + "-".join(siglas)
+    if len(nome) > MAX_NOME:  # encurta as siglas, nunca os campos numéricos
+        folga = MAX_NOME - len(prefixo) - (len(siglas) - 1)
+        if folga < 3 * len(siglas):
+            raise NomeRNCInvalido(
+                f"campos estruturais do nome excedem o limite de {MAX_NOME} caracteres; "
+                "confirmar código IRCT")
+        por_sigla = folga // len(siglas)
+        nome = prefixo + "-".join(s[:por_sigla] for s in siglas)
+        avisos.append(informacao(f"rótulos encurtados para caber em {MAX_NOME} caracteres"))
+    return nome, avisos
+
+
 # ------------------------------------------------------------------ nomear
 
 
 def nomear(
     registo: Registo, destino: Path, *, aplicar=False, tabela=None,
     familias=("convencao", "extensao", "adesao", "acordao", "cessacao", "aviso"),
-    aceitar_heuristicas=False, vocabulario_ambito=None, scheme="adr0022", workspace=False,
+    aceitar_heuristicas=False, vocabulario_ambito=None, scheme=ESQUEMA_POR_OMISSAO, workspace=False,
     named_root=None,
     progress_event=None,
 ) -> dict:

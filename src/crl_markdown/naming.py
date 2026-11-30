@@ -10,7 +10,7 @@ import tempfile
 from io import StringIO
 from pathlib import Path
 
-from . import ambito, nomeacao, tipologias
+from . import ambito, metadados, nomeacao, tipologias
 from .pipeline import atomic_write
 from .recolha import Registo, sha256_ficheiro
 
@@ -19,7 +19,7 @@ load_siglas = nomeacao.carregar_siglas
 ASSIGNED = {"nomeado", "ja_existente", "conflito"}
 
 
-def make_name(entry, table, scopes, *, scheme="adr0022"):
+def make_name(entry, table, scopes, *, scheme=nomeacao.ESQUEMA_POR_OMISSAO):
     """Nome sem efeitos laterais; siglas e relações incertas ficam pendentes."""
     name, warnings = nomeacao.nome_documento(entry, tabela=table,
                                            vocabulario_ambito=scopes, scheme=scheme)
@@ -102,12 +102,12 @@ def _copy_verified(source, destination, digest):
         temporary.unlink(missing_ok=True)
 
 
-def execute_records(registry, root, table, scopes=None, *, apply=False, scheme="adr0022",
+def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=nomeacao.ESQUEMA_POR_OMISSAO,
                     families=None, workspace=True, accept_warnings=False, named_root=None,
                     progress_event=None):
     """Pré-verifica o lote; a simulação não altera identidades nem o registo."""
     if scheme not in nomeacao.ESQUEMAS:
-        raise ValueError("Esquema desconhecido; use v4 ou adr0022.")
+        raise ValueError("Esquema desconhecido; use crl2026, adr0022 ou v4.")
     if scopes is None:
         scopes = ambito.vocabulario_por_omissao()
     catalogs = _catalogs(registry, root) if workspace else {}
@@ -140,7 +140,16 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme="
             old_name = previous.get("nome") or previous.get("doc_id")
             assigned = previous.get("estado") in ASSIGNED and old_name
             if assigned and old_name != name:
-                if old_name.rsplit("_", 1)[0] == name.rsplit("_", 1)[0]:
+                if nomeacao.esquema_do_nome(old_name) != nomeacao.esquema_do_nome(name):
+                    # Nome atribuído noutro esquema: conserva-se até à renomeação única
+                    # com tabela de correspondência (README de organização, secção 10).
+                    result["nome_proposto"] = name
+                    warnings.append(nomeacao.informacao(
+                        f"nome atribuído noutro esquema conservado ({old_name}); "
+                        f"no esquema {scheme} seria {name}"))
+                    name = old_name
+                    result["nome"] = name
+                elif old_name.rsplit("_", 1)[0] == name.rsplit("_", 1)[0]:
                     result["nome_proposto"] = name
                     warnings.append(nomeacao.informacao(f"rótulos atualizados propõem {name}; "
                                                         f"nome atribuído {old_name} conservado"))
@@ -164,8 +173,8 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme="
             else:
                 folder = folder / f"bte_{entry['ano']}"
             folder /= nomeacao.PASTA_FAMILIA[family]
-            if family in nomeacao.FAMILIAS_COM_AMBITO:
-                folder /= scope
+            if family in nomeacao.FAMILIAS_COM_AMBITO and scheme != "crl2026":
+                folder /= scope  # crl2026: pastas planas; o âmbito está no nome
             destination = folder / (name + ".pdf")
             if assigned and previous.get("caminho"):
                 # Preservar também a localização atribuída; nunca migrar silenciosamente.
@@ -228,6 +237,14 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme="
         atomic_write(Path(root) / "0_gestao/catalogo/nomeacao.csv", _csv([
             {**{field: value for field, value in result.items() if field != "avisos"},
              "informacoes": "; ".join(result["avisos"])} for result in results]))
+        metadata_rows = []
+        for entry in registry.entradas.values():
+            assigned = entry.get("nomeacao") or {}
+            if assigned.get("estado") in ASSIGNED and assigned.get("nome") and entry["chave"] in prepared:
+                metadata_rows.append(metadados.linha(prepared[entry["chave"]], assigned["nome"],
+                                                     assigned.get("ambito", "")))
+        if metadata_rows:
+            metadados.escrever(Path(root) / metadados.FICHEIRO, metadata_rows)
         by_key = {result["chave"]: result for result in results}
         for year, (catalog, fields, old) in catalogs.items():
             rows = []
@@ -257,7 +274,7 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme="
     return results
 
 
-def name_records(registry, root, siglas, scopes_path=None, *, apply=False, scheme="adr0022",
+def name_records(registry, root, siglas, scopes_path=None, *, apply=False, scheme=nomeacao.ESQUEMA_POR_OMISSAO,
                  families=None, named_root=None, progress_event=None):
     records = Registo.carregar(Path(registry))
     if not records.entradas:

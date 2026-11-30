@@ -112,8 +112,8 @@ def _entrada(chave, titulo, nome=None, caminho=None, altera="CCT.20231229.511/20
 @pytest.fixture
 def workspace(tmp_path):
     root = initialize(tmp_path / "RNC_Dados_2026")
-    nome = "2026_BTE_01_PRI_041_CCT_27204_ACAP-SINDEL+1"
-    pdf = root / "1_fontes/irct/convencoes/PRI" / (nome + ".pdf")
+    nome = "2026_01_P_C_041_027204_ACAP-SINDEL"
+    pdf = root / "1_fontes/irct/convencoes" / (nome + ".pdf")
     pdf.write_bytes(b"%PDF actual")
     entradas = [
         _entrada("2026/1/41", "Contrato coletivo entre a ACAP e o SINDEL - Revisão global.", nome, pdf),
