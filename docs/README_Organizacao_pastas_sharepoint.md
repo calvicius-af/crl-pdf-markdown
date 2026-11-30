@@ -8,7 +8,7 @@ A versão 5.0 responde ao limite de 260 caracteres do Windows para o caminho com
 
 1. **Pastas planas** (secção 2). As convenções deixam de se dividir em `PRI/`, `SPE/` e `APU/`.
 2. **Metadados em colunas da biblioteca SharePoint** (secção 2.2). O que deixa de estar no nome e nas pastas passa a colunas, preenchidas automaticamente a partir do catálogo.
-3. **Nomes mais curtos, com chave única** (secção 4). Esquema `crl2026`, em média 39 caracteres em vez de 50.
+3. **Nomes mais curtos, com chave única** (secção 4). Esquema `crl2026`, em média 42 caracteres em vez de 50.
 
 ## Quatro regras
 
@@ -220,7 +220,7 @@ Exemplos reais, do índice dos BTE 1 a 41 de 2026:
 | Portaria de extensão, 1/2026 | `2026_BTE_01_PE_001_0457-2025-1_27157_AAROEDSL-SETAAB` | `2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB` |
 | Acordo de adesão, 33/2026 | `2026_BTE_02_AA_033_16517_IGCP-SBSTMS+2` | `2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS` |
 
-Medição sobre os 411 documentos desse índice: 39 caracteres em média (50 no esquema anterior), 61 no máximo, nenhum nome repetido.
+Medição sobre os 411 documentos desse índice: 42 caracteres em média (50 no esquema anterior), 61 no máximo, nenhum nome repetido.
 
 O número sequencial é o atribuído pela DGCP, sem o ano, por decisão de compatibilidade: é o número pelo qual o próprio boletim cita o documento e pelo qual as cadeias de alteração o referem (`CCT-ALT.20250708.321/2025`). Quando o índice não traz `IDDocumento`, a linha fica marcada `por_confirmar` e o ficheiro não é escrito.
 
