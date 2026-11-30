@@ -32,10 +32,12 @@ O [diagnóstico de 16/10 e os issues](docs/validacao/diagnostico-lote-2026-10-16
 definem as próximas melhorias; o [inventário Git](docs/desenvolvimento/repositorio-2026-10-16.md)
 identifica a linha de consolidação e os branches a preservar.
 
-A árvore segue as fases do README RNC fornecido. Por decisão de 13/10/2026,
-a nomeação final é a mais recente do PR #3 (ADR-0022):
-`2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3`. Nomes já atribuídos são conservados.
-Ver [árvore e nomes](docs/organizacao-rnc.md).
+A árvore segue as fases do README RNC fornecido. Desde 30/11/2026, a nomeação
+por omissão é o esquema `crl2026`: `2026_31_P_C_377_027251_ACRAL-CESP`. Os
+esquemas anteriores (`adr0022`, de 13/10/2026, e `v4`) continuam disponíveis por
+`--esquema`. Nomes já atribuídos são conservados.
+Ver [árvore e nomes](docs/organizacao-rnc.md) e
+[organização das pastas no SharePoint](docs/README_Organizacao_pastas_sharepoint.md).
 
 ```powershell
 .venv\Scripts\python.exe -m crl_markdown init C:\Dados\RNC_Dados_2026
@@ -209,22 +211,35 @@ auditoria mantêm os comandos existentes.
 ### Nomes do RNC
 
 No fim de cada recolha, com ou sem rede, os PDFs recolhidos são copiados para
-`data/raw/bte/bte_ANO/` com o nome do esquema do RNC (ADR-0022 do AppCCT, de
-onde a nomeação foi portada). O Markdown herda o nome do PDF.
+`data/raw/bte/bte_ANO/` com o nome do esquema do RNC (`crl2026` por omissão;
+`adr0022` e `v4` por `--esquema`). O Markdown herda o nome do PDF. As pastas por
+família são planas: as convenções deixaram de ter subpastas `PRI`, `SPE` e `APU`.
 
-| Família              | Pasta                            | Exemplo                                         |
-| -------------------- | -------------------------------- | ----------------------------------------------- |
-| Convenção            | `convencoes/PRI`, `SPE` ou `APU` | `2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3`    |
-| Portaria de extensão | `portarias_extensao`             | `2026_BTE_01_PE_012_0452-2025_27251_ACRAL-CESP` |
-| Acordo de adesão     | `acordos_adesao`                 | `2026_BTE_12_AA_412_27251_ABC-CESP`             |
-| Acórdão              | `acordaos`                       | `2026_BTE_05_JUR_101_27251_ACRAL-CESP`          |
+| Família              | Pasta                | Exemplo                                                 |
+| -------------------- | -------------------- | ------------------------------------------------------- |
+| Convenção            | `convencoes`         | `2026_31_P_C_377_027251_ACRAL-CESP`                     |
+| Portaria de extensão | `portarias_extensao` | `2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB`       |
+| Acordo de adesão     | `acordos_adesao`     | `2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS`           |
+| Acordo (APU)         | `convencoes`         | `2026_03_A_C_034_EP001-2026_JFVILANOVADEMILFONTES-STAL` |
 
-O nome começa por ano e número do BTE; o quarto campo é o âmbito numa convenção
-ou o tipo nas outras famílias; termina com o código IRCT da convenção de base e
-as siglas da primeira parte patronal e da primeira sindical (`+N` conta as
-restantes). Os índices que escrevem o tipo por extenso («ADESÃO», «ACORDÃO»)
-recebem o mesmo código (`AA`, `JUR`). Os acórdãos usam `JUR`, e não `AC`, para
-não se confundirem com ACT nem com acordo. Os avisos ficam só no catálogo.
+O nome tem até 63 caracteres (limite do MAXQDA) e os campos
+`{ANO}_{NBTE}_{ÂMBITO}_{FAMÍLIA}_{SEQ}_{OBRA}[_{VERSÃO ABRANGIDA}]_{SIGLA EMPREGADOR}-{SIGLA SINDICATO}`:
+
+1. ano e número do BTE com 2 dígitos, sem o prefixo `BTE`;
+2. âmbito numa letra: `P` privado, `S` setor público empresarial, `A` Administração Pública;
+3. família numa letra: `C` convenção, `E` extensão (PE, PCT, PRT), `D` acordo de
+   adesão, `X` cessação de vigência, `J` acórdão, `V` aviso;
+4. SEQ, o número do documento no ano atribuído pela DGCP, com 3 dígitos;
+5. obra: o código DGERT com 6 dígitos (`027251`), ou `EP` + número do acordo e ano
+   na Administração Pública (`EP001-2026`, `CE057-2025`);
+6. versão abrangida, só nas extensões, adesões, retificações e deliberações de
+   comissão paritária: SEQ e ano da versão a que o ato se aplica (`193-2025`);
+7. as siglas da primeira entidade empregadora e do primeiro sindicato. As
+   restantes partes e o tipo de documento (CCT, ACT, AE...) ficam nos metadados;
+   deixou de existir o sufixo `+N`.
+
+Os cinco primeiros campos (`2026_31_P_C_377`) são a chave do ficheiro, que liga
+cada documento à linha de `0_gestao/catalogo/metadados_sharepoint.xlsx`.
 
 Um nome atribuído não muda. Por isso, um documento com dados incertos fica
 `por_confirmar` e não é copiado: siglas adivinhadas, âmbito proposto por regra

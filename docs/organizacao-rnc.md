@@ -17,7 +17,7 @@ RNC_Dados_2026/
 │   ├── bte_completo/      boletins completos históricos
 │   ├── externas/          registos de organizações e outras fontes
 │   └── irct/
-│       ├── convencoes/PRI/, SPE/, APU/
+│       ├── convencoes/
 │       ├── portarias_extensao/
 │       ├── acordos_adesao/
 │       ├── acordaos/
@@ -43,7 +43,9 @@ ficheiros existentes. Não move dados legados nem altera as fontes de `docs`.
 `collect --workspace` guarda downloads originais em `2_processamento/recolha_original`
 e o registo em `0_gestao/catalogo`; `name --aplicar` copia os documentos com nome
 canónico para `1_fontes/irct`, conferindo os hashes. Isto evita que as fontes
-canónicas sejam escritas com nomes provisórios.
+canónicas sejam escritas com nomes provisórios. As pastas de `1_fontes/irct`
+são planas: desde 30/11/2026 deixaram de existir as subpastas `PRI/`, `SPE/` e
+`APU/` dentro de `convencoes/`, e o âmbito passa a estar no nome e nos metadados.
 
 As pastas `precodificado` e `qdpx` da árvore original não são criadas por este
 fork, que entrega Markdown. As outras fases do RNC são conservadas como destino
@@ -51,8 +53,45 @@ do trabalho da equipa, sem automatizar o MaxQDA ou a redação do relatório.
 
 ## Nome adotado
 
-A decisão de 13/10/2026 adota o esquema mais recente do PR #3, ADR-0022,
-como omissão em todos os comandos e interfaces de nomeação:
+A decisão de 30/11/2026 adota o esquema `crl2026` como omissão em todos os
+comandos e interfaces de nomeação. O nome tem no máximo 63 caracteres, o limite
+do MAXQDA:
+
+```text
+{ANO}_{NBTE}_{ÂMBITO}_{FAMÍLIA}_{SEQ}_{OBRA}[_{VERSÃO ABRANGIDA}]_{SIGLA EMPREGADOR}-{SIGLA SINDICATO}
+convenção:          2026_31_P_C_377_027251_ACRAL-CESP
+alteração:          2026_18_P_C_206_027069_ANIET-SETACCOP
+AE do SPE:          2026_01_S_C_018_044980_STCP-SMTP
+ACEP:               2026_03_A_C_034_EP001-2026_JFVILANOVADEMILFONTES-STAL
+portaria extensão:  2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB
+acordo de adesão:   2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS
+```
+
+1. ANO e NBTE: ano de publicação e número do BTE com 2 dígitos, sem `BTE`.
+2. ÂMBITO: `P` privado, `S` setor público empresarial, `A` Administração Pública.
+3. FAMÍLIA: `C` convenção, `E` extensão (PE, PCT, PRT), `D` acordo de adesão,
+   `X` cessação de vigência, `J` acórdão, `V` aviso.
+4. SEQ: número do documento no ano atribuído pela DGCP, com 3 dígitos.
+5. OBRA: código DGERT com 6 dígitos (`27251` dá `027251`); na Administração
+   Pública, `EP` + número do acordo com 3 dígitos + ano (`EP001-2026`), ou
+   `CE057-2025` nos acordos coletivos de carreira especial.
+6. VERSÃO ABRANGIDA: só nas famílias E e D e nas retificações e deliberações de
+   comissão paritária; SEQ e ano da versão a que o ato se aplica (`193-2025`).
+   Havendo várias, usa-se a mais recente e as restantes ficam nos metadados.
+7. SIGLAS: primeira entidade empregadora e primeiro sindicato, ligadas por
+   hífen. Deixa de existir o sufixo `+N`; as restantes entidades e o tipo de
+   documento (CCT, ACT, AE, ALT...) passam aos metadados. Se o nome exceder 63
+   caracteres, encurtam-se as siglas, nunca os campos numéricos.
+
+Os cinco primeiros campos (`2026_31_P_C_377`) são a chave do ficheiro. A
+aplicação escreve `0_gestao/catalogo/metadados_sharepoint.xlsx` (tabela «IRCT»,
+uma linha por documento), que um fluxo Power Automate usa para atualizar as
+colunas da biblioteca. As regras completas, incluindo a chave de obra e versão,
+estão em [organização das pastas no SharePoint](README_Organizacao_pastas_sharepoint.md).
+
+O motor de nomes é único. Os esquemas anteriores continuam disponíveis por
+`--esquema` (`crl2026`, `adr0022` ou `v4`), para compatibilidade. O esquema
+`adr0022`, mais recente do PR #3 e omissão entre 13/10/2026 e 30/11/2026:
 
 ```text
 convenção: ANO_BTE_NN_AMBITO_SEQ_TIPO_CODIRCT_SIGLA1-SIGLA2[+N]
@@ -64,12 +103,12 @@ acórdão: ANO_BTE_NN_JUR_SEQ_CODIRCT_SIGLA1-SIGLA2[+N]
 cessação: ANO_BTE_NN_CES-VIG_SEQ_CODIRCT_SIGLA1-SIGLA2[+N]
 ```
 
-O motor de nomes é único. O esquema anterior do README fornecido, `v4`,
-continua disponível por seleção explícita, para compatibilidade:
+O esquema do README fornecido, `v4`:
 `ANO_AMBITO_SEQ_TIPO_CODIRCT_BTE_NN_SIGLA1-SIGLA2-SIGLA3[+N]`.
-Um nome já atribuído e o seu caminho são preservados. Uma alteração apenas dos
-rótulos da cauda fica registada como proposta informativa, sem renomear o PDF.
-Mudanças de esquema ou de campos estruturais continuam em conflito para revisão.
+Um nome já atribuído noutro esquema e o seu caminho são preservados. Uma
+alteração apenas dos rótulos da cauda fica registada como proposta informativa,
+sem renomear o PDF. Mudanças de esquema ou de campos estruturais continuam em
+conflito para revisão.
 
 Ano e BTE vêm do índice; SEQ vem obrigatoriamente de IDDocumento e tem de ter
 o mesmo ano. Nunca se usa um ordinal interno como substituto. O código IRCT
@@ -77,16 +116,17 @@ o mesmo ano. Nunca se usa um ordinal interno como substituto. O código IRCT
 identidade; nas outras famílias conserva-se o código associado explicitamente
 em `CodigoGEPDGERT`, cruzando-o com referências exatas disponíveis. Códigos
 contraditórios continuam pendentes. Um acordo de empregador público sem código
-DGERT usa a referência publicada no título, como `ACEP12-2026`, sem inventar um
-código DGERT. O título explícito determina APU mesmo quando o tipo é ACT.
-Portarias usam número, ano e sufixo de série da referência completa em
-`DocumentosEmVigor`: `457/2025/1` entra no nome como `0457-2025-1`. A data do DR
-é conservada no catálogo. O tipo original PE-ALT/PCT-ALT continua no catálogo;
-o quarto campo do nome usa a família PE/PCT.
+DGERT usa a referência publicada no título, sem inventar um código DGERT: no
+`crl2026`, `EP` + número do acordo com 3 dígitos + ano (`EP001-2026`); no
+`adr0022`, a referência tal como publicada (`ACEP12-2026`). O título explícito determina APU mesmo quando o tipo é ACT.
+No esquema `adr0022`, as portarias usam número, ano e sufixo de série da
+referência completa em `DocumentosEmVigor`: `457/2025/1` entra no nome como
+`0457-2025-1`, e o quarto campo do nome usa a família PE/PCT. A data do DR e o
+tipo original PE-ALT/PCT-ALT são conservados no catálogo.
 
-As duas siglas do ADR-0022 representam a primeira entidade patronal e a primeira
-sindical; `+N` conta as restantes partes. Identificação incompleta de um lado,
-partes retiradas dos dois lados explícitos do título, relações exatas e nomes
+As duas siglas representam a primeira entidade patronal e a primeira sindical;
+no esquema `adr0022`, `+N` conta as restantes partes. Identificação incompleta
+de um lado, partes retiradas dos dois lados explícitos do título, relações exatas e nomes
 encurtados geram informação de proveniência, sem pedir confirmação. O limite
 de 63 caracteres continua uma restrição do projeto; só os rótulos são encurtados.
 Todas as partes e todas as relações continuam no catálogo.
@@ -100,7 +140,8 @@ mesma denominação continuam a bloquear a nomeação. As retificações herdam 
 outorgantes da publicação referida pelo tipo e ID exatos, com indicação da origem.
 PCT/PRT sem outorgantes convencionais usam um marcador do tipo na cauda.
 
-Âmbito: o regime ACEP explícito no título determina APU; o vocabulário e formas
+Âmbito (no nome `crl2026`, `A` para APU, `S` para SPE e `P` para PRI): o regime
+ACEP explícito no título determina APU; o vocabulário e formas
 jurídicas empresariais explícitas determinam os restantes casos conhecidos.
 PRI por omissão fica identificado no catálogo. A lista INE conserva um sinal
 institucional informativo; não transforma por si só um AE em APU. Uma inferência

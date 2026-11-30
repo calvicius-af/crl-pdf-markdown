@@ -6,7 +6,7 @@
    a pasta `RNC_Dados_2026` (ou a do ano em análise).
 2. Coloque os índices recebidos em `1_fontes/indices_bte` e clique em
    **Recolher PDFs (usa internet)**. As pastas ficam preenchidas; os originais vão
-   para `1_fontes/irct/convencoes/PRI`, `SPE` ou `APU`.
+   para `1_fontes/irct/convencoes`, sem subpastas por âmbito.
    Portarias, adesões e acórdãos são organizados nas respetivas pastas de IRCT.
    Se os PDFs já foram recolhidos, clique em **Organizar PDFs (sem rede)** para
    repetir a nomeação com as regras atuais, conservando originais e nomes já
@@ -259,6 +259,9 @@ o export de organizações fica em `1_fontes/externas`. Não ponha esse export n
 pasta de índices: é um registo diferente e a recolha avisará que não o reconhece.
 Simular não descarrega; descarregar exige `--confirmar-rede`. `name` simula;
 `name --aplicar` copia. Consulte `0_gestao/catalogo/nomeacao.csv` para pendências.
+Os nomes seguem o esquema `crl2026` (por exemplo, `2026_31_P_C_377_027251_ACRAL-CESP`);
+`--esquema adr0022` ou `--esquema v4` usa um esquema anterior. Nomes já atribuídos
+não mudam.
 
 Para utilizar siglas corrigidas na pasta RNC, acrescente
 `--siglas C:\Dados\RNC_Dados_2026\0_gestao\vocabularios\siglas.csv` ao comando `name`.

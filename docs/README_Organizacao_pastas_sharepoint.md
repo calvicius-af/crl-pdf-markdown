@@ -1,27 +1,21 @@
 # RNC: organização e nomenclatura dos ficheiros
 
-Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 4.0 · 17 de setembro de 2026
+Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 5.0 · 30 de novembro de 2026
 
 Substitui `README.Estrutura_RNC_2027.docx` (v2.1), `README_Estrutura_RNC_2026.md` (v1) e as secções 2 e 3 do `SOP_Gestao_Documental_RNC_2026.docx` (v1.0). O registo de alterações está no final; a fundamentação de cada decisão está nos ADR referidos ao longo do texto.
 
-## Três regras
+A versão 5.0 responde ao limite de 260 caracteres do Windows para o caminho completo de um ficheiro, que continuava a falhar nas pastas sincronizadas do SharePoint. Três mudanças, por esta ordem de leitura:
+
+1. **Pastas planas** (secção 2). As convenções deixam de se dividir em `PRI/`, `SPE/` e `APU/`.
+2. **Metadados em colunas da biblioteca SharePoint** (secção 2.2). O que deixa de estar no nome e nas pastas passa a colunas, preenchidas automaticamente a partir do catálogo.
+3. **Nomes mais curtos, com chave única** (secção 4). Esquema `crl2026`, em média 39 caracteres em vez de 50.
+
+## Quatro regras
 
 1. As pastas seguem a fase do trabalho, nunca o tema. Um ficheiro está em `1_fontes/` porque acabou de chegar, não porque é sobre teletrabalho.
-2. O nome do ficheiro não muda depois de atribuído. É atribuído uma vez, pela aplicação, à entrada. Mudam a extensão e a pasta.
-3. O catálogo manda. Se a pasta e o catálogo divergirem, o catálogo está certo e a pasta está por arrumar.
-
-Exemplo de um nome real, gerado a partir do BTE 31 de 2026:
-
-```text
-2026_PRI_377_CCT_27251_BTE_31_ACRAL-CESP-STRUP+2.pdf
- │    │    │   │    │      │     └── siglas das partes (3 primeiras, +2 = há mais duas)
- │    │    │   │    │      └── número do boletim em que saiu
- │    │    │   │    └── código IRCT, o mesmo em todas as revisões desta convenção
- │    │    │   └── tipo de documento, tal como vem do BTE
- │    │    └── número sequencial do ano (o «377/2026» do índice)
- │    └── âmbito: PRI, SPE ou APU. Diz de imediato se é processável.
- └── ano de publicação
-```
+2. Dentro de cada família de documentos a pasta é plana. Filtrar por âmbito, tipo, ano ou entidade faz-se nas vistas da biblioteca SharePoint, não com subpastas.
+3. O nome do ficheiro não muda depois de atribuído. É atribuído uma vez, pela aplicação, à entrada. Mudam a extensão e a pasta.
+4. O catálogo manda. Se a pasta, as colunas do SharePoint e o catálogo divergirem, o catálogo está certo e o resto está por atualizar.
 
 ---
 
@@ -29,9 +23,9 @@ Exemplo de um nome real, gerado a partir do BTE 31 de 2026:
 
 Este documento define onde fica cada ficheiro do RNC e como se chama, para que qualquer pessoa da equipa, ou uma perita externa que chegue a meio do ciclo, encontre o que precisa sem perguntar a ninguém. Aplica-se a todas as fases: recolha, processamento, codificação, redação e coordenação.
 
-Não substitui o manual do MAXQDA, o livro de códigos nem o roteiro do relatório, que vivem em `0_gestao/`. Para a operação da aplicação, ver o [guia de operação](../operacao/guia-operacao.md).
+Não substitui o manual do MAXQDA, o livro de códigos nem o roteiro do relatório, que vivem em `0_gestao/`. Para a operação da aplicação, ver o [guia de utilização](operacao/guia-utilizacao.md).
 
-**Termos usados.** *IRCT*: instrumento de regulamentação coletiva de trabalho, designação genérica para convenções, portarias e acordos de adesão. *BTE*: Boletim do Trabalho e Emprego, onde são publicados. *Índice do BTE*: ficheiro XLSX que a DGERT distribui por número do boletim, com uma linha por documento publicado. *Catálogo*: CSV mantido pela equipa, com uma linha por documento recolhido. *QDPX*: formato REFI-QDA de troca de projetos entre programas de análise qualitativa, usado para entregar o trabalho ao MAXQDA.
+**Termos usados.** *IRCT*: instrumento de regulamentação coletiva de trabalho, designação genérica para convenções, portarias e acordos de adesão. *BTE*: Boletim do Trabalho e Emprego, onde são publicados. *Índice do BTE*: ficheiro XLSX que a DGERT distribui por número do boletim, com uma linha por documento publicado. *Catálogo*: CSV mantido pela equipa, com uma linha por documento recolhido. *Metadados*: informação sobre um ficheiro guardada em colunas da biblioteca SharePoint, e não no nome. *Power Automate*: serviço do Microsoft 365 que corre fluxos automáticos entre Excel, SharePoint e outras aplicações. *Tenant*: o ambiente Microsoft 365 da organização. *QDPX*: formato REFI-QDA de troca de projetos entre programas de análise qualitativa, usado para entregar o trabalho ao MAXQDA.
 
 ---
 
@@ -43,17 +37,21 @@ RNC_Dados_2026/
 ├── 0_gestao/
 │   ├── roteiro/                 índice do relatório, versão vigente e anteriores
 │   ├── livro_codigos/           árvore de códigos MAXQDA e crosswalk de temas
-│   ├── catalogo/                catalogo_irct_2026.csv, a fonte de verdade
+│   ├── catalogo/                catalogo_irct_2026.csv, a fonte de verdade,
+│   │                            e metadados_sharepoint.xlsx (ver 2.3)
 │   ├── vocabularios/            listas controladas (ver 7)
 │   ├── atas/                    reuniões e decisões de codificação
 │   └── procedimentos/           este README, SOP, guias
 ├── 1_fontes/                    tudo o que entra de fora. Imutável.
 │   ├── indices_bte/             os XLSX de índice
 │   ├── bte_completo/            boletins inteiros em PDF
-│   ├── irct/
-│   │   ├── convencoes/          PRI/ SPE/ APU/   o pipeline lê daqui
+│   ├── irct/                    uma pasta plana por família (ver 4.6)
+│   │   ├── convencoes/          o pipeline lê daqui
 │   │   ├── portarias_extensao/
-│   │   └── acordos_adesao/
+│   │   ├── acordos_adesao/
+│   │   ├── acordaos/
+│   │   ├── cessacoes_vigencia/
+│   │   └── avisos/
 │   └── externas/                DGERT, DGAEP, INE, CITE, Eurofound, RAA, RAM
 ├── 2_processamento/             saídas automáticas da aplicação
 │   ├── texto/                   ver a nota em 3.1
@@ -74,6 +72,56 @@ RNC_Dados_2026/
 A pasta-raiz chama-se `RNC_Dados_AAAA`, em que AAAA é o ano a que os dados dizem respeito e não o ano de publicação. O relatório publicado em 2027 sobre dados de 2026 vive em `RNC_Dados_2026/`.
 
 As pastas que concentram o risco são quatro: `0_gestao/catalogo/`, `1_fontes/irct/`, `3_analise/master/` e `4_temas/`.
+
+### 2.1 Comprimento dos caminhos
+
+O Windows recusa, ou trata mal, ficheiros cujo caminho completo passe de 260 caracteres. O limite conta tudo: a raiz da sincronização do OneDrive (por exemplo `C:\Users\nome\Organização\Biblioteca - Documentos\`), que sozinha gasta 80 a 100 caracteres, mais as pastas, mais o nome. Não temos permissão para alterar este limite nas bibliotecas nem nos postos de trabalho. Por isso a estrutura poupa caracteres onde depende de nós:
+
+1. Pastas planas dentro de cada família. Uma convenção passa de `1_fontes/irct/convencoes/PRI/2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3.pdf` para `1_fontes/irct/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf`, menos 13 caracteres.
+2. Nomes com 63 caracteres no máximo (secção 4).
+3. Cada pessoa sincroniza no OneDrive só a pasta em que trabalha, e não a biblioteca inteira. É a forma mais simples de encurtar a raiz do caminho.
+4. Para trabalho da aplicação em lote, usar uma pasta local de caminho curto (por exemplo `C:\rnc\`) e publicar no SharePoint no fim.
+
+### 2.2 Biblioteca SharePoint: colunas e vistas
+
+A informação que sai do nome e das pastas (tipo de documento, âmbito por extenso, todas as entidades outorgantes, título, setores) passa a colunas de metadados na biblioteca de documentos que já usamos para o relatório. Não é preciso criar outra biblioteca: acrescentam-se colunas e criam-se vistas próprias, por exemplo «IRCT por âmbito» ou «IRCT por tipo», filtradas pela pasta `1_fontes/irct`. As colunas ficam vazias nos restantes documentos da biblioteca, sem efeito prático.
+
+| Coluna | Tipo de coluna SharePoint | Origem |
+|---|---|---|
+| Chave do ficheiro | Linha de texto | cinco primeiros campos do nome (`2026_31_P_C_377`) |
+| Obra | Linha de texto | código DGERT com 6 dígitos, ou `EP001-2026` (ver 4.7) |
+| Versão abrangida | Linha de texto | extensões, adesões, retificações e deliberações (ver 4.8) |
+| Âmbito | Escolha: Privado, SPE, Administração Pública | catálogo |
+| Família | Escolha: convenção, extensão, adesão, cessação, acórdão, aviso | catálogo |
+| Tipo de documento | Escolha: CCT, ACT, AE, ACEP, PE, … | `TipoSubTipoDoc` |
+| Texto completo ou parcial | Escolha: C, P | catálogo (ver 4.7) |
+| Ano, N.º BTE, Data BTE, SEQ | Número e Data | índice do BTE |
+| Código IRCT | Linha de texto | `CodigoGEPDGERT` |
+| Título | Várias linhas de texto | `Titulo` |
+| Outorgantes | Várias linhas de texto | `Outorgantes`, todas as entidades |
+| Setores e CAE | Várias linhas de texto | `SetoresAtividade`, `CAE` |
+| Altera ou abrange | Várias linhas de texto | `DocAlteradosPorEste`, todas as referências |
+| Ligação ao PDF original | Hiperligação | `URLPDF` |
+
+Os textos longos usam «Várias linhas de texto», porque «Linha de texto» aceita no máximo 255 caracteres.
+
+### 2.3 Atualização automática dos metadados
+
+Os metadados preenchem-se e atualizam-se a partir do ficheiro `0_gestao/catalogo/metadados_sharepoint.xlsx`, que a aplicação escreve sempre que nomeia documentos (`crl-md name`). O ficheiro tem uma tabela Excel chamada `IRCT`, com uma linha por documento e as colunas da secção 2.2.
+
+**Via recomendada: fluxo Power Automate.** O fluxo liga cada ficheiro à sua linha pela chave do ficheiro, que é única porque inclui o ano e o SEQ. Usar a chave, e não o nome inteiro, evita que o fluxo falhe se uma sigla for corrigida.
+
+1. O `metadados_sharepoint.xlsx` fica no mesmo site da biblioteca.
+2. O fluxo lê as linhas da tabela `IRCT` (ação «Listar linhas presentes numa tabela», com paginação ativada, porque por omissão só lê 256 linhas).
+3. Para cada linha, procura na biblioteca o ficheiro cujo nome começa pela chave (ação «Obter ficheiros (só propriedades)» com filtro).
+4. Atualiza as colunas desse ficheiro (ação «Atualizar propriedades do ficheiro»).
+5. Corre quando entra um ficheiro novo na pasta e uma vez por dia, para refletir correções feitas no catálogo.
+
+Atualizar os metadados é sempre o mesmo gesto: voltar a correr a nomeação, que reescreve o Excel. Cada atualização cria uma nova versão do ficheiro no histórico do SharePoint, o que é normal e não altera o conteúdo.
+
+**Alternativa sem Power Automate: colar na vista de grelha.** Abre-se a pasta em «Editar na vista de grelha», ordena-se a grelha e o Excel pelo nome do ficheiro, e colam-se as colunas em bloco. Funciona para algumas centenas de linhas e não precisa de permissões especiais. O risco é o desalinhamento: se faltar uma linha num dos lados, todas as seguintes ficam erradas sem aviso. Serve como recurso, não como rotina.
+
+**Por confirmar.** Se o Power Automate está disponível no tenant e se as políticas da organização permitem ligar Excel e SharePoint num fluxo. Verificação: entrar em make.powerautomate.com com a conta institucional e criar um fluxo de teste com as ações acima; em caso de bloqueio, perguntar à informática. Uma terceira via, um script com PnP PowerShell ou Microsoft Graph, exige um registo de aplicação autorizado pela administração do tenant.
 
 ---
 
@@ -111,7 +159,7 @@ A árvore do RNC é o arquivo partilhado e de longa duração do projeto. A árv
 | Pasta do RNC | Pasta da aplicação | Como se passa de uma à outra |
 |---|---|---|
 | `1_fontes/indices_bte/` | `data/raw/indices/` | cópia, ou a mesma pasta por atalho |
-| `1_fontes/irct/{FAMILIA}/` | `data/raw/bte/bte_2026/{FAMILIA}/` | `python -m cct.nomeacao --esquema rnc` |
+| `1_fontes/irct/{FAMILIA}/` | `data/raw/bte/bte_2026/{FAMILIA}/` | `crl-md name --workspace … --aplicar` |
 | `1_fontes/bte_completo/` | `data/raw/bte/bte_<ano>/`, no formato «números completos» | usado nos anos históricos, pelo `cct/localizador.py` |
 | `1_fontes/externas/` | sem pasta própria | os scripts de vocabulários leem o ficheiro onde ele estiver; o que persiste é o vocabulário construído |
 | `2_processamento/qdpx/` | `results/runs/<ano>/<id>/projeto.qdpx` | saída do `cct.pipeline_tema` |
@@ -127,29 +175,56 @@ Cada execução da aplicação é datada e descartável. O que fica no arquivo d
 
 ## 4. Convenção de nomes
 
-### 4.1 A regra
+### 4.1 A regra (esquema `crl2026`)
 
 ```text
-{ANO}_{AMBITO}_{SEQ}_{TIPO}_{CODIRCT}_BTE_{NN}_{SIGLAS}
+{ANO}_{NN}_{AMBITO}_{FAMILIA}_{SEQ}_{OBRA}[_{VERSAO}]_{SIGLA1}-{SIGLA2}
+
+2026_31_P_C_377_027251_ACRAL-CESP.pdf
+ │    │  │ │  │    │      └── primeira entidade empregadora e primeiro sindicato
+ │    │  │ │  │    └── obra: a convenção, igual em todas as versões (ver 4.7)
+ │    │  │ │  └── número sequencial do ano (o «377/2026» do índice)
+ │    │  │ └── família: C, E, D, X, J ou V (ver 4.6)
+ │    │  └── âmbito: P, S ou A (ver 4.3)
+ │    └── número do boletim em que saiu
+ └── ano de publicação
 ```
 
 | Elemento | Conteúdo | Origem no índice do BTE | Exemplo |
 |---|---|---|---|
 | `ANO` | ano de publicação, 4 dígitos | `Ano` | `2026` |
-| `AMBITO` | PRI, SPE ou APU (ver 4.3) | inferido, com vocabulário | `PRI` |
-| `SEQ` | n.º sequencial do ano, 3 dígitos | `IDDocumento` (`377/2026` dá `377`) | `377` |
-| `TIPO` | tipo de documento, sem tradução | `TipoSubTipoDoc` | `CCT-ALT` |
-| `CODIRCT` | código da convenção, estável entre revisões (ver 4.4) | `CodigoGEPDGERT` | `27251` |
-| `NN` | número do boletim, 2 dígitos | `NBTE` | `31` |
-| `SIGLAS` | até 3 siglas das partes, separadas por hífen; havendo mais, `+N` | `Outorgantes` | `ACRAL-CESP-STRUP+2` |
+| `NN` | número do boletim, 2 dígitos, sem o prefixo `BTE` | `NBTE` | `31` |
+| `AMBITO` | P privado, S setor público empresarial, A Administração Pública (ver 4.3) | inferido, com vocabulário | `P` |
+| `FAMILIA` | C convenção, E extensão, D adesão, X cessação de vigência, J acórdão, V aviso (ver 4.6) | `TipoSubTipoDoc` | `C` |
+| `SEQ` | n.º sequencial do ano atribuído pela DGCP, 3 dígitos | `IDDocumento` (`377/2026` dá `377`) | `377` |
+| `OBRA` | código DGERT com 6 dígitos; na Administração Pública `EP` ou `CE` + n.º com 3 dígitos + ano (ver 4.7) | `CodigoGEPDGERT` ou título | `027251`, `EP001-2026` |
+| `VERSAO` | só em extensões, adesões, retificações e deliberações: SEQ e ano da versão abrangida (ver 4.8) | `DocAlteradosPorEste` | `193-2025` |
+| `SIGLA1-SIGLA2` | primeira entidade empregadora e primeiro sindicato, até 25 caracteres cada | `Outorgantes`, com a `lista_siglas_global` | `ACRAL-CESP` |
 
-Sem acentos, sem espaços, sem cedilhas. **Máximo de 63 caracteres**, que é o limite de nome de documento do MAXQDA: um nome mais longo é truncado na importação e quebra o cruzamento com as variáveis de documento. Quando não cabe, a aplicação encurta as siglas, nunca o prefixo, e assinala que o fez.
+Regras de escrita:
 
-O número sequencial é o atribuído pela DGCP, sem o ano, por decisão de compatibilidade: os códigos do RNC devem coincidir ao máximo com os que já existem, e este é o número pelo qual o próprio boletim cita o documento e pelo qual as cadeias de alteração o referem (`CCT-ALT.20250708.321/2025`). O ordinal interno da aplicação subsiste apenas como recurso: quando o índice não traz `IDDocumento`, a linha fica marcada `por_confirmar` e o ficheiro não é escrito.
+1. Os campos separam-se por sublinhado (`_`). O hífen (`-`) só aparece dentro de um campo: entre as duas siglas e entre número e ano em `EP001-2026` e `193-2025`.
+2. Só letras sem acentos, algarismos, `_` e `-`. Sem espaços, pontos, parênteses ou `+`.
+3. Números com largura fixa, para que a ordenação alfabética coincida com a cronológica.
+4. **Máximo de 63 caracteres**, que é o limite de nome de documento do MAXQDA: um nome mais longo é truncado na importação e quebra o cruzamento com as variáveis de documento. Quando não cabe, a aplicação encurta as siglas, nunca os campos numéricos, e assinala que o fez.
+5. O tipo de documento (CCT, ACT, AE, ALT, RECT…) e as restantes entidades outorgantes não entram no nome. Ficam no catálogo e nas colunas da biblioteca (ver 2.2). Deixa de existir o sufixo `+N`.
 
-O campo `_BTE_{NN}` é um acrescento face à convenção publicada na v2.1, fundamentado em [ADR-0016](../adr/0016-esquema-de-nomes-do-rnc.md). Permite voltar do ficheiro ao boletim sem consultar o catálogo e é o que a aplicação lê para emparelhar versões.
+Exemplos reais, do índice dos BTE 1 a 41 de 2026:
 
-Os dois esquemas de nome coexistem. Um corpus pode ter nomes de 2025 (`26_PR_003_BTE_31_ACRAL_CESP`) e deste esquema, e a aplicação lê ambos.
+| Documento | Esquema anterior (`adr0022`) | Esquema `crl2026` |
+|---|---|---|
+| CCT, revisão global, 377/2026 | `2026_BTE_31_PRI_377_CCT_27251_ACRAL-CESP+3` | `2026_31_P_C_377_027251_ACRAL-CESP` |
+| Alteração de CCT, 206/2026 | `2026_BTE_18_PRI_206_CCT-ALT_27069_ANIET-SETACCOP` | `2026_18_P_C_206_027069_ANIET-SETACCOP` |
+| Alteração de AE do SPE, 18/2026 | `2026_BTE_01_SPE_018_AE-ALT_44980_STCP-SMTP` | `2026_01_S_C_018_044980_STCP-SMTP` |
+| Acordo da Administração Pública, 34/2026 | `2026_BTE_03_APU_034_ACT_ACEP1-2026_JFVILANOVADEMILFONTES-STAL` | `2026_03_A_C_034_EP001-2026_JFVILANOVADEMILFONTES-STAL` |
+| Portaria de extensão, 1/2026 | `2026_BTE_01_PE_001_0457-2025-1_27157_AAROEDSL-SETAAB` | `2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB` |
+| Acordo de adesão, 33/2026 | `2026_BTE_02_AA_033_16517_IGCP-SBSTMS+2` | `2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS` |
+
+Medição sobre os 411 documentos desse índice: 39 caracteres em média (50 no esquema anterior), 61 no máximo, nenhum nome repetido.
+
+O número sequencial é o atribuído pela DGCP, sem o ano, por decisão de compatibilidade: é o número pelo qual o próprio boletim cita o documento e pelo qual as cadeias de alteração o referem (`CCT-ALT.20250708.321/2025`). Quando o índice não traz `IDDocumento`, a linha fica marcada `por_confirmar` e o ficheiro não é escrito.
+
+Os esquemas anteriores continuam disponíveis na aplicação (`crl-md name --esquema adr0022` ou `v4`). Um nome já atribuído noutro esquema é conservado, porque o nome não muda depois de atribuído; a passagem dos ficheiros existentes para `crl2026` faz-se uma única vez, com tabela de correspondência (ver 10).
 
 ### 4.2 Nomes das outras famílias de ficheiro
 
@@ -173,13 +248,13 @@ A versão ativa de um capítulo não leva data, e é assim que se reconhece. As 
 
 A aplicação processa convenções do sector privado e do sector público empresarial. Não processa ainda as da Administração Pública, cujos IRCT são celebrados ao abrigo da LTFP e depositados na DGAEP. Enquanto assim for, é preciso distinguir à entrada o que entra no pipeline do que fica apenas recolhido. O número sequencial do BTE não serve para isso, porque é uma série única que atravessa tudo.
 
-| Valor | Conteúdo | Processável |
-|---|---|---|
-| `PRI` | Sector privado | sim |
-| `SPE` | Sector público empresarial: EPE, EM, SA de capitais públicos | sim |
-| `APU` | Administração Pública: ACT e ACEP ao abrigo da LTFP | não, ainda |
+| Valor no catálogo | Letra no nome | Conteúdo | Processável |
+|---|---|---|---|
+| `PRI` | `P` | Sector privado | sim |
+| `SPE` | `S` | Sector público empresarial: EPE, EM, SA de capitais públicos | sim |
+| `APU` | `A` | Administração Pública: ACT e ACEP ao abrigo da LTFP | não, ainda |
 
-São três letras e não duas por uma razão: o `PU` usado em 2025 significava «público empresarial» mas lia-se como «público».
+No catálogo e na coluna do SharePoint o âmbito escreve-se com três letras, porque o `PU` usado em 2025 significava «público empresarial» mas lia-se como «público». No nome basta uma letra, cujo significado está nesta tabela.
 
 O âmbito não consta do índice. A aplicação propõe-o por quatro vias, pela ordem da fiabilidade.
 
@@ -190,7 +265,7 @@ O âmbito não consta do índice. A aplicação propõe-o por quatro vias, pela 
 
 Tudo o que a regra ou a lista do INE classifiquem como SPE ou APU sai com aviso e fica por rever. A aplicação nunca decide um APU sem aviso, porque um falso APU retira um documento do pipeline sem que isso seja detetado. A coluna `ambito_origem` do catálogo regista qual das quatro vias decidiu.
 
-O âmbito subdivide fisicamente a pasta das convenções, em `PRI/`, `SPE/` e `APU/`. Assim a incapacidade de processar a Administração Pública passa a ser a estrutura das pastas e não uma nota num documento.
+Até à versão 4.0 o âmbito subdividia a pasta das convenções em `PRI/`, `SPE/` e `APU/`. A partir da versão 5.0 a pasta é plana: o âmbito está no terceiro campo do nome e na coluna Âmbito da biblioteca, e uma vista filtrada por âmbito substitui a subpasta.
 
 #### 4.3.1 A lista do INE
 
@@ -215,7 +290,7 @@ Continua a fazer falta uma lista da DGAEP com as entidades cujos trabalhadores e
 
 O `COD: (IRCT)` publicado no BTE é o identificador de acto de negociação da DGERT com um dígito de família antecedido: `27251` corresponde ao acto `7251` (contrato coletivo) e `47252` ao acto `7252` (acordo de empresa). Esse identificador é estável entre revisões da mesma convenção ao longo dos anos, o que foi verificado por cruzamento do índice do BTE 31/2026 com a folha «Negociação coletiva» do registo da DGERT: dos 1.860 actos do registo, 1.110 abrangem mais do que um ano, e o acto 6651 (AEVP com a FESAHT) vai de 2018 a 2026.
 
-É isto que permite reunir toda a história de uma convenção com `ls 1_fontes/irct/convencoes/*/*_27251_*`, e ligar o trabalho do RNC ao registo da DGERT através da coluna `acto_negociacao` do catálogo.
+É isto que permite reunir toda a história de uma convenção com `ls 1_fontes/irct/*/*_027251_*` (todas as famílias, incluindo as extensões e adesões dessa convenção), e ligar o trabalho do RNC ao registo da DGERT através da coluna `acto_negociacao` do catálogo.
 
 Estão verificados dois dígitos de família, o `2` e o `4`. Os dígitos dos acordos coletivos de trabalho, portarias de extensão, acordos de adesão e decisões arbitrais não estão determinados, e a DGCP não publica a tabela. A aplicação não os infere: um código de cinco algarismos cuja família não esteja verificada sai com `acto_negociacao` vazio, ficando o código completo na coluna `cod_irct`. Uma coluna vazia é visível; uma junção errada com o registo da DGERT não é.
 
@@ -223,7 +298,9 @@ Estão verificados dois dígitos de família, o `2` e o `4`. Os dígitos dos aco
 
 Duas situações distintas, com respostas distintas.
 
-**Siglas em falta.** Nem toda a entidade tem sigla no registo da DGERT, sobretudo as empresas em acordos de empresa. A aplicação deriva um nome pouco legível (`EmpresaMetropolitana`, `APSolutionsGMBH`), marca a linha como `por_confirmar` e não escreve o ficheiro. Resolve-se acrescentando uma linha à tabela da equipa.
+**Quantas siglas.** O nome leva duas: a primeira entidade empregadora e o primeiro sindicato. As restantes entidades ficam no catálogo e na coluna Outorgantes da biblioteca. A fonte única das siglas é a `lista_siglas_global`, com siglas até 25 caracteres.
+
+**Siglas em falta.** Nem toda a entidade tem sigla na lista, sobretudo as empresas em acordos de empresa. Por decisão de 27/11/2026, a aplicação aceita por regra um rótulo derivado do nome (`EmpresaMetropolitana`, `APSolutionsGMBH`) e assinala-o como informação, sem bloquear. Para o substituir, acrescenta-se a sigla à lista antes de nomear, porque depois o nome não muda.
 
 **Siglas duplicadas.** Das 2.403 organizações do registo, 391 siglas são pedidas por mais do que uma organização distinta. Decidir caso a caso produziria `SNM` num ficheiro e `SNMot` noutro consoante quem processasse o boletim, e um nome atribuído não muda. A desambiguação é feita por uma escada de candidatos, percorrida por ordem até encontrar um livre:
 
@@ -247,29 +324,76 @@ O exemplo `SNM` ilustra a regra sem ser uma saída real, porque no registo da DG
 
 ### 4.6 Famílias documentais
 
-O BTE publica quatro tipos de documento sob a designação genérica de IRCT.
+O BTE publica seis famílias de documento relevantes para o RNC.
 
-| Família | Tipos | Natureza | Tem articulado |
-|---|---|---|---|
-| `convencao` | CCT, ACT, ACEP, AE, DA | o articulado, e a decisão arbitral que o substitui | sim |
-| `extensao` | PE, PCT, PRT | acto do Governo que alarga o âmbito de uma convenção a quem não está filiado nas partes | não |
-| `adesao` | AA | uma parte adere a convenção de que não era outorgante | não |
-| `aviso` | AVISO, AV | projeto de portaria, denúncia, caducidade | não |
+| Família | Letra no nome | Pasta | Tipos | Natureza | Tem articulado |
+|---|---|---|---|---|---|
+| `convencao` | C | `convencoes/` | CCT, ACT, ACEP, ACCE, AE, DA, e as suas alterações, retificações e deliberações | o articulado, e a decisão arbitral que o substitui | sim |
+| `extensao` | E | `portarias_extensao/` | PE, PCT, PRT | ato do Governo que alarga o âmbito de uma convenção a quem não está filiado nas partes, ou fixa condições de trabalho | não |
+| `adesao` | D | `acordos_adesao/` | AA | uma parte adere a convenção de que não era outorgante | não |
+| `cessacao` | X | `cessacoes_vigencia/` | CES-VIG | aviso sobre a data de cessação da vigência de uma convenção | não |
+| `acordao` | J | `acordaos/` | ACORDAO | acórdão (jurisprudência) publicado no BTE | não |
+| `aviso` | V | `avisos/` | AVISO, AV | projeto de portaria, denúncia, caducidade | não |
 
 Uma portaria de extensão tem dois ou três artigos sobre âmbito e produção de efeitos, sem cláusula de retribuição, de tempo de trabalho ou qualquer outra que o livro de códigos procure. Codificá-la como convenção produz contagens erradas sem produzir erro.
 
-Cada família tem a sua pasta. O âmbito subdivide apenas as convenções, porque o que o âmbito decide é se o documento entra no pipeline e nenhuma portaria ou adesão entra. O âmbito continua a constar do nome de todos os ficheiros.
+Cada família tem a sua pasta, plana, e a sua letra no nome. A letra permite distinguir à vista uma portaria de extensão da convenção que estende, que partilham a obra. O âmbito consta do nome de todos os ficheiros e já não subdivide nenhuma pasta.
 
-Os avisos não têm pasta. Ficam registados na coluna `avisos_projeto` da portaria a que correspondem, ligados pela convenção que ambos referem. A linha de catálogo do aviso mantém-se, com `estado=metadado`.
+Os avisos têm pasta própria e o ficheiro é conservado. A ligação à portaria a que correspondem continua na coluna `avisos_projeto` do catálogo.
 
 As portarias, adesões e avisos param na fase 1 do ciclo de vida. São recolhidos, nomeados e catalogados, e ficam disponíveis para consulta e contagem. A coluna `processavel` cruza as duas condições:
 
-| | família `convencao` | portaria ou adesão | aviso |
-|---|---|---|---|
-| âmbito PRI ou SPE | processável | recolhido, não processado | só metadado |
-| âmbito APU | recolhido, não processado | recolhido, não processado | só metadado |
+| | família `convencao` | portaria, adesão, cessação, acórdão ou aviso |
+|---|---|---|
+| âmbito PRI ou SPE | processável | recolhido, não processado |
+| âmbito APU | recolhido, não processado | recolhido, não processado |
 
 O `cct.pipeline_tema` recusa-se a correr se a pasta de entrada contiver um ficheiro de outra família, indicando para onde apontar. Um tipo que o vocabulário não conheça fica em `por_classificar/` e consta do relatório. Fundamentação em [ADR-0018](../adr/0018-familias-documentais-em-pastas-separadas.md).
+
+### 4.7 Chave única: obra e versão
+
+A chave única tem dois níveis, os mesmos que o ELI (European Legislation Identifier) e o Akoma Ntoso usam (modelo FRBR: obra, expressão, manifestação). Isso torna a correspondência direta, se a DGCP vier a publicar identificadores nesses formatos.
+
+```text
+Obra:    027251            EP001-2026
+Versão:  027251-V012C      EP001-2026-V001C
+          │      │  └── C = texto completo; P = parcial
+          │      └── n.º de ordem da versão desta convenção (001 = texto inicial)
+          └── obra
+```
+
+1. **Obra.** A convenção ao longo do tempo. Setor privado e SPE: o código DGERT com 6 dígitos (`27251` passa a `027251`; o zero à esquerda prevê crescimento e não altera o código). Administração Pública, sem código DGERT: `EP` + n.º do acordo coletivo de empregador público com 3 dígitos + ano (`EP001-2026`); acordos coletivos de carreira especial: `CE` com a mesma forma (`CE057-2025`). É o sexto campo do nome.
+2. **Número de versão.** Contam como versões o texto inicial, as revisões globais e as alterações, como tem sido prática. Retificações e deliberações de comissão paritária não recebem número: ligam-se à versão que corrigem ou interpretam (ver 4.8).
+3. **Completa ou parcial.** C quando a publicação traz o texto integral: texto inicial, revisão global ou alteração com texto consolidado. P nos restantes casos. No índice de 2026 há 146 versões C e 143 P. É este campo que permite encontrar a «versão completa anterior» para as comparações.
+
+O número de ordem exige o histórico completo de cada convenção e só temos o índice de 2026, por isso a aplicação ainda não o calcula e ele não entra no nome. A versão fica identificada sem ambiguidade pelo SEQ e ano da sua publicação, que estão no nome. O ideal é a DGERT ou a DGCP atribuírem o número, porque têm o registo.
+
+**Correspondência com Akoma Ntoso e ELI.** O Akoma Ntoso identifica a versão pela data, depois de `@` ([convenção de nomes Akoma Ntoso 1.0, OASIS](https://docs.oasis-open.org/legaldocml/akn-nc/v1.0/akn-nc-v1.0.html)). Com a data de publicação no BTE, a conversão é mecânica: `027251-V012C` corresponde a `/akn/pt/act/cct/dgert/{ano}/027251/por@2026-08-22`. O modelo de URI do ELI usado pelo Diário da República não foi confirmado, nem se cobre o BTE; verificação na [página ELI do Diário da República](https://diariodarepublica.pt/dr/geral/ligacoes-interesse/identificador-europeu-legislacao-eli) e no [registo ELI de Portugal](https://eur-lex.europa.eu/eli-register/portugal.html).
+
+**Publicitação pela DGCP.** A DGCP já usa no índice uma referência por publicação (`CCT.20250429.193/2025`). A chave acrescenta a convenção a que a publicação pertence e o seu lugar na história dessa convenção. Sugere-se propor à DGCP duas colunas no índice, Obra e Versão.
+
+### 4.8 Versão abrangida: extensões, adesões, retificações e deliberações
+
+Uma portaria de extensão ou um acordo de adesão aplica-se a uma versão concreta da convenção; uma retificação ou uma deliberação de comissão paritária corrige ou interpreta uma versão concreta. Para que esta ligação sobreviva a uma perda de metadados, fica no próprio nome, a seguir à obra: o SEQ e o ano da publicação dessa versão no BTE.
+
+```text
+2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB.pdf
+                 │      └── versão estendida: documento 193/2025 da DGCP
+                 └── obra: convenção 027157
+```
+
+1. A referência vem da coluna `DocAlteradosPorEste` do índice (`CCT.20250429.193/2025`). Existe em todas as 119 extensões e adesões do índice de 2026.
+2. Quando o documento refere mais de uma versão (12 dos 119 casos), o nome leva a mais recente; as restantes ficam no catálogo e na coluna «Altera ou abrange».
+3. Na Administração Pública a referência pode vir como número do acordo no Diário da República e não como documento da DGCP. Nesse caso o nome não leva este campo e a aplicação assinala-o.
+
+**Duas versões ativas da mesma convenção.** Se uma convenção for revista e uma entidade aderente não aderir à nova versão, a versão anterior continua a aplicar-se a essa entidade. A vigência trata-se por âmbito de aplicação, e não como um estado único da versão:
+
+1. Cada versão tem uma vigência: em vigor; substituída; ou substituída com aplicação residual.
+2. Uma versão fica «substituída com aplicação residual» quando existe uma versão mais recente, mas ainda há uma adesão ou extensão ligada a ela que não foi renovada. Calcula-se a partir dos nomes dos ficheiros E e D.
+3. As versões ativas de uma obra são a mais recente e as que têm aplicação residual, cada uma com as entidades a que se aplica.
+4. Nas comparações, a «versão completa anterior» procura-se na linha principal da obra; as versões residuais não interferem.
+
+Esta regra é uma hipótese de trabalho: saber quando uma adesão caduca ou acompanha as revisões seguintes depende do texto do acordo de adesão e do regime do Código do Trabalho, e deve ser validado por quem acompanha o regime jurídico. A aplicação ainda não calcula a vigência.
 
 ---
 
@@ -388,7 +512,7 @@ A aplicação não carrega as de origem `recurso`. Carregá-las suprimiria o avi
 3. Não duplicar. Se um ficheiro é necessário em dois sítios, referencia-se o caminho.
 4. Limpar antes de arquivar: `Thumbs.db`, `.DS_Store`, `~$*.docx`, atalhos `.url`.
 5. Máximo de quatro níveis de pastas. Se parecer necessário um quinto, o que falta é um ficheiro-índice.
-6. Nomes apenas com letras sem acento, dígitos, `_`, `-` e o `+` do contador de outorgantes. O sublinhado separa campos; o hífen separa itens dentro de um campo.
+6. Nomes apenas com letras sem acento, dígitos, `_` e `-`. O sublinhado separa campos; o hífen separa itens dentro de um campo.
 7. Sem dados pessoais nos nomes de ficheiro. As siglas são de organizações. As iniciais de quem valida aparecem nos `.mqex` e no log de integração.
 
 ### 8.1 Os dois dialetos do índice
@@ -428,6 +552,10 @@ A coluna `Ativa ou Extinta` do registo indica o estado de registo e não de ativ
 | 5 | Decidir se os sectores passam a CAE ou NACE. A separação entre sectores e matérias já está feita. | meio dia e decisão de equipa | equipa |
 | 6 | Rever as 391 siglas desambiguadas e promover as de origem `recurso` que forem adequadas. A regra garante ausência de duplicados, não que a sigla escolhida seja a preferida pela equipa. | 1 dia | equipa |
 | 7 | Migrar o ciclo anterior para esta estrutura (ver 10). | 2 a 3 dias | equipa |
+| 8 | Confirmar o Power Automate no tenant e criar o fluxo da secção 2.3 com cinco ficheiros de teste. | meio dia | informática, se houver bloqueio |
+| 9 | Criar as colunas e as vistas da secção 2.2 na biblioteca. | meio dia | permissões já confirmadas para colunas |
+| 10 | Renomear de uma vez os ficheiros já nomeados no esquema `adr0022`, com tabela de correspondência, antes da codificação no MAXQDA. A aplicação ainda não tem esta função. | 1 dia, mais o desenvolvimento | decisão de calendário |
+| 11 | Calcular o número de versão e a vigência (4.7 e 4.8) quando houver índices dos anos anteriores. | a estimar | índices do BTE anteriores a 2026 |
 
 Nenhuma destas tarefas impede começar o ciclo de 2026. Apenas as tarefas 1, 2 e 3 dependem de informação que ainda não existe no projeto.
 
@@ -439,7 +567,7 @@ Nenhuma destas tarefas impede começar o ciclo de 2026. Apenas as tarefas 1, 2 e
 |---|---|
 | `01_roteiro/` | `0_gestao/roteiro/` e `0_gestao/livro_codigos/` |
 | `02_recolha/bte/` | `1_fontes/bte_completo/` |
-| `02_recolha/convencoes/por_sigla/` | `1_fontes/irct/convencoes/{AMBITO}/` |
+| `02_recolha/convencoes/por_sigla/` | `1_fontes/irct/convencoes/` |
 | `02_recolha/fontes_primarias/` | `1_fontes/externas/` |
 | `03_analise/maxqda/` | `3_analise/master/` e `3_analise/mqex/` |
 | `03_analise/comparacoes/` | `3_analise/comparacoes/` |
@@ -449,7 +577,9 @@ Nenhuma destas tarefas impede começar o ciclo de 2026. Apenas as tarefas 1, 2 e
 
 Na árvore da aplicação, o esquema de 2025 reunia tudo o que não era convenção numa única pasta `data/raw/bte/bte_AAAA/extensoes/`. Ao migrar, esses ficheiros separam-se pelo token de família do nome: `PE` e `AV` para `portarias_extensao/`, `AA` para `acordos_adesao/`. Os avisos deixam de ter ficheiro e passam a constar do catálogo.
 
-**Os nomes não se alteram.** Os ficheiros do ciclo de 2025 mantêm o nome que têm, no formato `26_PR_003_BTE_31_ACRAL_CESP.pdf`, e a aplicação continua a lê-los. O esquema novo aplica-se ao que entra de novo. Migrar a estrutura de pastas é seguro; migrar nomes quebra o trabalho já feito no MAXQDA, que referencia os documentos pelo nome.
+**Os nomes do ciclo de 2025 não se alteram.** Os ficheiros desse ciclo mantêm o nome que têm, no formato `26_PR_003_BTE_31_ACRAL_CESP.pdf`, e a aplicação continua a lê-los. Migrar a estrutura de pastas é seguro; migrar nomes quebra o trabalho já feito no MAXQDA, que referencia os documentos pelo nome.
+
+**Do esquema `adr0022` para `crl2026` (ciclo de 2026).** Os ficheiros de 2026 já nomeados no esquema `adr0022` passam para `crl2026` uma única vez, antes da codificação no MAXQDA, com uma tabela de correspondência entre nome antigo e novo guardada em `0_gestao/catalogo/`. Até lá, a aplicação conserva o nome já atribuído e assinala a diferença. As subpastas `convencoes/PRI/`, `SPE/` e `APU/` esvaziam-se para `convencoes/` no mesmo momento.
 
 ---
 
@@ -458,7 +588,7 @@ Na árvore da aplicação, o esquema de 2025 reunia tudo o que não era convenç
 | Comando | Função |
 |---|---|
 | `python -m cct.recolha` | Lê os índices e descarrega os PDF. Só liga à rede com `--confirmar-rede`, e só para anfitriões de uma lista fechada ([ADR-0015](../adr/0015-recolha-em-rede-desligada-por-omissao.md)) |
-| `python -m cct.nomeacao --esquema rnc` | Atribui os nomes canónicos e arruma por família e âmbito. Sem `--aplicar` apenas simula |
+| `crl-md name --workspace RNC_Dados_2026` | Atribui os nomes canónicos (esquema `crl2026`), arruma por família e escreve o catálogo e o `metadados_sharepoint.xlsx`. Sem `--aplicar` apenas simula |
 | `python -m cct.catalogo` | Escreve o `catalogo_irct_AAAA.csv` |
 | `python -m cct.aquisicao` | Encadeia recolha e nomeação, com relatório único |
 | `python scripts/construir_vocabularios.py` | Reconstrói os vocabulários a partir do export da DGERT |
@@ -475,17 +605,12 @@ python -m cct.recolha --indices 1_fontes/indices_bte
 # 2. recolha efetiva (única fase que acede à rede)
 python -m cct.recolha --indices 1_fontes/indices_bte --confirmar-rede
 
-# 3. nomear, simulando primeiro para ver os avisos
-python -m cct.nomeacao --esquema rnc --destino 1_fontes/irct \
-    --siglas 0_gestao/vocabularios/siglas_equipa.csv \
-    --siglas vocabularios/siglas_organizacoes.csv \
-    --ambitos vocabularios/empregadores_ambito.csv
+# 3. nomear, simulando primeiro para ver os avisos (esquema crl2026 por omissão)
+crl-md name --workspace RNC_Dados_2026
 
-# 4. resolver os avisos nos vocabulários e só depois aplicar
-python -m cct.nomeacao --esquema rnc --destino 1_fontes/irct \
-    --siglas 0_gestao/vocabularios/siglas_equipa.csv \
-    --siglas vocabularios/siglas_organizacoes.csv \
-    --ambitos vocabularios/empregadores_ambito.csv --aplicar
+# 4. resolver os avisos nos vocabulários e só depois aplicar;
+#    escreve também 0_gestao/catalogo/metadados_sharepoint.xlsx
+crl-md name --workspace RNC_Dados_2026 --aplicar
 
 # 5. catálogo
 python -m cct.catalogo --indices 1_fontes/indices_bte \
@@ -495,7 +620,7 @@ python -m cct.catalogo --indices 1_fontes/indices_bte \
 
 # 6. pipeline do tema, apenas sobre o que é processável
 python -m cct.pipeline_tema \
-    --pdfs 1_fontes/irct/convencoes/PRI \
+    --pdfs 1_fontes/irct/convencoes \
     --codebook codebooks/4_08_protecao_dados.yaml \
     --out 2_processamento
 ```
@@ -504,7 +629,7 @@ A nomeação não escreve um ficheiro cujo nome dependa de sigla derivada por he
 
 Os boletins processam-se por ordem crescente, acumulando o catálogo.
 
-### 11.2 Estado verificado (BTE 31/2026, 14 documentos)
+### 11.2 Estado verificado (BTE 31/2026, 14 documentos, esquema `adr0022`)
 
 | Verificação | Resultado |
 |---|---|
@@ -527,6 +652,14 @@ Reproduzível com `python -m pytest tests/test_rnc.py`.
 ---
 
 ## Registo de alterações
+
+**v5.0, 30/11/2026.** Resposta ao limite de 260 caracteres do Windows nos caminhos sincronizados do SharePoint, aprovada pela coordenação a 30/11/2026:
+
+1. Pastas planas: as convenções deixam de se dividir por âmbito (secção 2). Novas pastas `acordaos/`, `cessacoes_vigencia/` e `avisos/` na árvore, como a aplicação já cria.
+2. Metadados em colunas da biblioteca SharePoint, atualizados por Power Automate a partir do `metadados_sharepoint.xlsx` que a aplicação escreve (secções 2.2 e 2.3).
+3. Esquema de nomes `crl2026` (secção 4.1): boletim a seguir ao ano, âmbito e família com uma letra, obra com 6 dígitos ou `EP001-2026`, duas siglas sem `+N`, tipo de documento fora do nome.
+4. Chave única em dois níveis, obra e versão, com texto completo ou parcial (4.7), e versão abrangida no nome de extensões, adesões, retificações e deliberações (4.8).
+5. Retificações e deliberações não contam como versões, como tem sido prática.
 
 **v4.0, 17/09/2026.** Documento renumerado, sem secções `bis` e `ter`. Registo de alterações condensado nesta secção, com a fundamentação de cada decisão remetida para os ADR. Corrigida a correspondência com as pastas da aplicação (ver 3.1): `1_fontes/bte_completo/` corresponde a `data/raw/bte/bte_<ano>/` e não a uma pasta `bte_completo` inexistente; `1_fontes/externas/` não tem pasta correspondente; e `2_processamento/texto/` e `precodificado/` não recebem ficheiros, porque o pipeline mantém o intermédio em memória. Corrigida a tabela de migração (ver 10). Secção «O que falta fazer» reduzida ao que efetivamente falta.
 

@@ -18,6 +18,11 @@ BTE 1 a 41 de 2026), folha `Listas`, tabelas do Copilot, `lista_siglas_global.cs
 6. `e texto consolidado` e `/ texto consolidado` são subtipos distintos.
 7. Os valores de texto ficam limitados em número de caracteres.
 
+Nota (30/11/2026): os nomes desta proposta seguem o esquema ADR-0022, em vigor quando foi
+escrita. O esquema atual é o `crl2026`, em vigor desde 30/11/2026, por exemplo
+`2026_01_S_C_018_044980_STCP-SMTP` para o AE 18/2026. Ver
+[organização das pastas no SharePoint](../README_Organizacao_pastas_sharepoint.md).
+
 ## 2. Tipos presentes no índice de 2026 (facto)
 
 | TipoSubTipoDoc | N   | Com outorgantes | Com CodigoGEPDGERT | Família atual na aplicação                                  |
@@ -200,6 +205,16 @@ de vigência corresponde a `Aviso Revogação` ou a um valor novo?
 
 Os exemplos usam siglas reais da lista global. `[?]` marca o que a lista não resolve.
 
+Nota (30/11/2026): a tabela regista a proposta com o esquema ADR-0022. No esquema atual,
+`crl2026`, o âmbito passa a uma letra (`P`, `S`, `A`), o tipo de documento e o sufixo `+N`
+saem do nome, e as convenções deixam de ter subpastas por âmbito. Exemplos reais:
+
+1. AE 18/2026: `2026_01_S_C_018_044980_STCP-SMTP`;
+2. ACEP 34/2026: `2026_03_A_C_034_EP001-2026_JFVILANOVADEMILFONTES-STAL`;
+3. portaria de extensão 1/2026: `2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB`.
+
+Ver [organização das pastas no SharePoint](../README_Organizacao_pastas_sharepoint.md).
+
 | Tipologia      | ID       | Nome RNC proposto                                          | Observações                               |
 | -------------- | -------- | ---------------------------------------------------------- | ----------------------------------------- |
 | A. CCT-ALT     | 49/2026  | `2026_BTE_04_PRI_049_CCT-ALT_27101_AHETA-SITESE`           | âmbito por omissão                        |
@@ -364,7 +379,8 @@ ADR-0019 proíbe propostas automáticas de `APU` sem revisão.
 **Interpretação para 2026.** Proponho manter as duas variáveis. A primeira é `Natureza`,
 com `Privada` ou `Pública`, derivada do âmbito. A segunda é `SetorPublicoEmpresarial`,
 com `Central`, `Local` ou `Regional` para as entidades `SPE`. O quarto campo do nome RNC
-(`PRI`, `SPE`, `APU`) fica coerente com as duas. A correspondência `SEE` → `Central`,
+(`PRI`, `SPE`, `APU`; no esquema `crl2026`, o terceiro campo `P`, `S`, `A`) fica coerente
+com as duas. A correspondência `SEE` → `Central`,
 `SEL` → `Local` e `SER` → `Regional` é compatível com os valores de 2025. `Regional`
 continua a ser um valor novo por confirmar.
 
