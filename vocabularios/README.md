@@ -61,12 +61,12 @@ linha do INE fica com uma nota em `revisao`. Um documento que só diga
 
 ## Fonte e derivados na pasta de trabalho
 
-| Ficheiro em `0_gestao/vocabularios/` | Classe | Quem escreve |
-| ------------------------------------ | ------ | ------------ |
-| `decisoes_siglas.csv` | fonte (diário da equipa, só acrescentado) | janela «Aprovar siglas pendentes…» |
-| `lista_siglas_efectiva.csv` | derivado: semente da aplicação mais diário | a aplicação |
-| `siglas.csv`, `siglas.manifest.json` | derivados da lista efectiva | a aplicação |
-| `anteriores/<data e hora>/` | cópias de segurança dos derivados | a aplicação |
+| Ficheiro em `0_gestao/vocabularios/` | Classe                                     | Quem escreve                       |
+| ------------------------------------ | ------------------------------------------ | ---------------------------------- |
+| `decisoes_siglas.csv`                | fonte (diário da equipa, só acrescentado)  | janela «Aprovar siglas pendentes…» |
+| `lista_siglas_efectiva.csv`          | derivado: semente da aplicação mais diário | a aplicação                        |
+| `siglas.csv`, `siglas.manifest.json` | derivados da lista efectiva                | a aplicação                        |
+| `anteriores/<data e hora>/`          | cópias de segurança dos derivados          | a aplicação                        |
 
 A semente é a lista que vem dentro da aplicação. A lista nunca é copiada para a
 pasta de trabalho como fonte. O manifesto guarda o hash da semente, do diário e
