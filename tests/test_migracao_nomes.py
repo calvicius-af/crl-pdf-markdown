@@ -296,3 +296,43 @@ def test_origem_com_conteudo_diferente_fica_por_confirmar(tmp_path):
     linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
     assert linhas[0]["estado"] == "por_confirmar"
     assert antigo.read_bytes() == b"outro conteudo"
+
+
+@pytest.mark.parametrize("estado_destino", ["ausente", "corrompido"])
+def test_reconciliacao_conserva_a_origem_se_o_destino_falta_ou_difere(tmp_path, estado_destino):
+    from pathlib import Path
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = Path(registo.entradas["2026/31/doc0"]["nomeacao"]["caminho"])
+    conteudo = antigo.read_bytes()
+    migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    novo = Path(registo.entradas["2026/31/doc0"]["nomeacao"]["caminho"])
+    antigo.parent.mkdir(exist_ok=True)
+    antigo.write_bytes(conteudo)  # reposição parcial de uma cópia de segurança
+    if estado_destino == "ausente":
+        novo.unlink()
+    else:
+        novo.write_bytes(b"corrompido")
+    linhas = migrar(Registo.carregar(registo.caminho), root, TABELA_SIGLAS, {}, apply=True)
+    assert [r["estado"] for r in linhas] == ["por_confirmar"]
+    assert "conservado" in linhas[0]["motivo"]
+    assert antigo.read_bytes() == conteudo
+
+
+def test_falha_de_reconciliacao_chega_ao_resumo_e_ao_codigo_de_saida(tmp_path, capsys):
+    from pathlib import Path
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = Path(registo.entradas["2026/31/doc0"]["nomeacao"]["caminho"])
+    siglas = tmp_path / "siglas.csv"
+    siglas.write_text("nome;sigla\nACRAL;ACRAL\nCESP - Sindicato dos Trabalhadores;CESP\nSTRUP;STRUP\n",
+                      encoding="utf-8")
+    argumentos = ["migrate-names", "--workspace", str(root), "--registo", str(registo.caminho),
+                  "--siglas", str(siglas), "--aplicar"]
+    assert main(argumentos) == 0
+    capsys.readouterr()
+    assert main(argumentos) == 0  # repetição sem pendências: resposta vazia
+    assert json.loads(capsys.readouterr().out.split("\nTabela:")[0]) == {}
+    antigo.parent.mkdir(exist_ok=True)
+    antigo.write_bytes(b"conteudo diferente")
+    assert main(argumentos) == 1
+    assert json.loads(capsys.readouterr().out.split("\nTabela:")[0]) == {"por_confirmar": 1}
+    assert antigo.read_bytes() == b"conteudo diferente"

@@ -166,14 +166,19 @@ def _mover(origem: Path, destino: Path, sha: str = "") -> None:
     origem.unlink()
 
 
-def _concluir_origem(origem: Path, sha: str) -> None:
+def _concluir_origem(origem: Path, destino: Path, sha: str) -> None:
     """Remove o PDF com o nome antigo que ficou depois de o destino já estar instalado.
 
-    Só remove uma cópia idêntica (mesmo SHA-256); um conteúdo diferente ou uma
-    remoção recusada deixam o documento por confirmar."""
-    origem = longpath(origem)
+    Só remove a origem quando o destino existe, é um ficheiro e tem o SHA-256
+    esperado, e quando a origem é uma cópia idêntica. Destino em falta ou
+    diferente, origem diferente ou remoção recusada deixam o documento por
+    confirmar, sem apagar nada."""
+    origem, destino = longpath(origem), longpath(destino)
     if not origem.exists():
         return
+    if not sha or not destino.is_file() or sha256_ficheiro(destino) != sha:
+        raise ValueError("O PDF com o nome novo falta ou difere do registo; "
+                         "o PDF com o nome antigo foi conservado. Reveja-os à mão.")
     if not origem.is_file() or sha256_ficheiro(origem) != sha:
         raise ValueError("O PDF com o nome antigo ainda existe com conteúdo diferente; reveja-o à mão.")
     try:
@@ -182,12 +187,14 @@ def _concluir_origem(origem: Path, sha: str) -> None:
         raise OSError(f"Não foi possível remover o PDF com o nome antigo ({erro}); repita o comando.") from erro
 
 
-def _reconciliar(registry, anteriores: dict[str, dict]) -> None:
+def _reconciliar(registry, anteriores: dict[str, dict]) -> list[dict]:
     """Retoma o que uma execução interrompida deixou a meio, a partir do registo.
 
     Um documento que o registo já dá como renomeado conclui a remoção do PDF
     antigo e finaliza a sua linha da tabela (que pode ter ficado `proposto` se a
-    interrupção caiu entre guardar o registo e gravar a tabela)."""
+    interrupção caiu entre guardar o registo e gravar a tabela). Devolve as
+    linhas que ficaram por confirmar, para entrarem no resultado do comando."""
+    falhas = []
     for entrada in registry.entradas.values():
         atual = entrada.get("nomeacao") or {}
         if atual.get("esquema") != "crl2026" or not atual.get("nome_anterior"):
@@ -200,11 +207,14 @@ def _reconciliar(registry, anteriores: dict[str, dict]) -> None:
             "sha256": atual.get("sha256", ""), "data": atual.get("renomeado_em", "")})
         try:
             if atual.get("caminho_anterior"):
-                _concluir_origem(Path(atual["caminho_anterior"]), atual.get("sha256", ""))
+                _concluir_origem(Path(atual["caminho_anterior"]), Path(atual.get("caminho") or ""),
+                                 atual.get("sha256", ""))
             if linha.get("estado") not in {"renomeado", "ja_renomeado"}:
                 linha.update(estado="renomeado", motivo="")
         except (ValueError, OSError) as erro:
             linha.update(estado="por_confirmar", motivo=str(erro))
+            falhas.append(linha)
+    return falhas
 
 
 def _renomear_comparacao(root: Path, antigo: str, novo: str) -> None:
@@ -270,7 +280,7 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
     # aparecer no plano, porque o registo já tem o nome novo.
     _catalogs(registry, root)  # um catálogo inválido trava antes de mover PDFs
     anteriores = {r["chave"]: r for r in _ler_tabela(root / TABELA)}
-    _reconciliar(registry, anteriores)
+    falhas = _reconciliar(registry, anteriores)
 
     def gravar():
         atomic_write(root / TABELA, _csv([*{**anteriores, **{r["chave"]: r for r in linhas}}.values()]))
@@ -287,7 +297,7 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
                 _mover(origem, destino, linha["sha256"])
                 linha["estado"] = "renomeado"
             else:  # destino já instalado: concluir a remoção do PDF antigo
-                _concluir_origem(origem, linha["sha256"])
+                _concluir_origem(origem, destino, linha["sha256"])
             if linha["comparacao"]:
                 _renomear_comparacao(root, linha["nome_antigo"], linha["nome_novo"])
             entrada = registry.entradas[linha["chave"]]
@@ -324,7 +334,9 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
     # Catálogo e metadados com os nomes novos: a simulação do `name` reescreve-os
     # a partir do registo, sem mover PDFs.
     execute_records(registry, root, table, scopes, apply=False)
-    return linhas
+    # Pendências da reconciliação também contam no resumo e no código de saída.
+    planeadas = {linha["chave"] for linha in linhas}
+    return linhas + [linha for linha in falhas if linha["chave"] not in planeadas]
 
 
 def resumo(linhas: list[dict]) -> dict:
