@@ -20,8 +20,8 @@ jobs:
       PYTHONUTF8: '1'
       PIP_CONSTRAINT: ${{ github.workspace }}/requirements/offline-windows-py313.txt
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
           cache: pip
@@ -124,14 +124,14 @@ jobs:
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" | Set-Content "$env:RUNNER_TEMP\atualizacao\SHA256SUMS.txt" -Encoding utf8
           }
       - name: Guardar pacote de atualização
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pacote-atualizacao
           path: ${{ runner.temp }}/atualizacao/
           if-no-files-found: error
           retention-days: 30
       - name: Guardar instalador candidato
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: instalador-windows-candidato
           path: ${{ runner.temp }}/instalador/
@@ -140,7 +140,7 @@ jobs:
           retention-days: 30
       - name: Guardar evidência (também em caso de falha)
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: evidencia-instalador-windows
           path: |
