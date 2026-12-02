@@ -79,7 +79,7 @@ def _outros_ficheiros(root: Path, nomes_antigos: set[str]) -> dict[str, list[str
         for nome in [*pastas, *ficheiros]:
             for antigo in nomes_antigos:
                 if nome == antigo or nome.startswith(antigo + ".") or nome.startswith(antigo + "_"):
-                    encontrados.setdefault(antigo, []).append(str((atual / nome).relative_to(root)))
+                    encontrados.setdefault(antigo, []).append((atual / nome).relative_to(root).as_posix())
     return encontrados
 
 
@@ -135,7 +135,7 @@ def planear(registry, root, table, scopes=None) -> list[dict]:
                 linha["estado"] = "proposto"
             pasta = root / comparacoes.PASTA / antigo
             if pasta.is_dir():
-                linha["comparacao"] = str(Path(comparacoes.PASTA) / novo)
+                linha["comparacao"] = (Path(comparacoes.PASTA) / novo).as_posix()
         except (ValueError, OSError) as erro:
             linha["motivo"] = str(erro)
     # Dois documentos com o mesmo nome novo: nenhum é renomeado.
