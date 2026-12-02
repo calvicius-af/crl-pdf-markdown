@@ -244,8 +244,7 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
         assigned_names = {entry["chave"]: (entry.get("nomeacao") or {}).get("nome", "")
                           for entry in registry.entradas.values()
                           if (entry.get("nomeacao") or {}).get("estado") in ASSIGNED}
-        versions = nomeacao.versoes_do_lote(
-            [prepared[k] for k in assigned_names if k in prepared], assigned_names)
+        versions = nomeacao.versoes_do_lote(entries, assigned_names, scopes)
         metadata_rows = []
         for entry in registry.entradas.values():
             assigned = entry.get("nomeacao") or {}

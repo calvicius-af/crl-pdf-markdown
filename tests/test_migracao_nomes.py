@@ -105,7 +105,7 @@ def test_aplicar_renomeia_atualiza_registo_catalogo_metadados_e_comparacoes(tmp_
     (comparacao / (antigo + comparacoes.SUFIXO_EXCEL)).write_bytes(b"xlsx")
     (comparacao / "versao_anterior.pdf").write_bytes(b"anterior")
     (root / comparacoes.PASTA / comparacoes.PENDENTES).write_text(
-        f"pasta;estado;observacoes\n{antigo};pronta;ver cláusula 3\n", encoding="utf-8")
+        f"pasta;estado;comparacao;observacoes\n{antigo};comparada;{antigo}_comparacao.xlsx;ver cláusula 3\n", encoding="utf-8")
 
     linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
 
@@ -123,7 +123,9 @@ def test_aplicar_renomeia_atualiza_registo_catalogo_metadados_e_comparacoes(tmp_
     assert sorted(p.name for p in nova_comparacao.iterdir()) == sorted(
         [novo + ".pdf", novo + comparacoes.SUFIXO_EXCEL, "versao_anterior.pdf"])
     assert not comparacao.exists()
-    assert _ler(root / comparacoes.PASTA / comparacoes.PENDENTES)[0]["pasta"] == novo
+    pendente = _ler(root / comparacoes.PASTA / comparacoes.PENDENTES)[0]
+    assert (pendente["pasta"], pendente["comparacao"]) == (novo, novo + comparacoes.SUFIXO_EXCEL)
+    assert pendente["observacoes"] == "ver cláusula 3"
     catalogo = _ler(root / "0_gestao/catalogo/catalogo_irct_2026.csv")[0]
     assert catalogo["nome_canonico"] == novo
     assert catalogo["versao"] == "027251-20260822C"
@@ -180,3 +182,52 @@ def test_comando_migrate_names_simula_por_omissao(tmp_path, capsys):
     assert (root / SIMULACAO).is_file()
     assert main([*argumentos, "--aplicar"]) == 0
     assert (root / TABELA).is_file()
+
+
+def test_destino_criado_em_simultaneo_nao_e_substituido(tmp_path, monkeypatch):
+    from crl_markdown import migracao_nomes
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    original = migracao_nomes._copy_verified
+
+    def concorrente(origem, destino, sha):
+        destino.write_bytes(b"PDF criado por outro processo")  # entre a verificação e a instalação
+        return original(origem, destino, sha)
+
+    monkeypatch.setattr(migracao_nomes, "_copy_verified", concorrente)
+    linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    assert linhas[0]["estado"] == "por_confirmar"
+    novo = root / "1_fontes/irct/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf"
+    assert novo.read_bytes() == b"PDF criado por outro processo"
+    antigo = registo.entradas["2026/31/doc0"]["nomeacao"]
+    assert antigo["esquema"] == "adr0022" and __import__("pathlib").Path(antigo["caminho"]).is_file()
+
+
+def test_pendentes_concluido_ao_repetir_depois_de_interrupcao(tmp_path, monkeypatch):
+    from crl_markdown import migracao_nomes
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = registo.entradas["2026/31/doc0"]["nomeacao"]["nome"]
+    novo = "2026_31_P_C_377_027251_ACRAL-CESP"
+    pendentes = root / comparacoes.PASTA / comparacoes.PENDENTES
+    pendentes.write_text(f"pasta;estado;comparacao\n{antigo};pronta;\n", encoding="utf-8")
+
+    def interrompe(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(migracao_nomes, "_atualizar_pendentes", interrompe)
+    with pytest.raises(KeyboardInterrupt):
+        migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    monkeypatch.undo()
+    assert _ler(pendentes)[0]["pasta"] == antigo
+    retomado = Registo.carregar(registo.caminho)
+    assert migrar(retomado, root, TABELA_SIGLAS, {}, apply=True) == []
+    assert _ler(pendentes)[0]["pasta"] == novo
+
+
+def test_versao_do_mesmo_dia_considera_publicacoes_ainda_nao_nomeadas(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    segundo = {**entry(), "chave": "2026/31/doc9", "id_dgert": "378/2026", "tipo": "CCT-ALT",
+               "data_bte": "2026-08-22 00:00:00", "descarga": {"estado": "erro"}}
+    registo.entradas[segundo["chave"]] = segundo  # conhecido no índice, PDF ainda por descarregar
+    migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    catalogo = {r["chave"]: r for r in _ler(root / "0_gestao/catalogo/catalogo_irct_2026.csv")}
+    assert catalogo["2026/31/doc0"]["versao"] == "027251-20260822-377C"

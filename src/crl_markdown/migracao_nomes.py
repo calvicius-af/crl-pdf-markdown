@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import ambito, comparacoes, nomeacao, tipologias
 from .caminhos import longpath
-from .naming import ASSIGNED, _catalogs, execute_records
+from .naming import ASSIGNED, _catalogs, _copy_verified, execute_records
 from .pipeline import atomic_write
 from .recolha import sha256_ficheiro
 
@@ -154,18 +154,41 @@ def planear(registry, root, table, scopes=None) -> list[dict]:
     return linhas
 
 
+def _mover(origem: Path, destino: Path, sha: str = "") -> None:
+    """Move sem nunca substituir o destino, mesmo que outro processo o crie ao mesmo tempo.
+
+    A instalação é exclusiva (ligação física, ou criação exclusiva nas partilhas
+    sem ligações, como em `naming._copy_verified`) e verificada pelo SHA-256; a
+    origem só se apaga depois. Um destino já existente com o mesmo conteúdo
+    conta como movido (retoma de uma execução interrompida)."""
+    origem, destino = longpath(origem), longpath(destino)
+    _copy_verified(origem, destino, sha or sha256_ficheiro(origem))
+    origem.unlink()
+
+
 def _renomear_comparacao(root: Path, antigo: str, novo: str) -> None:
+    """Pasta `<antigo>/` passa a `<novo>/`, ficheiro a ficheiro e sem substituir nada.
+
+    Os ficheiros com o nome antigo (PDF atual e Excel) recebem o nome novo; os
+    restantes conservam o nome. Uma pasta nova já existente só se aceita para
+    retomar uma execução interrompida: cada ficheiro continua a ser instalado em
+    exclusivo."""
     base = root / comparacoes.PASTA
     pasta, destino = base / antigo, base / novo
     if not pasta.is_dir():
         return
-    if destino.exists():
-        raise ValueError(f"Já existe a pasta de comparação {novo}; não substituir.")
-    for sufixo in (".pdf", comparacoes.SUFIXO_EXCEL):
-        ficheiro = pasta / (antigo + sufixo)
-        if ficheiro.is_file() and not (pasta / (novo + sufixo)).exists():
-            os.rename(longpath(ficheiro), longpath(pasta / (novo + sufixo)))
-    os.rename(longpath(pasta), longpath(destino))
+    longpath(destino).mkdir(exist_ok=True)
+    for ficheiro in sorted(pasta.iterdir()):
+        nome = ficheiro.name
+        if nome.startswith(antigo):
+            nome = novo + nome[len(antigo):]
+        if ficheiro.is_dir():
+            if (destino / nome).exists():
+                raise ValueError(f"Já existe {nome} na pasta de comparação {novo}; não substituir.")
+            os.rename(longpath(ficheiro), longpath(destino / nome))
+        else:
+            _mover(ficheiro, destino / nome)
+    longpath(pasta).rmdir()
 
 
 def _atualizar_pendentes(root: Path, mapa: dict[str, str]) -> None:
@@ -178,7 +201,12 @@ def _atualizar_pendentes(root: Path, mapa: dict[str, str]) -> None:
     if "pasta" not in campos:
         return
     for linha in linhas:
-        linha["pasta"] = mapa.get(linha["pasta"], linha["pasta"])
+        antigo = linha.get("pasta", "")
+        if antigo in mapa:
+            linha["pasta"] = mapa[antigo]
+            excel = linha.get("comparacao") or ""
+            if excel.startswith(antigo):
+                linha["comparacao"] = mapa[antigo] + excel[len(antigo):]
     texto = StringIO(newline="")
     escritor = csv.DictWriter(texto, fieldnames=campos, delimiter=";", lineterminator="\n")
     escritor.writeheader()
@@ -206,7 +234,6 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
         atomic_write(root / TABELA, _csv([*{**anteriores, **{r["chave"]: r for r in linhas}}.values()]))
 
     gravar()
-    mapa = {}
     for linha in linhas:
         if linha["estado"] not in {"proposto", "ja_renomeado"}:
             continue
@@ -215,10 +242,7 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
             if linha["estado"] == "proposto":
                 if longpath(destino).exists():
                     raise ValueError("Já existe outro ficheiro com o nome novo; não substituir.")
-                longpath(destino.parent).mkdir(parents=True, exist_ok=True)
-                os.rename(longpath(origem), longpath(destino))
-                if sha256_ficheiro(longpath(destino)) != linha["sha256"]:
-                    raise OSError("SHA-256 diferente depois de renomear; verifique o ficheiro.")
+                _mover(origem, destino, linha["sha256"])
                 linha["estado"] = "renomeado"
             if linha["comparacao"]:
                 _renomear_comparacao(root, linha["nome_antigo"], linha["nome_novo"])
@@ -230,11 +254,14 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
                                    "caminho_anterior": linha["caminho_antigo"],
                                    "esquema_anterior": atual.get("esquema", ""),
                                    "renomeado_em": data}
-            mapa[linha["nome_antigo"]] = linha["nome_novo"]
         except (ValueError, OSError) as erro:
             linha.update(estado="por_confirmar", motivo=str(erro))
     registry.guardar()
     gravar()
+    # O mapa vem da tabela gravada, e não só desta execução: repetir o comando
+    # conclui a atualização do pendentes.csv interrompida numa execução anterior.
+    mapa = {r["nome_antigo"]: r["nome_novo"] for r in _ler_tabela(root / TABELA)
+            if r.get("estado") in {"renomeado", "ja_renomeado"} and r.get("nome_novo")}
     _atualizar_pendentes(root, mapa)
     for linha in linhas:  # subpastas de âmbito que ficaram vazias
         pasta = Path(linha["caminho_antigo"]).parent

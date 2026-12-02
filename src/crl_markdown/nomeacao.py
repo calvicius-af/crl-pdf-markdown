@@ -892,33 +892,48 @@ def chave_versao(entrada: dict, codigo_obra: str) -> str:
 def desambiguar_versoes(versoes: dict[str, tuple[str, int]]) -> dict[str, str]:
     """`{chave: (versão, seq)}` → `{chave: versão}` sem repetidos.
 
-    Duas versões da mesma obra no mesmo dia (acordos paralelos com o mesmo
-    código DGERT) levam o SEQ antes da letra: `044980-20260108-018P`."""
+    Duas publicações-versão da mesma obra no mesmo dia (acordos paralelos com o
+    mesmo código DGERT) levam ambas o SEQ antes da letra: `044980-20260108-018P`.
+    O caso decide-se pela obra e pela data, sem a letra C ou P."""
     contagem: dict[str, int] = {}
     for versao, _seq in versoes.values():
         if versao:
-            contagem[versao] = contagem.get(versao, 0) + 1
+            contagem[versao[:-1]] = contagem.get(versao[:-1], 0) + 1
     resultado = {}
     for chave, (versao, seq) in versoes.items():
-        if versao and contagem[versao] > 1:
+        if versao and contagem[versao[:-1]] > 1:
             versao = f"{versao[:-1]}-{seq:03d}{versao[-1]}"
         resultado[chave] = versao
     return resultado
 
 
-def versoes_do_lote(entradas, nomes: dict[str, str]) -> dict[str, str]:
+def _obra_conhecida(entrada: dict, nome: str, vocabulario_ambito=None) -> str:
+    """Obra do nome crl2026 atribuído; sem ele, a que o índice permite calcular."""
+    if esquema_do_nome(nome) == "crl2026":
+        return nome.split("_")[5]
+    try:
+        fam = _familia(entrada)
+        origem = ambito_documento(entrada, vocabulario_ambito)[1]
+        return obra(_codigo_obra(entrada, fam, sequencial_bte(entrada) or 0,
+                                 int(entrada.get("ano") or 0), origem, []))
+    except (NomeRNCInvalido, ValueError, KeyError):
+        return ""
+
+
+def versoes_do_lote(entradas, nomes: dict[str, str], vocabulario_ambito=None) -> dict[str, str]:
     """Versão de cada entrada com nome crl2026, já sem repetidos.
 
-    `nomes` dá o nome atribuído (ou proposto) por chave de registo; a obra é o
-    sexto campo desse nome."""
+    A deteção de versões do mesmo dia considera todas as publicações conhecidas
+    no registo, nomeadas ou não, para que a chave de uma versão não mude quando
+    outra publicação do mesmo dia for descarregada e nomeada mais tarde.
+    `nomes` dá o nome atribuído por chave de registo."""
     versoes = {}
     for entrada in entradas:
-        nome = nomes.get(entrada["chave"]) or ""
-        if esquema_do_nome(nome) != "crl2026":
-            continue
-        seq = sequencial_bte(entrada) or 0
-        versoes[entrada["chave"]] = (chave_versao(entrada, nome.split("_")[5]), seq)
-    return desambiguar_versoes(versoes)
+        codigo = _obra_conhecida(entrada, nomes.get(entrada["chave"]) or "", vocabulario_ambito)
+        versoes[entrada["chave"]] = (chave_versao(entrada, codigo), sequencial_bte(entrada) or 0)
+    unicas = desambiguar_versoes(versoes)
+    return {chave: versao for chave, versao in unicas.items()
+            if esquema_do_nome(nomes.get(chave) or "") == "crl2026"}
 
 
 # --------------------------------------------------------------------- nome
