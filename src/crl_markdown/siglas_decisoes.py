@@ -16,20 +16,21 @@ Duas entradas, escritas pela recolha ao lado do registo:
    lista cuja sigla já pertence a uma só entidade entra como rótulo dela;
    senão, entra como entidade nova.
 
-O comando `scripts/acrescentar_siglas.py` aplica estas regras a qualquer lista.
-A janela «Aprovar siglas pendentes…» aplica-as à pasta de trabalho RNC com
-`aplicar_na_pasta`: a lista e o siglas.csv ficam em `0_gestao/vocabularios`,
-as versões anteriores em `0_gestao/vocabularios/anteriores` e cada decisão em
-`0_gestao/vocabularios/decisoes_siglas.csv`.
+O comando `scripts/acrescentar_siglas.py` aplica estas regras à lista do
+repositório. Na pasta de trabalho RNC há uma só coisa que a equipa escreve, o
+diário `0_gestao/vocabularios/decisoes_siglas.csv`. A lista que vem com a
+aplicação é a semente; a lista efectiva e o siglas.csv da pasta são sempre
+gerados de semente mais diário (`sincronizar_pasta`) e nunca se editam.
 """
 
 import csv
+import hashlib
 import io
+import json
 import os
 import re
 import shutil
 from datetime import date, datetime
-from importlib.resources import files
 from pathlib import Path
 
 from . import nomeacao, siglas_lista
@@ -218,10 +219,27 @@ def regerar(lista: Path, destinos: list[Path]) -> str:
 
 
 # Pasta de trabalho RNC ------------------------------------------------------
+#
+# Fonte e derivados (proposta de fonte única aprovada a 02/12/2026):
+# 1. semente: a lista_siglas_global que vem com a aplicação (só muda por PR);
+# 2. diário: 0_gestao/vocabularios/decisoes_siglas.csv, só acrescentado pela
+#    janela de aprovação; é a única fonte escrita pela equipa;
+# 3. derivados: lista_siglas_efectiva.csv, siglas.csv e siglas.manifest.json da
+#    pasta, gerados de semente mais diário. O manifesto guarda os hashes das
+#    duas fontes; quando um deles muda, os derivados são regerados.
 
 LISTA = "lista_siglas_global.csv"
+LISTA_EFECTIVA = "lista_siglas_efectiva.csv"
+DIARIO = "decisoes_siglas.csv"
+SEMENTE = Path(__file__).resolve().parent / "vocabularios" / LISTA
+DERIVADOS = (LISTA_EFECTIVA, "siglas.csv", "siglas.manifest.json")
 CAMPOS_PENDENTES = ("nome", "sigla", "decisao", "id_entidade", "documentos", "atencao")
-CAMPOS_REGISTO = ("data", "responsavel", "nome", "sigla", "id_entidade", "resultado", "documentos")
+# id_entidade: a entidade a que a decisão ficou ligada; id_indicado: a que vinha
+# no siglas_pendentes.csv, usada para voltar a aplicar a decisão sobre uma
+# semente nova.
+CAMPOS_REGISTO = ("data", "responsavel", "nome", "sigla", "id_entidade", "resultado", "documentos",
+                  "id_indicado")
+NAO_APLICADA = "não aplicada"
 _SIGLA_VALIDA = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 
 
@@ -254,28 +272,122 @@ def validar_sigla(sigla: str) -> str:
     return ""
 
 
-def _lista_da_pasta(workspace: Path) -> Path:
-    """A lista da pasta de trabalho; na primeira vez, copiada da aplicação."""
-    lista = vocabularios(workspace) / LISTA
-    if not lista.is_file():
-        origem = files("crl_markdown").joinpath("vocabularios", LISTA)
-        if not origem.is_file():
-            raise ValueError("Esta versão da aplicação não traz a lista de siglas. Use o pacote "
-                             "de atualização mais recente.")
-        lista.parent.mkdir(parents=True, exist_ok=True)
-        temporario = lista.with_name(lista.name + ".novo")
-        temporario.write_bytes(origem.read_bytes())
-        os.replace(temporario, lista)
-    return lista
+def _sha(caminho: Path) -> str:
+    caminho = Path(caminho)
+    return hashlib.sha256(caminho.read_bytes()).hexdigest() if caminho.is_file() else ""
 
 
-def _guardar_anteriores(pasta: Path, carimbo: str) -> Path:
+def _semente(semente: Path | None) -> Path:
+    semente = Path(semente) if semente else SEMENTE
+    if not semente.is_file():
+        raise ValueError("Esta versão da aplicação não traz a lista de siglas. Use o pacote "
+                         "de atualização mais recente.")
+    return semente
+
+
+def ler_diario(workspace: Path) -> list[dict]:
+    """Decisões do diário da pasta, pela ordem em que foram tomadas."""
+    caminho = vocabularios(workspace) / DIARIO
+    if not caminho.is_file():
+        return []
+    return [linha for linha in _ler(caminho)[1] if (linha.get("nome") or "").strip()]
+
+
+def decisoes_do_diario(linhas: list[dict]) -> list[tuple[str, list[dict]]]:
+    """(data, decisões) por data, prontas para `aplicar`, sem as não aplicadas."""
+    grupos: list[tuple[str, list[dict]]] = []
+    for linha in linhas:
+        if (linha.get("resultado") or "").strip() == NAO_APLICADA:
+            continue
+        decisao = {"nome": linha.get("nome", ""), "sigla": linha.get("sigla", ""), "decisao": "aprovar",
+                   "id_entidade": (linha.get("id_indicado") or "").strip()}
+        data = (linha.get("data") or "").strip()
+        if grupos and grupos[-1][0] == data:
+            grupos[-1][1].append(decisao)
+        else:
+            grupos.append((data, [decisao]))
+    return grupos
+
+
+def _efectiva(semente: Path, diario: list[dict]) -> tuple[list[str], list[dict], str]:
+    campos, linhas, fim = _ler(semente)
+    for data, decisoes in decisoes_do_diario(diario):
+        aplicar(linhas, [], decisoes, data)
+    return campos, linhas, fim
+
+
+def _guardar_anteriores(pasta: Path, carimbo: str) -> Path | None:
+    nomes = [nome for nome in (*DERIVADOS, LISTA) if (pasta / nome).is_file()]
+    if not nomes:
+        return None
     destino = pasta / "anteriores" / carimbo
     destino.mkdir(parents=True, exist_ok=True)
-    for nome in (LISTA, "siglas.csv", "siglas.manifest.json"):
-        if (pasta / nome).is_file():
-            shutil.copy2(pasta / nome, destino / nome)
+    for nome in nomes:
+        shutil.copy2(pasta / nome, destino / nome)
     return destino
+
+
+def _estado_manifesto(pasta: Path) -> dict:
+    try:
+        return json.loads((pasta / "siglas.manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim) -> str:
+    """Escreve lista efectiva, siglas.csv e manifesto, cada um por troca atómica."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    lista = pasta / LISTA_EFECTIVA
+    temporario = lista.with_name(lista.name + ".novo")
+    _escrever_lista(temporario, campos, linhas, fim)
+    os.replace(temporario, lista)
+    texto = regerar(lista, [pasta / "siglas.csv"])
+    manifesto = pasta / "siglas.manifest.json"
+    dados = _estado_manifesto(pasta)
+    from . import __version__
+    dados.update({
+        "gerado_por": "crl_markdown.siglas_decisoes (semente da aplicação + diário da equipa)",
+        "aviso": "Ficheiros gerados: não editar. Para mudar uma sigla, use «Aprovar siglas pendentes…».",
+        "semente": {"ficheiro": LISTA, "versao_aplicacao": __version__, "sha256": _sha(semente)},
+        "diario": {"ficheiro": DIARIO, "sha256": _sha(pasta / DIARIO),
+                   "decisoes": sum(len(d) for _data, d in decisoes_do_diario(ler_diario(pasta.parents[1])))},
+    })
+    manifesto.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return texto
+
+
+def desactualizada(workspace: Path, *, semente: Path | None = None) -> str:
+    """Porque é que os derivados da pasta têm de ser regerados, ou '' se estão em dia."""
+    pasta = vocabularios(workspace)
+    semente = _semente(semente)
+    if not all((pasta / nome).is_file() for nome in DERIVADOS):
+        return "derivados em falta"
+    dados = _estado_manifesto(pasta)
+    if (dados.get("semente") or {}).get("sha256") != _sha(semente):
+        return "semente nova" if dados.get("semente") else "siglas.csv de uma versão anterior da aplicação"
+    if (dados.get("diario") or {}).get("sha256") != _sha(pasta / DIARIO):
+        return "diário alterado"
+    if dados.get("sha256_saida") != _sha(pasta / "siglas.csv"):
+        return "siglas.csv alterado à mão"
+    return ""
+
+
+def sincronizar_pasta(workspace: Path, *, semente: Path | None = None) -> dict | None:
+    """Regera os derivados da pasta quando a semente ou o diário mudaram.
+
+    Devolve None quando já estavam em dia; senão, o motivo e a pasta onde ficou
+    a versão anterior (se havia). Não perde decisões: o diário volta a ser
+    aplicado por cima da semente nova."""
+    semente = _semente(semente)
+    motivo = desactualizada(workspace, semente=semente)
+    if not motivo:
+        return None
+    pasta = vocabularios(workspace)
+    anteriores = _guardar_anteriores(pasta, datetime.now().strftime("%Y%m%d_%H%M%S"))
+    campos, linhas, fim = _efectiva(semente, ler_diario(workspace))
+    texto = _escrever_derivados(pasta, semente, campos, linhas, fim)
+    return {"motivo": motivo, "pasta_anteriores": str(anteriores) if anteriores else None,
+            "relatorio_siglas": texto}
 
 
 def _escrever_csv(caminho: Path, campos, linhas, *, acrescentar=False):
@@ -296,14 +408,15 @@ def _escrever_csv(caminho: Path, campos, linhas, *, acrescentar=False):
 
 
 def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str = "",
-                     hoje: str | None = None) -> dict:
-    """Aplica as decisões aprovadas à lista da pasta de trabalho e regera o siglas.csv.
+                     hoje: str | None = None, semente: Path | None = None) -> dict:
+    """Regista no diário as decisões aprovadas e regera os derivados da pasta.
 
     `decisoes` tem as colunas do siglas_pendentes.csv; só contam as que têm
-    `aprovar` em `decisao`. Guarda antes a lista e o siglas.csv em
-    `anteriores/<data e hora>`, regista cada decisão em `decisoes_siglas.csv` e
-    tira do siglas_pendentes.csv as linhas aplicadas. Devolve o relatório de
-    `aplicar` com `aplicadas` (nomes) e `pasta_anteriores`."""
+    `aprovar` em `decisao`. As decisões são aplicadas à lista efectiva (semente
+    mais diário); só as que mudam alguma coisa entram no diário como aplicadas.
+    Guarda antes os derivados em `anteriores/<data e hora>` e tira do
+    siglas_pendentes.csv as linhas aplicadas. Devolve o relatório de `aplicar`
+    com `aplicadas` (nomes) e `pasta_anteriores`."""
     workspace = Path(workspace)
     aprovadas = [d for d in decisoes if (d.get("decisao") or "").strip().casefold() in APROVAR]
     for decisao in aprovadas:
@@ -311,20 +424,18 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
         if erro:
             raise ValueError(f"{decisao.get('nome', '')}: {erro}")
     hoje = hoje or date.today().isoformat()
+    semente = _semente(semente)
     pasta = vocabularios(workspace)
-    lista = _lista_da_pasta(workspace)
-    campos, linhas, fim = _ler(lista)
+    campos, linhas, fim = _efectiva(semente, ler_diario(workspace))
     rel = aplicar(linhas, [], aprovadas, hoje)
     aplicadas = {nome for _ident, _sigla, nome in rel["aprovadas"] + rel["rotulos"]}
     rel["aplicadas"] = sorted(aplicadas)
     if not aplicadas:
         rel["pasta_anteriores"] = None
         return rel
-    rel["pasta_anteriores"] = str(_guardar_anteriores(pasta, datetime.now().strftime("%Y%m%d_%H%M%S")))
-    temporario = lista.with_name(lista.name + ".novo")
-    _escrever_lista(temporario, campos, linhas, fim)
-    os.replace(temporario, lista)
-    rel["relatorio_siglas"] = regerar(lista, [pasta / "siglas.csv"])
+    pasta.mkdir(parents=True, exist_ok=True)
+    anteriores = _guardar_anteriores(pasta, datetime.now().strftime("%Y%m%d_%H%M%S"))
+    rel["pasta_anteriores"] = str(anteriores) if anteriores else None
     por_nome = {ident_nome: (ident, sigla) for ident, sigla, ident_nome in rel["aprovadas"] + rel["rotulos"]}
     registo = []
     for decisao in aprovadas:
@@ -333,11 +444,13 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
             ident, sigla = por_nome[nome]
             resultado = "rótulo de entidade existente" if (ident, sigla, nome) in rel["rotulos"] else "aprovada"
         else:
-            ident, sigla, resultado = decisao.get("id_entidade", ""), decisao["sigla"], "não aplicada"
+            ident, sigla, resultado = decisao.get("id_entidade", ""), decisao["sigla"], NAO_APLICADA
         registo.append({"data": hoje, "responsavel": responsavel, "nome": nome, "sigla": sigla,
                         "id_entidade": ident, "resultado": resultado,
-                        "documentos": decisao.get("documentos", "")})
-    _escrever_csv(pasta / "decisoes_siglas.csv", CAMPOS_REGISTO, registo, acrescentar=True)
+                        "documentos": decisao.get("documentos", ""),
+                        "id_indicado": (decisao.get("id_entidade") or "").strip()})
+    _escrever_csv(pasta / DIARIO, CAMPOS_REGISTO, registo, acrescentar=True)
+    rel["relatorio_siglas"] = _escrever_derivados(pasta, semente, campos, linhas, fim)
     pendentes = ficheiro_pendentes(workspace)
     if pendentes.is_file():
         restantes = [linha for linha in ler_pendentes(workspace) if linha["nome"] not in aplicadas]

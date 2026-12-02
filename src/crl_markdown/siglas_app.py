@@ -16,8 +16,8 @@ APROVAR = "aprovar"
 EXPLICACAO = (
     "Estas entidades bloqueiam documentos porque a sigla está por confirmar. Seleccione uma linha, "
     "confirme ou corrija a sigla e carregue em «Aprovar com esta sigla». No fim, carregue em «Aplicar "
-    "decisões e organizar»: a lista de siglas da pasta de trabalho é actualizada, a versão anterior "
-    "fica guardada e os PDFs são organizados de novo.")
+    "decisões e organizar»: as decisões ficam no diário da pasta de trabalho, as siglas da pasta "
+    "são geradas de novo, a versão anterior fica guardada e os PDFs são organizados de novo.")
 
 
 def resumo_documentos(documentos: str) -> str:
@@ -159,7 +159,8 @@ class SiglasWindow:
         if not messagebox.askyesno(
                 "Aplicar decisões",
                 f"Aprovar {len(aprovadas)} sigla(s) e organizar de novo os PDFs?\n\n"
-                "A lista de siglas da pasta de trabalho é actualizada; a versão anterior fica guardada.",
+                "As decisões ficam no diário da pasta de trabalho e as siglas são geradas de novo; "
+                "a versão anterior fica guardada.",
                 parent=self.window):
             return
         try:

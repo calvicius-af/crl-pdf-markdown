@@ -33,8 +33,16 @@ FOLDERS = (
 )
 
 
-def initialize(root: Path):
-    """Inicializar a partir de recursos instalados, conservando edições da equipa."""
+# Derivados das siglas: nunca se copiam do pacote; são gerados na pasta a partir
+# da semente e do diário da equipa (siglas_decisoes.sincronizar_pasta).
+NAO_COPIAR = {"lista_siglas_global.csv", "siglas.csv", "siglas.manifest.json"}
+
+
+def initialize(root: Path, *, relatar=None):
+    """Inicializar a partir de recursos instalados, conservando edições da equipa.
+
+    `relatar`, se indicado, recebe uma frase quando as siglas da pasta foram
+    regeradas (semente nova, diário alterado ou siglas.csv de versão anterior)."""
     root = Path(root)
     for folder in FOLDERS:
         (root / folder).mkdir(parents=True, exist_ok=True)
@@ -42,7 +50,19 @@ def initialize(root: Path):
     for source in resources.iterdir():
         if not source.is_file() or not source.name.endswith((".csv", ".json", ".md")):
             continue
+        if source.name in NAO_COPIAR:
+            continue
         target = root / "0_gestao/vocabularios" / source.name
         if not target.exists():
             atomic_write(target, source.read_text(encoding="utf-8-sig"))
+    from . import siglas_decisoes
+    try:
+        rel = siglas_decisoes.sincronizar_pasta(root)
+    except ValueError:
+        rel = None  # pacote sem semente: fica o siglas.csv do pacote
+    if rel and relatar:
+        frase = f"Siglas da pasta de trabalho regeradas ({rel['motivo']})."
+        if rel.get("pasta_anteriores"):
+            frase += f" Versão anterior em {rel['pasta_anteriores']}."
+        relatar(frase)
     return root

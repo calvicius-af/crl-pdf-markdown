@@ -403,7 +403,7 @@ def main(argv=None):
 
         workspace = Path(workspace_path.get())
         from .workspace import initialize
-        initialize(workspace)
+        initialize(workspace, relatar=lambda frase: events.put(("log", frase)))
         begin_operation("A organizar os PDFs")
         def work():
             try:

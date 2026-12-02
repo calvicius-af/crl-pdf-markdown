@@ -15,8 +15,14 @@ Entradas (as duas escritas pela recolha, ao lado do registo):
    registo genérico fica `Desativada` (a sigla nunca se duplica). Um nome fora
    da lista cuja sigla já pertence a uma só entidade entra como rótulo dela;
    senão, entra como entidade nova.
+3. `--diario decisoes_siglas.csv`: o diário de decisões de uma pasta de
+   trabalho RNC. As decisões aplicadas na estação passam para a semente pela
+   ordem e com a data em que foram tomadas. Integrar o mesmo diário duas vezes
+   não muda nada.
 
-A lista é reescrita no mesmo sítio, e cada `--siglas` indicado (com o manifesto
+Por omissão, a lista é a semente que vai dentro da aplicação
+(`src/crl_markdown/vocabularios/lista_siglas_global.csv`), a única no
+repositório. A lista é reescrita no mesmo sítio, e cada `--siglas` indicado (com o manifesto
 ao lado) é regerado a partir dela.
 
 As regras estão em `crl_markdown.siglas_decisoes`, que a janela «Aprovar siglas
@@ -36,23 +42,30 @@ from crl_markdown.siglas_decisoes import (  # noqa: E402,F401
     _escrever_lista,
     _ler,
     aplicar,
+    decisoes_do_diario,
     regerar,
 )
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--lista", type=Path, default=RAIZ / "vocabularios/lista_siglas_global.csv")
+    p.add_argument("--lista", type=Path, default=RAIZ / "src/crl_markdown/vocabularios/lista_siglas_global.csv")
     p.add_argument("--novas", type=Path, help="siglas_novas.csv escrito pela recolha")
     p.add_argument("--decisoes", type=Path, help="siglas_pendentes.csv com a coluna decisao preenchida")
+    p.add_argument("--diario", type=Path,
+                   help="decisoes_siglas.csv de uma pasta de trabalho, para integrar as decisões na semente")
     p.add_argument("--siglas", type=Path, action="append", default=[],
                    help="siglas.csv a regerar (repetir para vários)")
     args = p.parse_args(argv)
-    if not args.novas and not args.decisoes:
-        p.error("indicar --novas, --decisoes ou ambos")
+    if not args.novas and not args.decisoes and not args.diario:
+        p.error("indicar --novas, --decisoes, --diario ou vários")
     campos, lista, fim = _ler(args.lista)
     novas = _ler(args.novas)[1] if args.novas else []
     decisoes = _ler(args.decisoes)[1] if args.decisoes else []
+    if args.diario:
+        for data, do_diario in decisoes_do_diario(_ler(args.diario)[1]):
+            aplicar(lista, [], do_diario, data)
+        print(f"Diário integrado: {args.diario}")
     rel = aplicar(lista, novas, decisoes, date.today().isoformat())
     _escrever_lista(args.lista, campos, lista, fim)
     print(f"Entidades novas acrescentadas: {len(rel['acrescentadas'])}; já na lista: {len(rel['ja_na_lista'])}.")

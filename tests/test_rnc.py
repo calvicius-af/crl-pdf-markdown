@@ -176,9 +176,17 @@ def test_initialize_uses_packaged_vocabulary_and_preserves_team_changes(tmp_path
     root = initialize(tmp_path / "RNC")
     siglas = root / "0_gestao/vocabularios/siglas.csv"
     assert len(list(csv.DictReader(siglas.open(encoding="utf-8"), delimiter=";"))) > 3000
+    ambito = root / "0_gestao/vocabularios/empregadores_ambito.csv"
+    ambito.write_text("nome;ambito\nEquipa;SPE\n", encoding="utf-8")
+    # O siglas.csv é derivado (semente + diário, 02/12/2026): uma edição à mão
+    # não fica em uso, mas guarda-se em anteriores/. Os outros vocabulários da
+    # equipa conservam-se.
     siglas.write_text("nome;sigla;estado\nEquipa;EQ;confirmada\n")
     initialize(root)
-    assert "Equipa;EQ;confirmada" in siglas.read_text(encoding="utf-8")
+    assert "Equipa;EQ;confirmada" not in siglas.read_text(encoding="utf-8")
+    guardadas = list((root / "0_gestao/vocabularios/anteriores").glob("*/siglas.csv"))
+    assert any("Equipa;EQ;confirmada" in g.read_text(encoding="utf-8") for g in guardadas)
+    assert ambito.read_text(encoding="utf-8") == "nome;ambito\nEquipa;SPE\n"
     assert (root / "1_fontes/irct/acordaos").is_dir()
 
 

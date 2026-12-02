@@ -7,17 +7,18 @@ Ambos são instalados em `0_gestao/vocabularios` da pasta RNC.
 
 ## Fonte única das siglas: `lista_siglas_global.csv`
 
-Decisão de 2026-11-26: a [lista_siglas_global.csv](lista_siglas_global.csv) é a
-fonte única das siglas. Reúne entidades da DGERT, da administração pública (INE
-S.13) e das listas do CRL de 2025, com o âmbito SPE quando se aplica.
+Decisão de 2026-11-26: a
+[lista_siglas_global.csv](../src/crl_markdown/vocabularios/lista_siglas_global.csv)
+é a fonte única das siglas. Reúne entidades da DGERT, da administração pública
+(INE S.13) e das listas do CRL de 2025, com o âmbito SPE quando se aplica.
+Desde 2026-12-02 há uma só cópia dela no repositório, dentro do pacote da
+aplicação, onde serve de semente às pastas de trabalho.
 
 O `../siglas.csv` e a cópia em `../src/crl_markdown/vocabularios/siglas.csv` são
-derivados dela e não se editam à mão. A aplicação leva também uma cópia da lista,
-em `../src/crl_markdown/vocabularios/lista_siglas_global.csv`, para a janela
-«Aprovar siglas pendentes…»; um teste falha se for diferente desta. Para os regerar depois de mudar a lista:
+derivados dela e não se editam à mão. Para os regerar depois de mudar a lista:
 
 ```text
-python scripts/gerar_siglas_da_lista_global.py vocabularios/lista_siglas_global.csv --saida siglas.proposta.csv --manifesto siglas.proposta.manifest.json
+python scripts/gerar_siglas_da_lista_global.py src/crl_markdown/vocabularios/lista_siglas_global.csv --saida siglas.proposta.csv --manifesto siglas.proposta.manifest.json
 ```
 
 Compare a proposta com o `siglas.csv` ativo e substitua os dois ficheiros
@@ -58,12 +59,25 @@ linha do INE fica com uma nota em `revisao`. Um documento que só diga
 `Freguesia de Mosteiro` recebe então um aviso para confirmar qual é, sem bloquear
 `Freguesia de Mosteirô`.
 
-Na árvore de dados do RNC, o `siglas.csv` gerado é o que vai para
-`0_gestao/vocabularios/`. Na primeira aprovação feita na aplicação, a lista também
-é copiada para lá e passa a ser a fonte das siglas dessa pasta de trabalho: as
-decisões da equipa ficam nela, o `siglas.csv` da pasta é regerado a partir dela,
-as versões anteriores ficam em `0_gestao/vocabularios/anteriores/` e cada decisão
-fica em `0_gestao/vocabularios/decisoes_siglas.csv`.
+## Fonte e derivados na pasta de trabalho
+
+| Ficheiro em `0_gestao/vocabularios/` | Classe | Quem escreve |
+| ------------------------------------ | ------ | ------------ |
+| `decisoes_siglas.csv` | fonte (diário da equipa, só acrescentado) | janela «Aprovar siglas pendentes…» |
+| `lista_siglas_efectiva.csv` | derivado: semente da aplicação mais diário | a aplicação |
+| `siglas.csv`, `siglas.manifest.json` | derivados da lista efectiva | a aplicação |
+| `anteriores/<data e hora>/` | cópias de segurança dos derivados | a aplicação |
+
+A semente é a lista que vem dentro da aplicação. A lista nunca é copiada para a
+pasta de trabalho como fonte. O manifesto guarda o hash da semente, do diário e
+do `siglas.csv`; quando algum muda, a aplicação regera os derivados ao abrir a
+pasta e volta a aplicar o diário por ordem, com as datas originais. Um
+`siglas.csv` de uma versão anterior da aplicação, ou editado à mão, fica em
+`anteriores/` e deixa de estar em uso.
+
+As decisões da estação passam para a semente com
+`python scripts/acrescentar_siglas.py --diario <pasta>/decisoes_siglas.csv --siglas siglas.csv --siglas src/crl_markdown/vocabularios/siglas.csv`.
+Integrar o mesmo diário duas vezes não muda a lista.
 
 ## Consolidação anterior (até 2026-11-25)
 

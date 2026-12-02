@@ -249,11 +249,13 @@ Um nome atribuído não muda. Por isso, um documento com dados incertos fica
 `por_confirmar` e não é copiado: siglas adivinhadas, âmbito proposto por regra
 ou pela lista do INE, outorgantes lidos do título, ou o código da convenção de
 base lido da cadeia de alterações do índice. Sem código de base, ou sem número e
-ano da portaria, nunca há nome. Um `siglas.csv` na pasta de trabalho
-(`nome;sigla`, com ou sem cabeçalho) tem prioridade sobre o do pacote.
+ano da portaria, nunca há nome. O `siglas.csv` da pasta de trabalho tem
+prioridade sobre o do pacote, mas é gerado pela aplicação e não se edita à mão
+(ver abaixo).
 
-As siglas vêm da `vocabularios/lista_siglas_global.csv`, a fonte única, através
-do `siglas.csv` gerado a partir dela. Cada entidade que entra num nome tem uma de
+As siglas vêm da `src/crl_markdown/vocabularios/lista_siglas_global.csv`, a fonte
+única e a única cópia da lista no repositório, através do `siglas.csv` gerado a
+partir dela. Cada entidade que entra num nome tem uma de
 seis origens (decisão de 2026-11-27):
 
 1. `lista`: o nome está na lista;
@@ -287,13 +289,17 @@ Na aplicação, use **Aprovar siglas pendentes…**, no separador «Preparar e
 conferir». A janela lista as entidades do `siglas_pendentes.csv` da pasta de
 trabalho (`0_gestao/catalogo/`), com a sigla sugerida, os documentos bloqueados
 e o aviso de sigla repetida. Confirma-se ou corrige-se a sigla de cada uma, e
-«Aplicar decisões e organizar» aplica as mesmas regras do script abaixo à
-lista de siglas da pasta de trabalho. Na primeira vez, a lista é copiada da
-aplicação para `0_gestao/vocabularios/lista_siglas_global.csv`. O
-`siglas.csv` dessa pasta é regerado, a versão anterior fica em
-`0_gestao/vocabularios/anteriores/<data e hora>/`, cada decisão fica registada
-em `0_gestao/vocabularios/decisoes_siglas.csv` com o responsável, e a
-organização dos PDFs corre de novo.
+«Aplicar decisões e organizar» regista cada decisão, com o responsável, no
+diário `0_gestao/vocabularios/decisoes_siglas.csv` e a organização dos PDFs corre
+de novo. O diário é a única coisa que a equipa escreve. A lista que vem com a
+aplicação é a semente; a `lista_siglas_efectiva.csv`, o `siglas.csv` e o
+`siglas.manifest.json` da pasta são gerados de semente mais diário e não se
+editam. O manifesto guarda o hash das duas fontes: quando uma actualização traz
+semente nova, ou o diário muda, ou alguém edita o `siglas.csv`, a aplicação
+regera-os ao abrir a pasta e volta a aplicar o diário, sem perder decisões. A
+versão anterior fica sempre em `0_gestao/vocabularios/anteriores/<data e hora>/`.
+Para passar as decisões da estação para o repositório:
+`python scripts/acrescentar_siglas.py --diario decisoes_siglas.csv --siglas siglas.csv --siglas src/crl_markdown/vocabularios/siglas.csv`.
 
 Fora da aplicação, corrigir a `sigla` se for preciso e escrever `aprovar` em
 `decisao`. Depois:
