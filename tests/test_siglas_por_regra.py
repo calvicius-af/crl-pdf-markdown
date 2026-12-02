@@ -113,7 +113,7 @@ def test_entidades_novas_e_decisoes_entram_na_lista_e_no_siglas_csv(tmp_path):
 
 # Casos da revisão do PR #24, reproduzidos com a lista real.
 
-LISTA_REAL = RAIZ / "vocabularios/lista_siglas_global.csv"
+LISTA_REAL = RAIZ / "src/crl_markdown/vocabularios/lista_siglas_global.csv"
 
 
 def _aplicar_na_lista_real(tmp_path, decisoes_texto):

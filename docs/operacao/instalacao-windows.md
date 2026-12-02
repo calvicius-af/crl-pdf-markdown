@@ -57,10 +57,13 @@ separador «Preparar e conferir»:
 3. escreva o seu nome em «Responsável» e carregue em «Aplicar decisões e
    organizar».
 
-A lista de siglas da pasta de trabalho é actualizada, a versão anterior fica em
-`0_gestao/vocabularios/anteriores`, cada decisão fica em
-`0_gestao/vocabularios/decisoes_siglas.csv`, e os PDFs desbloqueados são
-organizados logo a seguir. Pode depois construir o Markdown.
+Cada decisão fica em `0_gestao/vocabularios/decisoes_siglas.csv`, o único
+ficheiro de siglas que a equipa escreve. O `siglas.csv` e a
+`lista_siglas_efectiva.csv` dessa pasta são gerados pela aplicação a partir da
+lista que ela traz e desse diário: não os edite. A versão anterior fica em
+`0_gestao/vocabularios/anteriores`, e os PDFs desbloqueados são organizados
+logo a seguir. Depois de uma actualização, a aplicação volta a gerar as siglas
+da pasta com a lista nova e as decisões já tomadas. Pode depois construir o Markdown.
 
 ## Atualizar sem reinstalar
 
