@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from crl_markdown import nomeacao, siglas_decisoes
+from crl_markdown import nomeacao, siglas_decisoes, siglas_lista
 
 RAIZ = Path(__file__).resolve().parents[1]
 PACOTE = RAIZ / "src/crl_markdown/vocabularios"
@@ -392,6 +392,52 @@ def test_correcao_tira_a_decisao_antiga_das_pendencias(tmp_path):
 
     # Integrar o diário corrigido na semente termina bem.
     assert _script().main(["--lista", str(nova), "--diario", str(pasta / "decisoes_siglas.csv")]) == 0
+
+
+def test_rotulo_e_nome_canonico_da_mesma_entidade_fecham_a_mesma_pendencia(tmp_path):
+    """Revisão da PR 36: NOVA aprovada pelo rótulo APEND; correcção pelo nome canónico e ID."""
+    com_rotulo = ("AP;Associação Pendente;Organização (DGERT);X;Activa;5.1;VERDADEIRO;DGERT-5.1;empregadores;;"
+                  "APEND;;sigla fora do padrão;2026-11-25;;;;")
+    semente = tmp_path / "semente.csv"
+    semente.write_text("\n".join((";".join(nomeacao.COLUNAS_LISTA_GLOBAL), com_rotulo)) + "\n", encoding="utf-8")
+    _aprovar(tmp_path, "APEND", "NOVA", "2026-12-02", semente)
+    nova = tmp_path / "semente2.csv"
+    nova.write_text("\n".join((";".join(nomeacao.COLUNAS_LISTA_GLOBAL), com_rotulo, *SEMENTE_EM_CONFLITO)) + "\n",
+                    encoding="utf-8")
+    siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
+    [aberta] = siglas_decisoes.decisoes_por_resolver(tmp_path)
+    assert (aberta["nome"], aberta["id_entidade"]) == ("APEND", "DGERT-5.1")
+
+    _aprovar(tmp_path, "Associação Pendente", "RESOLVIDA", "2026-12-06", nova, id_entidade="DGERT-5.1")
+
+    pasta = siglas_decisoes.vocabularios(tmp_path)
+    tabela = nomeacao.carregar_siglas(pasta / "siglas.csv")
+    assert nomeacao.sigla("APEND", tabela) == nomeacao.sigla("Associação Pendente", tabela) == ("RESOLVIDA", None)
+    assert siglas_decisoes.decisoes_por_resolver(tmp_path) == []
+    (pasta / "siglas.csv").unlink()
+    assert siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)["nao_reaplicadas"] == []
+    assert _script().main(["--lista", str(nova), "--diario", str(pasta / "decisoes_siglas.csv")]) == 0
+
+
+def test_homonimas_com_ids_diferentes_tem_pendencias_separadas(tmp_path):
+    """Revisão da PR 36: corrigir DGERT-9.2 não fecha a pendência de DGERT-9.1."""
+    gemeas = ("G1;Associação Gémea;Organização (DGERT);X;Activa;9.1;VERDADEIRO;DGERT-9.1;empregadores;;;;"
+              "por rever;2026-11-25;;;;",
+              "G2;Associação Gémea;Organização (DGERT);X;Activa;9.2;VERDADEIRO;DGERT-9.2;empregadores;;;;"
+              "por rever;2026-11-25;;;;")
+    semente = _lista(tmp_path, *gemeas)
+    _aprovar(tmp_path, "Associação Gémea", "NOVA", "2026-12-02", semente, id_entidade="DGERT-9.1")
+    nova = _lista(tmp_path, *gemeas, *SEMENTE_EM_CONFLITO, nome="semente2.csv")
+    siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
+    assert [a["id_entidade"] for a in siglas_decisoes.decisoes_por_resolver(tmp_path)] == ["DGERT-9.1"]
+
+    _aprovar(tmp_path, "Associação Gémea", "OUTRA", "2026-12-06", nova, id_entidade="DGERT-9.2")
+
+    assert [a["id_entidade"] for a in siglas_decisoes.decisoes_por_resolver(tmp_path)] == ["DGERT-9.1"]
+    efectiva = {linha["id_entidade"]: linha for linha in siglas_lista.ler_lista(
+        siglas_decisoes.vocabularios(tmp_path) / "lista_siglas_efectiva.csv")}
+    assert efectiva["DGERT-9.1"]["sigla"] == "G1" and efectiva["DGERT-9.1"]["revisao"] == "por rever"
+    assert efectiva["DGERT-9.2"]["sigla"] == "OUTRA"
 
 
 @pytest.mark.skipif(__import__("os").environ.get("CRL_TEST_TK") != "1",

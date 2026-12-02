@@ -31,6 +31,7 @@ import os
 import re
 import shutil
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from . import nomeacao, siglas_lista
@@ -328,29 +329,65 @@ def decisoes_do_diario(linhas: list[dict]) -> list[tuple[str, dict]]:
             for linha in linhas if (linha.get("resultado") or "").strip() != NAO_APLICADA]
 
 
+_grafia = lru_cache(maxsize=None)(nomeacao.chave_grafia)
+
+
+def entidades_da_decisao(lista: list[dict], decisao: dict) -> set[str]:
+    """Os `id_entidade` a que uma decisão se refere, resolvidos como em `aplicar`:
+    os indicados na decisão; sem eles, as entidades activas com a mesma grafia do
+    nome; sem estas, as que têm esse nome como rótulo CRL. Vazio quando o nome
+    não está na lista."""
+    existentes = {linha.get("id_entidade", "") for linha in lista}
+    ids = {i for i in (decisao.get("id_entidade") or "").split() if i in existentes}
+    if ids:
+        return ids
+    grafia = _grafia(decisao.get("nome", "").strip())
+    ativas = [linha for linha in lista if _ativa(linha)]
+    ids = {linha.get("id_entidade", "") for linha in ativas if _grafia(linha["nome"]) == grafia}
+    if not ids:
+        ids = {linha.get("id_entidade", "") for linha in ativas
+               if any(_grafia(r) == grafia for r in _rotulos(linha))}
+    return ids - {""}
+
+
 def reaplicar_diario(lista: list[dict], diario: list[dict]) -> dict:
     """Reaplica o diário à lista, uma decisão de cada vez e pela ordem em que foi tomada.
 
     Devolve o relatório acumulado. `nao_reaplicadas` lista as decisões que a
     lista actual já não deixa aplicar (por exemplo, uma semente nova deu a
     mesma sigla a várias entidades) e que nenhuma decisão posterior sobre a
-    mesma entidade resolveu. Cada uma é um dicionário com data, nome, sigla,
-    motivo, id_entidade e documentos, pronto para a janela de aprovação."""
+    mesma entidade resolveu. A entidade identifica-se pelo `id_entidade`
+    (indicado ou resolvido como em `aplicar`, incluindo rótulos CRL); só sem
+    nenhum se usa a grafia do nome. Assim, um rótulo e o nome canónico da mesma
+    entidade fecham a mesma pendência, e duas entidades homónimas com IDs
+    diferentes ficam separadas. Cada pendência é um dicionário com data, nome,
+    sigla, motivo, id_entidade e documentos, pronto para a janela de aprovação."""
     total = {"aprovadas": [], "rotulos": [], "desativadas": [], "conflitos": []}
-    abertas: dict[str, dict] = {}
+    abertas: list[dict] = []
+
+    def mesma_entidade(aberta, ids, grafia):
+        return bool(aberta["_ids"] & ids) if aberta["_ids"] or ids else aberta["_grafia"] == grafia
+
     for data, decisao in decisoes_do_diario(diario):
+        ids = entidades_da_decisao(lista, decisao)
+        grafia = _grafia(decisao["nome"].strip())
         rel = aplicar(lista, [], [decisao], data)
         for chave in total:
             total[chave] += rel[chave]
-        grafia = nomeacao.chave_grafia(decisao["nome"])
-        if any(nomeacao.chave_grafia(nome) == grafia for _i, _s, nome in rel["aprovadas"] + rel["rotulos"]):
-            abertas.pop(grafia, None)  # uma decisão posterior resolveu a entidade
-        for sigla, nome, ids in rel["conflitos"]:
-            abertas[nomeacao.chave_grafia(nome)] = {
+        if rel["aprovadas"] or rel["rotulos"]:
+            # Uma decisão aplicada fecha as pendências da mesma entidade, e também
+            # as da entidade a que o nome ficou ligado.
+            tocadas = ids | {ident for ident, _s, _n in rel["aprovadas"] + rel["rotulos"] if ident}
+            abertas = [a for a in abertas if not mesma_entidade(a, tocadas, grafia)]
+        for sigla, nome, conflito in rel["conflitos"]:
+            abertas = [a for a in abertas if not mesma_entidade(a, ids, grafia)]
+            abertas.append({
                 "data": data, "nome": nome, "sigla": sigla,
-                "motivo": f"a sigla pertence a várias entidades ({', '.join(ids)})",
-                "id_entidade": decisao.get("id_entidade", ""), "documentos": decisao.get("documentos", "")}
-    total["nao_reaplicadas"] = list(abertas.values())
+                "motivo": f"a sigla pertence a várias entidades ({', '.join(conflito)})",
+                # O ID resolvido segue para a janela, para a nova decisão cair na mesma entidade.
+                "id_entidade": decisao.get("id_entidade", "") or " ".join(sorted(ids)),
+                "documentos": decisao.get("documentos", ""), "_ids": ids, "_grafia": grafia})
+    total["nao_reaplicadas"] = [{k: v for k, v in a.items() if not k.startswith("_")} for a in abertas]
     return total
 
 

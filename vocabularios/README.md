@@ -85,7 +85,11 @@ pasta, o manifesto guarda-a em `diario.nao_reaplicadas` e o script termina com
 código 2 e uma linha `POR RESOLVER` por decisão. A janela «Aprovar siglas pendentes…» mostra estas
 decisões ao lado das pendências da última recolha, com a entidade e os
 documentos, sem precisar de nova recolha. Quando a equipa volta a decidir sobre
-a mesma entidade e a nova decisão se aplica, a antiga sai das pendências.
+a mesma entidade e a nova decisão se aplica, a antiga sai das pendências. A
+entidade conhece-se pelo `id_entidade` (o indicado, ou o resolvido pelo nome ou
+por um rótulo CRL); só sem ele conta a grafia do nome. Um rótulo e o nome
+canónico da mesma entidade fecham a mesma pendência, e entidades homónimas com
+IDs diferentes ficam separadas.
 
 ## Consolidação anterior (até 2026-11-25)
 
