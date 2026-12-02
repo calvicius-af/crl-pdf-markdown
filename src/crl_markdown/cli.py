@@ -29,6 +29,15 @@ def main(argv=None):
     naming.add_argument("--ambitos", type=Path)
     naming.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     naming.add_argument("--aplicar", action="store_true")
+    migration = commands.add_parser(
+        "migrate-names",
+        help="Renomear de uma vez para crl2026 os PDFs nomeados num esquema anterior")
+    migration.add_argument("--workspace", required=True, type=Path)
+    migration.add_argument("--registo", type=Path)
+    migration.add_argument("--siglas", type=Path)
+    migration.add_argument("--ambitos", type=Path)
+    migration.add_argument("--aplicar", action="store_true",
+                           help="Renomear; sem esta opção só simula e escreve a tabela proposta")
     preparation = commands.add_parser(
         "prepare-comparisons",
         help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
@@ -242,6 +251,16 @@ def main(argv=None):
             print(json.dumps(results, ensure_ascii=False, indent=2))
             print(f"Relatório: {args.workspace / '0_gestao/catalogo/nomeacao.csv'}")
             return 1 if any(row["estado"] == "por_confirmar" for row in results) else 0
+        if args.command == "migrate-names":
+            from .migracao_nomes import SIMULACAO, TABELA, migrar_registo, resumo
+            initialize(args.workspace)
+            siglas = args.siglas or args.workspace / "0_gestao/vocabularios/siglas.csv"
+            ambitos = args.ambitos or args.workspace / "0_gestao/vocabularios/empregadores_ambito.csv"
+            linhas = migrar_registo(args.registo or args.workspace / "0_gestao/catalogo/registo_bte.jsonl",
+                                    args.workspace, siglas, ambitos, apply=args.aplicar)
+            print(json.dumps(resumo(linhas), ensure_ascii=False, indent=2))
+            print(f"Tabela: {args.workspace / (TABELA if args.aplicar else SIMULACAO)}")
+            return 1 if any(linha["estado"] == "por_confirmar" for linha in linhas) else 0
         if args.command == "collect":
             return collect(args)
         if args.command == "models":

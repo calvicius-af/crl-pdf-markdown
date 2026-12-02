@@ -1,0 +1,182 @@
+"""Versão pela data de publicação e renomeação única para crl2026 (README de organização, 4.7 e 10)."""
+
+import csv
+import json
+from datetime import datetime
+
+import pytest
+
+from crl_markdown import comparacoes, metadados, nomeacao
+from crl_markdown.cli import main
+from crl_markdown.migracao_nomes import SIMULACAO, TABELA, migrar
+from crl_markdown.naming import execute_records, key
+from crl_markdown.recolha import Registo, sha256_ficheiro
+from crl_markdown.workspace import initialize
+from tests.test_rnc import entry
+
+TABELA_SIGLAS = {key(s): s for s in ["ACRAL", "CESP", "STRUP"]}
+
+
+@pytest.mark.parametrize("valor, esperado", [
+    ("2026-08-22 00:00:00", "20260822"), ("22/08/2026", "20260822"),
+    (datetime(2026, 8, 22), "20260822"), ("", ""), ("sem data", ""),
+])
+def test_data_publicacao(valor, esperado):
+    assert nomeacao.data_publicacao({"data_bte": valor}) == esperado
+
+
+@pytest.mark.parametrize("tipo, consolidado, esperado", [
+    ("CCT", False, "027251-20260822C"),
+    ("CCT-ALT", False, "027251-20260822P"),
+    ("CCT-ALT", True, "027251-20260822C"),
+    ("CCT-ALT-RECT", False, ""),  # retificações e deliberações não são versões
+    ("AE-DELI", False, ""),
+])
+def test_chave_versao(tipo, consolidado, esperado):
+    entrada = {"tipo": tipo, "tipo_documental": tipo, "familia": "convencao",
+               "texto_consolidado": consolidado, "data_bte": "2026-08-22 00:00:00"}
+    assert nomeacao.chave_versao(entrada, "027251") == esperado
+
+
+def test_chave_versao_vazia_fora_das_convencoes_ou_sem_data():
+    pe = {"tipo": "PE", "tipo_documental": "PE", "familia": "extensao", "data_bte": "2026-01-08"}
+    assert nomeacao.chave_versao(pe, "027157") == ""
+    assert nomeacao.chave_versao({"tipo": "CCT", "familia": "convencao"}, "027251") == ""
+
+
+def test_versoes_do_mesmo_dia_levam_o_seq():
+    versoes = nomeacao.desambiguar_versoes({
+        "a": ("044980-20260108P", 18), "b": ("044980-20260108P", 19),
+        "c": ("044980-20260108P", 21), "d": ("027251-20260822C", 377), "e": ("", 5)})
+    assert versoes == {"a": "044980-20260108-018P", "b": "044980-20260108-019P",
+                       "c": "044980-20260108-021P", "d": "027251-20260822C", "e": ""}
+
+
+def _registo(tmp_path, n=1):
+    entradas = {}
+    for i in range(n):
+        fonte = tmp_path / f"fonte{i}.pdf"
+        fonte.write_bytes(b"%PDF-1.7\n" + str(i).encode())
+        item = {**entry(), "chave": f"2026/31/doc{i}", "id_dgert": f"{377 + i}/2026",
+                "data_bte": "2026-08-22 00:00:00",
+                "descarga": {"estado": "descarregado", "caminho": str(fonte),
+                             "sha256": sha256_ficheiro(fonte)}}
+        entradas[item["chave"]] = item
+    registo = Registo(tmp_path / "registo.jsonl", entradas)
+    registo.guardar()
+    return registo
+
+
+def _nomeado_em_adr0022(tmp_path, n=1):
+    registo = _registo(tmp_path, n)
+    root = initialize(tmp_path / "RNC")
+    execute_records(registo, root, TABELA_SIGLAS, {}, apply=True, scheme="adr0022")
+    return registo, root
+
+
+def _ler(caminho):
+    with caminho.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f, delimiter=";"))
+
+
+def test_simulacao_nao_move_nada_e_escreve_a_tabela_proposta(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = registo.entradas["2026/31/doc0"]["nomeacao"]["nome"]
+    texto = root / "2_processamento/texto" / (antigo + ".md")
+    texto.write_text("# texto")
+    antes = registo.caminho.read_bytes()
+    linhas = migrar(registo, root, TABELA_SIGLAS, {})
+    assert [r["estado"] for r in linhas] == ["proposto"]
+    assert linhas[0]["nome_novo"] == "2026_31_P_C_377_027251_ACRAL-CESP"
+    assert linhas[0]["outros_ficheiros"] == "2_processamento/texto/" + antigo + ".md"
+    assert registo.caminho.read_bytes() == antes
+    assert (root / "1_fontes/irct/convencoes/PRI" / (antigo + ".pdf")).is_file()
+    assert not (root / TABELA).exists()
+    assert _ler(root / SIMULACAO)[0]["nome_antigo"] == antigo
+
+
+def test_aplicar_renomeia_atualiza_registo_catalogo_metadados_e_comparacoes(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = registo.entradas["2026/31/doc0"]["nomeacao"]["nome"]
+    novo = "2026_31_P_C_377_027251_ACRAL-CESP"
+    comparacao = root / comparacoes.PASTA / antigo
+    comparacao.mkdir(parents=True)
+    (comparacao / (antigo + ".pdf")).write_bytes(b"pdf")
+    (comparacao / (antigo + comparacoes.SUFIXO_EXCEL)).write_bytes(b"xlsx")
+    (comparacao / "versao_anterior.pdf").write_bytes(b"anterior")
+    (root / comparacoes.PASTA / comparacoes.PENDENTES).write_text(
+        f"pasta;estado;observacoes\n{antigo};pronta;ver cláusula 3\n", encoding="utf-8")
+
+    linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+
+    assert [r["estado"] for r in linhas] == ["renomeado"]
+    pasta = root / "1_fontes/irct/convencoes"
+    assert [p.name for p in pasta.rglob("*.pdf")] == [novo + ".pdf"]
+    assert not (pasta / "PRI").exists()
+    nomeado = Registo.carregar(registo.caminho).entradas["2026/31/doc0"]["nomeacao"]
+    assert nomeado["nome"] == novo and nomeado["esquema"] == "crl2026"
+    assert nomeado["nome_anterior"] == antigo
+    assert nomeado["caminho"] == str(pasta / (novo + ".pdf"))
+    tabela = _ler(root / TABELA)
+    assert [(r["nome_antigo"], r["nome_novo"], r["estado"]) for r in tabela] == [(antigo, novo, "renomeado")]
+    nova_comparacao = root / comparacoes.PASTA / novo
+    assert sorted(p.name for p in nova_comparacao.iterdir()) == sorted(
+        [novo + ".pdf", novo + comparacoes.SUFIXO_EXCEL, "versao_anterior.pdf"])
+    assert not comparacao.exists()
+    assert _ler(root / comparacoes.PASTA / comparacoes.PENDENTES)[0]["pasta"] == novo
+    catalogo = _ler(root / "0_gestao/catalogo/catalogo_irct_2026.csv")[0]
+    assert catalogo["nome_canonico"] == novo
+    assert catalogo["versao"] == "027251-20260822C"
+    from openpyxl import load_workbook
+    folha = load_workbook(root / metadados.FICHEIRO).active
+    linhas_xlsx = [dict(zip(metadados.COLUNAS, r)) for r in folha.iter_rows(min_row=2, values_only=True)]
+    assert linhas_xlsx[0]["Nome"] == novo
+    assert linhas_xlsx[0]["Chave do ficheiro"] == "2026_31_P_C_377"
+    assert linhas_xlsx[0]["Versão"] == "027251-20260822C"
+
+    # Segunda execução: nada a renomear e a tabela conserva-se.
+    assert migrar(registo, root, TABELA_SIGLAS, {}, apply=True) == []
+    assert _ler(root / TABELA) == tabela
+    # O `name` volta a reconhecer o nome atribuído, sem propor outro.
+    again = execute_records(registo, root, TABELA_SIGLAS, {}, apply=False)
+    assert again[0]["nome"] == novo and "nome_proposto" not in again[0]
+
+
+def test_execucao_interrompida_retoma_sem_mover_duas_vezes(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    atual = registo.entradas["2026/31/doc0"]["nomeacao"]
+    novo = root / "1_fontes/irct/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf"
+    (root / "1_fontes/irct/convencoes/PRI" / (atual["nome"] + ".pdf")).rename(novo)
+    linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    assert [r["estado"] for r in linhas] == ["ja_renomeado"]
+    assert registo.entradas["2026/31/doc0"]["nomeacao"]["caminho"] == str(novo)
+
+
+def test_destino_ocupado_ou_hash_diferente_nao_renomeia(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path, n=2)
+    ocupado = root / "1_fontes/irct/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf"
+    ocupado.write_bytes(b"outro documento")
+    segundo = registo.entradas["2026/31/doc1"]["nomeacao"]
+    with open(segundo["caminho"], "ab") as f:
+        f.write(b"alterado")
+    linhas = {r["chave"]: r for r in migrar(registo, root, TABELA_SIGLAS, {}, apply=True)}
+    assert linhas["2026/31/doc0"]["estado"] == "por_confirmar"
+    assert "não substituir" in linhas["2026/31/doc0"]["motivo"]
+    assert linhas["2026/31/doc1"]["estado"] == "por_confirmar"
+    assert "SHA-256" in linhas["2026/31/doc1"]["motivo"]
+    assert len(list((root / "1_fontes/irct/convencoes/PRI").glob("*.pdf"))) == 2
+    assert all(e["nomeacao"]["esquema"] == "adr0022" for e in registo.entradas.values())
+
+
+def test_comando_migrate_names_simula_por_omissao(tmp_path, capsys):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    siglas = tmp_path / "siglas.csv"
+    siglas.write_text("nome;sigla\nACRAL;ACRAL\nCESP - Sindicato dos Trabalhadores;CESP\nSTRUP;STRUP\n",
+                      encoding="utf-8")
+    argumentos = ["migrate-names", "--workspace", str(root), "--registo", str(registo.caminho),
+                  "--siglas", str(siglas)]
+    assert main(argumentos) == 0
+    assert json.loads(capsys.readouterr().out.split("\nTabela:")[0]) == {"proposto": 1}
+    assert (root / SIMULACAO).is_file()
+    assert main([*argumentos, "--aplicar"]) == 0
+    assert (root / TABELA).is_file()

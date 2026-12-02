@@ -860,6 +860,67 @@ def completa_ou_parcial(entrada: dict) -> str:
     return "P"
 
 
+def data_publicacao(entrada: dict) -> str:
+    """Data do BTE no formato AAAAMMDD; vazio se o índice não a trouxer."""
+    valor = entrada.get("data_bte") or ""
+    if hasattr(valor, "strftime"):
+        return valor.strftime("%Y%m%d")
+    texto = str(valor).strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", texto)
+    if m:
+        return m[1] + m[2] + m[3]
+    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", texto)
+    if m:
+        return m[3] + m[2] + m[1]
+    return ""
+
+
+def chave_versao(entrada: dict, codigo_obra: str) -> str:
+    """Chave da versão: obra, data de publicação AAAAMMDD e C ou P.
+
+    `027251-20260822C`. Só para convenções que são versões: retificações e
+    deliberações não são versões e ficam com a chave vazia (README de
+    organização, secção 4.7). Vazia também sem obra ou sem data no índice."""
+    fam = _familia(entrada)
+    tipo = tipo_normalizado(entrada.get("tipo_documental") or entrada.get("tipo"))
+    data = data_publicacao(entrada)
+    if fam != "convencao" or leva_versao(fam, tipo) or not codigo_obra or not data:
+        return ""
+    return f"{codigo_obra}-{data}{completa_ou_parcial(entrada)}"
+
+
+def desambiguar_versoes(versoes: dict[str, tuple[str, int]]) -> dict[str, str]:
+    """`{chave: (versão, seq)}` → `{chave: versão}` sem repetidos.
+
+    Duas versões da mesma obra no mesmo dia (acordos paralelos com o mesmo
+    código DGERT) levam o SEQ antes da letra: `044980-20260108-018P`."""
+    contagem: dict[str, int] = {}
+    for versao, _seq in versoes.values():
+        if versao:
+            contagem[versao] = contagem.get(versao, 0) + 1
+    resultado = {}
+    for chave, (versao, seq) in versoes.items():
+        if versao and contagem[versao] > 1:
+            versao = f"{versao[:-1]}-{seq:03d}{versao[-1]}"
+        resultado[chave] = versao
+    return resultado
+
+
+def versoes_do_lote(entradas, nomes: dict[str, str]) -> dict[str, str]:
+    """Versão de cada entrada com nome crl2026, já sem repetidos.
+
+    `nomes` dá o nome atribuído (ou proposto) por chave de registo; a obra é o
+    sexto campo desse nome."""
+    versoes = {}
+    for entrada in entradas:
+        nome = nomes.get(entrada["chave"]) or ""
+        if esquema_do_nome(nome) != "crl2026":
+            continue
+        seq = sequencial_bte(entrada) or 0
+        versoes[entrada["chave"]] = (chave_versao(entrada, nome.split("_")[5]), seq)
+    return desambiguar_versoes(versoes)
+
+
 # --------------------------------------------------------------------- nome
 
 

@@ -241,12 +241,18 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
         atomic_write(Path(root) / "0_gestao/catalogo/nomeacao.csv", _csv([
             {**{field: value for field, value in result.items() if field != "avisos"},
              "informacoes": "; ".join(result["avisos"])} for result in results]))
+        assigned_names = {entry["chave"]: (entry.get("nomeacao") or {}).get("nome", "")
+                          for entry in registry.entradas.values()
+                          if (entry.get("nomeacao") or {}).get("estado") in ASSIGNED}
+        versions = nomeacao.versoes_do_lote(
+            [prepared[k] for k in assigned_names if k in prepared], assigned_names)
         metadata_rows = []
         for entry in registry.entradas.values():
             assigned = entry.get("nomeacao") or {}
             if assigned.get("estado") in ASSIGNED and assigned.get("nome") and entry["chave"] in prepared:
                 metadata_rows.append(metadados.linha(prepared[entry["chave"]], assigned["nome"],
-                                                     assigned.get("ambito", "")))
+                                                     assigned.get("ambito", ""),
+                                                     versions.get(entry["chave"], "")))
         if metadata_rows:
             metadados.escrever(Path(root) / metadados.FICHEIRO, metadata_rows)
         by_key = {result["chave"]: result for result in results}
@@ -269,7 +275,8 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
                            estado_nomeacao=assigned["estado"] if stable else result["estado"],
                            estado_proposta=result["estado"], motivo=result["motivo"],
                            sha256=assigned.get("sha256", "") if stable else result["sha256"],
-                           ambito_origem=assigned.get("ambito_origem", result["ambito_origem"]) if stable else result["ambito_origem"])
+                           ambito_origem=assigned.get("ambito_origem", result["ambito_origem"]) if stable else result["ambito_origem"],
+                           versao=versions.get(entry["chave"], ""))
                 row.setdefault("observacoes_equipa", "")
                 rows.append(row)
             rows.extend(old.values())
