@@ -3,10 +3,12 @@
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
-A versão **0.4.0rc5**, em preparação, junta a correção dos caminhos longos das
-pastas sincronizadas (0.4.0rc4) à convenção de nomes curta crl2026, com pastas
-planas e o ficheiro de metadados para o SharePoint. Pode ser aplicada a uma
-instalação 0.4.0rc3 ou 0.4.0rc4 com um pacote de atualização, sem reinstalar. O estado da construção está no
+A versão **0.4.0rc6**, em preparação, acrescenta à 0.4.0rc5 a janela
+**Aprovar siglas pendentes…**, para decidir na aplicação as siglas que bloqueiam
+documentos. A 0.4.0rc5 juntou a correção dos caminhos longos das pastas
+sincronizadas (0.4.0rc4) à convenção de nomes curta crl2026, com pastas planas e
+o ficheiro de metadados para o SharePoint. Ambas se aplicam a uma instalação
+0.4.0rc3 ou posterior com um pacote de atualização, sem reinstalar. O estado da construção está no
 [PR do candidato](https://github.com/calvicius-af/crl-pdf-markdown/pull/20).
 A entrega oficial depende da construção e do
 [ensaio de aceitação numa estação CRL](docs/desenvolvimento/distribuicao-windows.md).
@@ -82,7 +84,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc5**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc6**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.
@@ -281,7 +283,19 @@ Cada recolha escreve dois ficheiros ao lado do registo (`data/registo/`):
    convertidos para Markdown. A coluna `atencao` assinala a mesma sigla
    sugerida para entidades diferentes.
 
-Para aprovar, corrigir a `sigla` se for preciso e escrever `aprovar` em
+Na aplicação, use **Aprovar siglas pendentes…**, no separador «Preparar e
+conferir». A janela lista as entidades do `siglas_pendentes.csv` da pasta de
+trabalho (`0_gestao/catalogo/`), com a sigla sugerida, os documentos bloqueados
+e o aviso de sigla repetida. Confirma-se ou corrige-se a sigla de cada uma, e
+«Aplicar decisões e organizar» aplica as mesmas regras do script abaixo à
+lista de siglas da pasta de trabalho. Na primeira vez, a lista é copiada da
+aplicação para `0_gestao/vocabularios/lista_siglas_global.csv`. O
+`siglas.csv` dessa pasta é regerado, a versão anterior fica em
+`0_gestao/vocabularios/anteriores/<data e hora>/`, cada decisão fica registada
+em `0_gestao/vocabularios/decisoes_siglas.csv` com o responsável, e a
+organização dos PDFs corre de novo.
+
+Fora da aplicação, corrigir a `sigla` se for preciso e escrever `aprovar` em
 `decisao`. Depois:
 
 ```text

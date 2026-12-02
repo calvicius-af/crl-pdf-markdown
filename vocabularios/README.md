@@ -12,7 +12,9 @@ fonte única das siglas. Reúne entidades da DGERT, da administração pública 
 S.13) e das listas do CRL de 2025, com o âmbito SPE quando se aplica.
 
 O `../siglas.csv` e a cópia em `../src/crl_markdown/vocabularios/siglas.csv` são
-derivados dela e não se editam à mão. Para os regerar depois de mudar a lista:
+derivados dela e não se editam à mão. A aplicação leva também uma cópia da lista,
+em `../src/crl_markdown/vocabularios/lista_siglas_global.csv`, para a janela
+«Aprovar siglas pendentes…»; um teste falha se for diferente desta. Para os regerar depois de mudar a lista:
 
 ```text
 python scripts/gerar_siglas_da_lista_global.py vocabularios/lista_siglas_global.csv --saida siglas.proposta.csv --manifesto siglas.proposta.manifest.json
@@ -57,7 +59,11 @@ linha do INE fica com uma nota em `revisao`. Um documento que só diga
 `Freguesia de Mosteirô`.
 
 Na árvore de dados do RNC, o `siglas.csv` gerado é o que vai para
-`0_gestao/vocabularios/`.
+`0_gestao/vocabularios/`. Na primeira aprovação feita na aplicação, a lista também
+é copiada para lá e passa a ser a fonte das siglas dessa pasta de trabalho: as
+decisões da equipa ficam nela, o `siglas.csv` da pasta é regerado a partir dela,
+as versões anteriores ficam em `0_gestao/vocabularios/anteriores/` e cada decisão
+fica em `0_gestao/vocabularios/decisoes_siglas.csv`.
 
 ## Consolidação anterior (até 2026-11-25)
 
