@@ -38,8 +38,7 @@ def texto_resultado(rel: dict) -> str:
         linhas.append(f"Não aplicada: a sigla {sigla} para «{nome}» já pertence a várias entidades "
                       f"({', '.join(ids)}). Escolha outra sigla.")
     if rel.get("nao_reaplicadas"):
-        linhas.append(siglas_decisoes.texto_por_resolver(
-            [{"data": d, "nome": n, "sigla": s, "motivo": m} for d, n, s, m in rel["nao_reaplicadas"]]))
+        linhas.append(siglas_decisoes.texto_por_resolver(rel["nao_reaplicadas"]))
     if rel.get("pasta_anteriores"):
         linhas.append(f"Versão anterior guardada em:\n{rel['pasta_anteriores']}")
     return "\n".join(linhas)
@@ -49,7 +48,7 @@ class SiglasWindow:
     def __init__(self, parent, workspace: Path, on_applied=None):
         self.workspace = Path(workspace)
         self.on_applied = on_applied
-        self.linhas = siglas_decisoes.ler_pendentes(self.workspace)
+        self.linhas = siglas_decisoes.linhas_para_decidir(self.workspace)
         for linha in self.linhas:
             # Uma decisão escrita no Excel conta como ponto de partida.
             linha["decisao"] = APROVAR if linha["decisao"].casefold() in siglas_decisoes.APROVAR else ""
@@ -180,7 +179,7 @@ class SiglasWindow:
 
 def open_siglas_window(parent, workspace: Path, on_applied=None):
     """Abre a janela, ou explica porque não há nada a decidir."""
-    if not siglas_decisoes.ler_pendentes(workspace):
+    if not siglas_decisoes.linhas_para_decidir(workspace):
         messagebox.showinfo(
             "Sem siglas pendentes",
             "Não há siglas por confirmar nesta pasta de trabalho.\n\nAs pendências aparecem depois de "

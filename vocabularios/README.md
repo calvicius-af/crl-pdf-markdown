@@ -82,7 +82,10 @@ uma decisão de cada vez, pela ordem em que foi tomada. Uma decisão que a lista
 actual já não deixa aplicar (por exemplo, uma semente nova deu a mesma sigla a
 várias entidades) não se perde em silêncio: a aplicação avisa sempre que abre a
 pasta, o manifesto guarda-a em `diario.nao_reaplicadas` e o script termina com
-código 2 e uma linha `POR RESOLVER` por decisão.
+código 2 e uma linha `POR RESOLVER` por decisão. A janela «Aprovar siglas pendentes…» mostra estas
+decisões ao lado das pendências da última recolha, com a entidade e os
+documentos, sem precisar de nova recolha. Quando a equipa volta a decidir sobre
+a mesma entidade e a nova decisão se aplica, a antiga sai das pendências.
 
 ## Consolidação anterior (até 2026-11-25)
 

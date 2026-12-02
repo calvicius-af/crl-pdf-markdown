@@ -298,7 +298,8 @@ def test_decisao_que_a_semente_nova_ja_nao_deixa_aplicar_e_avisada(tmp_path, cap
 
     rel = siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
 
-    assert [(d, n, s) for d, n, s, _m in rel["nao_reaplicadas"]] == [("2026-12-02", "Associação Pendente", "NOVA")]
+    assert [(p["data"], p["nome"], p["sigla"]) for p in rel["nao_reaplicadas"]] == [
+        ("2026-12-02", "Associação Pendente", "NOVA")]
     por_resolver = siglas_decisoes.decisoes_por_resolver(tmp_path)
     assert [p["nome"] for p in por_resolver] == ["Associação Pendente"]
     aviso = siglas_decisoes.texto_por_resolver(por_resolver)
@@ -333,6 +334,64 @@ def test_inicializar_repete_o_aviso_das_decisoes_por_resolver(tmp_path, monkeypa
     frases.clear()
     initialize(tmp_path, relatar=frases.append)
     assert len(frases) == 1 and "Associação Pendente = NOVA" in frases[0]
+
+
+SEMENTE_EM_CONFLITO = (
+    "NOVA;Outra Um;Organização (DGERT);X;Activa;8.1;VERDADEIRO;DGERT-8.1;empregadores;;;;;2026-12-05;;;;",
+    "NOVA;Outra Dois;Organização (DGERT);X;Activa;8.2;VERDADEIRO;DGERT-8.2;empregadores;;;;;2026-12-05;;;;",
+)
+
+
+def _conflito_depois_de_aprovar_tudo(tmp_path):
+    """Aprova a única pendência (o CSV desaparece) e depois chega uma semente em conflito."""
+    semente = _lista(tmp_path)
+    _pendente(tmp_path, "Associação Pendente", "NOVA", "D1 D2", id_entidade="DGERT-5.1")
+    linhas = siglas_decisoes.ler_pendentes(tmp_path)
+    linhas[0]["decisao"] = "aprovar"
+    siglas_decisoes.aplicar_na_pasta(tmp_path, linhas, hoje="2026-12-02", semente=semente)
+    assert not siglas_decisoes.ficheiro_pendentes(tmp_path).exists()
+    nova = _lista(tmp_path, *SEMENTE_EM_CONFLITO, nome="semente2.csv")
+    siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
+    return nova
+
+
+def test_janela_recebe_as_decisoes_por_resolver_sem_nova_recolha(tmp_path, monkeypatch):
+    """Revisão da PR 36: todas as pendências aprovadas antes de a semente mudar."""
+    _conflito_depois_de_aprovar_tudo(tmp_path)
+    linhas = siglas_decisoes.linhas_para_decidir(tmp_path)
+    assert [(x["nome"], x["sigla"], x["id_entidade"], x["documentos"], x["decisao"]) for x in linhas] == [
+        ("Associação Pendente", "NOVA", "DGERT-5.1", "D1 D2", "")]
+    assert "deixou de se aplicar" in linhas[0]["atencao"]
+
+    siglas_app = pytest.importorskip("crl_markdown.siglas_app")
+    abertas = []
+    monkeypatch.setattr(siglas_app, "SiglasWindow", lambda *a: abertas.append(a) or "janela")
+    assert siglas_app.open_siglas_window(None, tmp_path) == "janela" and abertas
+
+
+def test_correcao_tira_a_decisao_antiga_das_pendencias(tmp_path):
+    """Revisão da PR 36: NOVA deixa de se aplicar; a equipa aprova RESOLVIDA."""
+    nova = _conflito_depois_de_aprovar_tudo(tmp_path)
+    linhas = siglas_decisoes.linhas_para_decidir(tmp_path)
+    linhas[0].update(sigla="RESOLVIDA", decisao="aprovar")
+
+    rel = siglas_decisoes.aplicar_na_pasta(tmp_path, linhas, hoje="2026-12-06", semente=nova)
+
+    pasta = siglas_decisoes.vocabularios(tmp_path)
+    assert rel["aplicadas"] == ["Associação Pendente"] and rel["nao_reaplicadas"] == []
+    assert siglas_decisoes.decisoes_por_resolver(tmp_path) == []
+    assert siglas_decisoes.linhas_para_decidir(tmp_path) == []
+    assert nomeacao.sigla("Associação Pendente", nomeacao.carregar_siglas(pasta / "siglas.csv")) == ("RESOLVIDA", None)
+    na_hora = (pasta / "lista_siglas_efectiva.csv").read_bytes()
+
+    # Regerar a partir do diário dá o mesmo, sem a pendência antiga.
+    (pasta / "siglas.csv").unlink()
+    rel = siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
+    assert rel["nao_reaplicadas"] == [] and siglas_decisoes.decisoes_por_resolver(tmp_path) == []
+    assert (pasta / "lista_siglas_efectiva.csv").read_bytes() == na_hora
+
+    # Integrar o diário corrigido na semente termina bem.
+    assert _script().main(["--lista", str(nova), "--diario", str(pasta / "decisoes_siglas.csv")]) == 0
 
 
 @pytest.mark.skipif(__import__("os").environ.get("CRL_TEST_TK") != "1",

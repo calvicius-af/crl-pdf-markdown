@@ -258,6 +258,25 @@ def ficheiro_pendentes(workspace: Path) -> Path:
     return Path(workspace) / "0_gestao/catalogo/siglas_pendentes.csv"
 
 
+def linhas_para_decidir(workspace: Path) -> list[dict]:
+    """O que a janela de aprovação mostra: o siglas_pendentes.csv da última recolha
+    e as decisões do diário que a lista actual já não deixa aplicar.
+
+    As segundas não precisam de nova recolha: chegam com a sigla decidida antes
+    (para corrigir), a entidade indicada e os documentos, e o aviso em `atencao`."""
+    linhas = ler_pendentes(workspace)
+    vistas = {nomeacao.chave_grafia(linha["nome"]) for linha in linhas}
+    for pendente in decisoes_por_resolver(workspace):
+        if nomeacao.chave_grafia(pendente.get("nome", "")) in vistas:
+            continue
+        linhas.append({"nome": pendente.get("nome", ""), "sigla": pendente.get("sigla", ""), "decisao": "",
+                       "id_entidade": pendente.get("id_entidade", ""),
+                       "documentos": pendente.get("documentos", ""),
+                       "atencao": f"decidida a {pendente.get('data', '')}, deixou de se aplicar: "
+                                  f"{pendente.get('motivo', '')}"})
+    return linhas
+
+
 def ler_pendentes(workspace: Path) -> list[dict]:
     """Linhas do siglas_pendentes.csv escrito pela última recolha (vazio se não houver)."""
     caminho = ficheiro_pendentes(workspace)
@@ -304,24 +323,34 @@ def decisoes_do_diario(linhas: list[dict]) -> list[tuple[str, dict]]:
     """(data, decisão) pela ordem do diário, prontas para `aplicar`, sem as não aplicadas."""
     return [((linha.get("data") or "").strip(),
              {"nome": linha.get("nome", ""), "sigla": linha.get("sigla", ""), "decisao": "aprovar",
-              "id_entidade": (linha.get("id_indicado") or "").strip()})
+              "id_entidade": (linha.get("id_indicado") or "").strip(),
+              "documentos": (linha.get("documentos") or "").strip()})
             for linha in linhas if (linha.get("resultado") or "").strip() != NAO_APLICADA]
 
 
 def reaplicar_diario(lista: list[dict], diario: list[dict]) -> dict:
     """Reaplica o diário à lista, uma decisão de cada vez e pela ordem em que foi tomada.
 
-    Devolve o relatório acumulado. `nao_reaplicadas` lista (data, nome, sigla,
-    motivo) das decisões que a lista actual já não deixa aplicar, por exemplo
-    porque uma semente nova deu a mesma sigla a várias entidades."""
-    total = {"aprovadas": [], "rotulos": [], "desativadas": [], "conflitos": [], "nao_reaplicadas": []}
+    Devolve o relatório acumulado. `nao_reaplicadas` lista as decisões que a
+    lista actual já não deixa aplicar (por exemplo, uma semente nova deu a
+    mesma sigla a várias entidades) e que nenhuma decisão posterior sobre a
+    mesma entidade resolveu. Cada uma é um dicionário com data, nome, sigla,
+    motivo, id_entidade e documentos, pronto para a janela de aprovação."""
+    total = {"aprovadas": [], "rotulos": [], "desativadas": [], "conflitos": []}
+    abertas: dict[str, dict] = {}
     for data, decisao in decisoes_do_diario(diario):
         rel = aplicar(lista, [], [decisao], data)
-        for chave in ("aprovadas", "rotulos", "desativadas", "conflitos"):
+        for chave in total:
             total[chave] += rel[chave]
+        grafia = nomeacao.chave_grafia(decisao["nome"])
+        if any(nomeacao.chave_grafia(nome) == grafia for _i, _s, nome in rel["aprovadas"] + rel["rotulos"]):
+            abertas.pop(grafia, None)  # uma decisão posterior resolveu a entidade
         for sigla, nome, ids in rel["conflitos"]:
-            total["nao_reaplicadas"].append(
-                (data, nome, sigla, f"a sigla pertence a várias entidades ({', '.join(ids)})"))
+            abertas[nomeacao.chave_grafia(nome)] = {
+                "data": data, "nome": nome, "sigla": sigla,
+                "motivo": f"a sigla pertence a várias entidades ({', '.join(ids)})",
+                "id_entidade": decisao.get("id_entidade", ""), "documentos": decisao.get("documentos", "")}
+    total["nao_reaplicadas"] = list(abertas.values())
     return total
 
 
@@ -365,8 +394,7 @@ def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim, nao_rea
         "semente": {"ficheiro": LISTA, "versao_aplicacao": __version__, "sha256": _sha(semente)},
         "diario": {"ficheiro": DIARIO, "sha256": _sha(pasta / DIARIO),
                    "decisoes": len(decisoes_do_diario(ler_diario(pasta.parents[1]))),
-                   "nao_reaplicadas": [{"data": d, "nome": n, "sigla": s, "motivo": m}
-                                       for d, n, s, m in nao_reaplicadas]},
+                   "nao_reaplicadas": list(nao_reaplicadas)},
     })
     manifesto.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return texto
@@ -461,11 +489,11 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
     pasta = vocabularios(workspace)
     campos, linhas, fim, rel_diario = _efectiva(semente, ler_diario(workspace))
     rel = aplicar(linhas, [], aprovadas, hoje)
-    rel["nao_reaplicadas"] = rel_diario["nao_reaplicadas"]
     aplicadas = {nome for _ident, _sigla, nome in rel["aprovadas"] + rel["rotulos"]}
     rel["aplicadas"] = sorted(aplicadas)
     if not aplicadas:
         rel["pasta_anteriores"] = None
+        rel["nao_reaplicadas"] = rel_diario["nao_reaplicadas"]
         return rel
     pasta.mkdir(parents=True, exist_ok=True)
     anteriores = _guardar_anteriores(pasta, datetime.now().strftime("%Y%m%d_%H%M%S"))
@@ -484,6 +512,11 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
                         "documentos": decisao.get("documentos", ""),
                         "id_indicado": (decisao.get("id_entidade") or "").strip()})
     _escrever_csv(pasta / DIARIO, CAMPOS_REGISTO, registo, acrescentar=True)
+    # Os derivados saem de semente mais diário completo, como numa regeneração:
+    # o resultado é o mesmo, e uma decisão antiga que esta resolve sai das
+    # pendências.
+    campos, linhas, fim, rel_diario = _efectiva(semente, ler_diario(workspace))
+    rel["nao_reaplicadas"] = rel_diario["nao_reaplicadas"]
     rel["relatorio_siglas"] = _escrever_derivados(pasta, semente, campos, linhas, fim,
                                                   rel_diario["nao_reaplicadas"])
     pendentes = ficheiro_pendentes(workspace)

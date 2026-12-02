@@ -84,8 +84,9 @@ def main(argv=None) -> int:
     if do_diario is not None:
         if do_diario["nao_reaplicadas"]:
             print(f"Diário integrado com {len(do_diario['nao_reaplicadas'])} decisão(ões) por resolver:")
-            for data, nome, sigla, motivo in do_diario["nao_reaplicadas"]:
-                print(f"  POR RESOLVER: {sigla} para «{nome}» (decidida a {data}): {motivo}")
+            for aberta in do_diario["nao_reaplicadas"]:
+                print(f"  POR RESOLVER: {aberta['sigla']} para «{aberta['nome']}» "
+                      f"(decidida a {aberta['data']}): {aberta['motivo']}")
             return 2
         print(f"Diário integrado sem decisões por resolver: {args.diario}")
     return 0
