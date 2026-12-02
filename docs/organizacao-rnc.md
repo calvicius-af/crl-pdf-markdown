@@ -89,6 +89,17 @@ uma linha por documento), que um fluxo Power Automate usa para atualizar as
 colunas da biblioteca. As regras completas, incluindo a chave de obra e versão,
 estão em [organização das pastas no SharePoint](README_Organizacao_pastas_sharepoint.md).
 
+A versão de uma convenção identifica-se pela data de publicação no BTE
+(decisão de 02/12/2026): `027251-20260822C`, ou seja obra, data AAAAMMDD e `C`
+ou `P`. Retificações e deliberações não são versões. A aplicação escreve-a na
+coluna `versao` do catálogo e na coluna «Versão» do `metadados_sharepoint.xlsx`.
+
+Os ficheiros já nomeados em `adr0022` ou `v4` passam para `crl2026` uma única
+vez com `crl-md migrate-names` (simulação) e `crl-md migrate-names --aplicar`.
+O comando escreve `0_gestao/catalogo/correspondencia_nomes_crl2026.csv` antes
+de mover qualquer PDF, esvazia as subpastas `PRI`, `SPE` e `APU` e atualiza o
+registo, o catálogo, os metadados e as pastas de comparação.
+
 O motor de nomes é único. Os esquemas anteriores continuam disponíveis por
 `--esquema` (`crl2026`, `adr0022` ou `v4`), para compatibilidade. O esquema
 `adr0022`, mais recente do PR #3 e omissão entre 13/10/2026 e 30/11/2026:

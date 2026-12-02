@@ -263,7 +263,21 @@ Simular não descarrega; descarregar exige `--confirmar-rede`. `name` simula;
 `name --aplicar` copia. Consulte `0_gestao/catalogo/nomeacao.csv` para pendências.
 Os nomes seguem o esquema `crl2026` (por exemplo, `2026_31_P_C_377_027251_ACRAL-CESP`);
 `--esquema adr0022` ou `--esquema v4` usa um esquema anterior. Nomes já atribuídos
-não mudam.
+não mudam com `name`.
+
+Para passar de uma vez para `crl2026` os PDFs nomeados num esquema anterior,
+faça primeiro uma cópia de segurança da pasta RNC e corra:
+
+```powershell
+.venv\Scripts\python.exe -m crl_markdown migrate-names --workspace C:\Dados\RNC_Dados_2026
+.venv\Scripts\python.exe -m crl_markdown migrate-names --workspace C:\Dados\RNC_Dados_2026 --aplicar
+```
+
+O primeiro comando só simula e escreve
+`0_gestao\catalogo\correspondencia_nomes_crl2026_simulacao.csv`, para rever.
+O segundo renomeia, guarda a tabela de correspondência em
+`0_gestao\catalogo\correspondencia_nomes_crl2026.csv` e atualiza o catálogo e o
+`metadados_sharepoint.xlsx`. Deve correr antes de importar os documentos no MAXQDA.
 
 Para utilizar siglas corrigidas na pasta RNC, acrescente
 `--siglas C:\Dados\RNC_Dados_2026\0_gestao\vocabularios\siglas.csv` ao comando `name`.

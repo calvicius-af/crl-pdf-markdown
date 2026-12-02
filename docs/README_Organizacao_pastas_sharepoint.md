@@ -1,6 +1,6 @@
 # RNC: organização e nomenclatura dos ficheiros
 
-Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 5.0 · 30 de novembro de 2026
+Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 5.1 · 2 de dezembro de 2026
 
 Substitui `README.Estrutura_RNC_2027.docx` (v2.1), `README_Estrutura_RNC_2026.md` (v1) e as secções 2 e 3 do `SOP_Gestao_Documental_RNC_2026.docx` (v1.0). O registo de alterações está no final; a fundamentação de cada decisão está nos ADR referidos ao longo do texto.
 
@@ -90,6 +90,7 @@ A informação que sai do nome e das pastas (tipo de documento, âmbito por exte
 |---|---|---|
 | Chave do ficheiro | Linha de texto | cinco primeiros campos do nome (`2026_31_P_C_377`) |
 | Obra | Linha de texto | código DGERT com 6 dígitos, ou `EP001-2026` (ver 4.7) |
+| Versão | Linha de texto | só convenções que são versões: obra, data de publicação e C ou P (`027251-20260822C`, ver 4.7) |
 | Versão abrangida | Linha de texto | extensões, adesões, retificações e deliberações (ver 4.8) |
 | Âmbito | Escolha: Privado, SPE, Administração Pública | catálogo |
 | Família | Escolha: convenção, extensão, adesão, cessação, acórdão, aviso | catálogo |
@@ -224,7 +225,7 @@ Medição sobre os 411 documentos desse índice: 42 caracteres em média (50 no 
 
 O número sequencial é o atribuído pela DGCP, sem o ano, por decisão de compatibilidade: é o número pelo qual o próprio boletim cita o documento e pelo qual as cadeias de alteração o referem (`CCT-ALT.20250708.321/2025`). Quando o índice não traz `IDDocumento`, a linha fica marcada `por_confirmar` e o ficheiro não é escrito.
 
-Os esquemas anteriores continuam disponíveis na aplicação (`crl-md name --esquema adr0022` ou `v4`). Um nome já atribuído noutro esquema é conservado, porque o nome não muda depois de atribuído; a passagem dos ficheiros existentes para `crl2026` faz-se uma única vez, com tabela de correspondência (ver 10).
+Os esquemas anteriores continuam disponíveis na aplicação (`crl-md name --esquema adr0022` ou `v4`). Um nome já atribuído noutro esquema é conservado, porque o nome não muda depois de atribuído; a passagem dos ficheiros existentes para `crl2026` faz-se uma única vez, com o comando `crl-md migrate-names` e uma tabela de correspondência (ver 10).
 
 ### 4.2 Nomes das outras famílias de ficheiro
 
@@ -355,26 +356,31 @@ O `cct.pipeline_tema` recusa-se a correr se a pasta de entrada contiver um fiche
 A chave única tem dois níveis, os mesmos que o ELI (European Legislation Identifier) e o Akoma Ntoso usam (modelo FRBR: obra, expressão, manifestação). Isso torna a correspondência direta, se a DGCP vier a publicar identificadores nesses formatos.
 
 ```text
-Obra:    027251            EP001-2026
-Versão:  027251-V012C      EP001-2026-V001C
-          │      │  └── C = texto completo; P = parcial
-          │      └── n.º de ordem da versão desta convenção (001 = texto inicial)
+Obra:    027251                     EP001-2026
+Versão:  027251-20260822C           EP001-2026-20260122C
+          │      │       └── C = texto completo; P = parcial
+          │      └── data de publicação no BTE, AAAAMMDD
           └── obra
 ```
 
 1. **Obra.** A convenção ao longo do tempo. Setor privado e SPE: o código DGERT com 6 dígitos (`27251` passa a `027251`; o zero à esquerda prevê crescimento e não altera o código). Administração Pública, sem código DGERT: `EP` + n.º do acordo coletivo de empregador público com 3 dígitos + ano (`EP001-2026`); acordos coletivos de carreira especial: `CE` com a mesma forma (`CE057-2025`). É o sexto campo do nome.
-2. **Número de versão.** Contam como versões o texto inicial, as revisões globais e as alterações, como tem sido prática. Retificações e deliberações de comissão paritária não recebem número: ligam-se à versão que corrigem ou interpretam (ver 4.8).
+2. **Versão: data de publicação.** A versão identifica-se pela data do BTE em que foi publicada, no formato AAAAMMDD (decisão de 02/12/2026). Contam como versões o texto inicial, as revisões globais e as alterações, como tem sido prática. Retificações e deliberações de comissão paritária não são versões: ligam-se à versão que corrigem ou interpretam (ver 4.8).
 3. **Completa ou parcial.** C quando a publicação traz o texto integral: texto inicial, revisão global ou alteração com texto consolidado. P nos restantes casos. No índice de 2026 há 146 versões C e 143 P. É este campo que permite encontrar a «versão completa anterior» para as comparações.
+4. **Duas versões da mesma obra no mesmo dia.** Acontece quando o mesmo código DGERT cobre acordos paralelos com sindicatos diferentes, publicados no mesmo boletim. No índice de 2026 há dois casos: três alterações do código 44980 (STCP) a 08/01/2026 e duas do código 46363 (ADP Fertilizantes) a 15/01/2026. Nesses casos, e só neles, a chave acrescenta o SEQ antes da letra: `044980-20260108-018P`, `044980-20260108-019P`, `044980-20260108-021P`. Como publicações com a mesma data saem no mesmo boletim, e portanto no mesmo índice, a aplicação deteta sempre o caso no momento da nomeação.
 
-O número de ordem exige o histórico completo de cada convenção e só temos o índice de 2026, por isso a aplicação ainda não o calcula e ele não entra no nome. A versão fica identificada sem ambiguidade pelo SEQ e ano da sua publicação, que estão no nome. O ideal é a DGERT ou a DGCP atribuírem o número, porque têm o registo.
+**Porque a data e não um número de ordem.** Um número de ordem (`V012`) exige o histórico completo de cada convenção, que só temos para 2026, e obriga a renumerar se faltar uma publicação na base de dados. A data não depende do histórico, conhece-se no momento da publicação e continua a ordenar as versões cronologicamente. Reduz assim o risco de erro humano por uma retificação ou alteração não registada.
 
-**Correspondência com Akoma Ntoso e ELI.** O Akoma Ntoso identifica a versão pela data, depois de `@` ([convenção de nomes Akoma Ntoso 1.0, OASIS](https://docs.oasis-open.org/legaldocml/akn-nc/v1.0/akn-nc-v1.0.html)). Com a data de publicação no BTE, a conversão é mecânica: `027251-V012C` corresponde a `/akn/pt/act/cct/dgert/{ano}/027251/por@2026-08-22`. O modelo de URI do ELI usado pelo Diário da República não foi confirmado, nem se cobre o BTE; verificação na [página ELI do Diário da República](https://diariodarepublica.pt/dr/geral/ligacoes-interesse/identificador-europeu-legislacao-eli) e no [registo ELI de Portugal](https://eur-lex.europa.eu/eli-register/portugal.html).
+A versão não entra no nome do ficheiro: obtém-se da obra (no nome), da data do BTE (no índice) e do campo C ou P (no catálogo). A aplicação escreve-a na coluna «Versão» do catálogo e do `metadados_sharepoint.xlsx`.
 
-**Publicitação pela DGCP.** A DGCP já usa no índice uma referência por publicação (`CCT.20250429.193/2025`). A chave acrescenta a convenção a que a publicação pertence e o seu lugar na história dessa convenção. Sugere-se propor à DGCP duas colunas no índice, Obra e Versão.
+**Correspondência com Akoma Ntoso e ELI.** O Akoma Ntoso identifica a versão pela data, depois de `@` ([convenção de nomes Akoma Ntoso 1.0, OASIS](https://docs.oasis-open.org/legaldocml/akn-nc/v1.0/akn-nc-v1.0.html)). Como a versão já é a data de publicação no BTE, a conversão é mecânica: `027251-20260822C` corresponde a `/akn/pt/act/cct/dgert/2026/027251/por@2026-08-22`. O modelo de URI do ELI usado pelo Diário da República não foi confirmado, nem se cobre o BTE; verificação na [página ELI do Diário da República](https://diariodarepublica.pt/dr/geral/ligacoes-interesse/identificador-europeu-legislacao-eli) e no [registo ELI de Portugal](https://eur-lex.europa.eu/eli-register/portugal.html).
+
+**Publicitação pela DGCP.** A DGCP já usa no índice uma referência por publicação (`CCT.20250429.193/2025`). A chave acrescenta a convenção a que a publicação pertence; a data é a mesma que a DGCP já usa nessa referência. Sugere-se propor à DGCP duas colunas no índice, Obra e Versão.
 
 ### 4.8 Versão abrangida: extensões, adesões, retificações e deliberações
 
 Uma portaria de extensão ou um acordo de adesão aplica-se a uma versão concreta da convenção; uma retificação ou uma deliberação de comissão paritária corrige ou interpreta uma versão concreta. Para que esta ligação sobreviva a uma perda de metadados, fica no próprio nome, a seguir à obra: o SEQ e o ano da publicação dessa versão no BTE.
+
+O SEQ e o ano mantêm-se no nome, em vez da data, porque identificam a publicação sem ambiguidade, mesmo nos casos raros em que a mesma obra tem duas versões no mesmo dia (4.7, ponto 4). A referência do índice traz também a data (`CCT.20250429.193/2025`), pelo que a chave da versão abrangida (`027157-20250429…`) se obtém do catálogo.
 
 ```text
 2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB.pdf
@@ -554,8 +560,8 @@ A coluna `Ativa ou Extinta` do registo indica o estado de registo e não de ativ
 | 7 | Migrar o ciclo anterior para esta estrutura (ver 10). | 2 a 3 dias | equipa |
 | 8 | Confirmar o Power Automate no tenant e criar o fluxo da secção 2.3 com cinco ficheiros de teste. | meio dia | informática, se houver bloqueio |
 | 9 | Criar as colunas e as vistas da secção 2.2 na biblioteca. | meio dia | permissões já confirmadas para colunas |
-| 10 | Renomear de uma vez os ficheiros já nomeados no esquema `adr0022`, com tabela de correspondência, antes da codificação no MAXQDA. A aplicação ainda não tem esta função. | 1 dia, mais o desenvolvimento | decisão de calendário |
-| 11 | Calcular o número de versão e a vigência (4.7 e 4.8) quando houver índices dos anos anteriores. | a estimar | índices do BTE anteriores a 2026 |
+| 10 | Renomear de uma vez os ficheiros já nomeados no esquema `adr0022`, com `crl-md migrate-names` (ver 10), antes da codificação no MAXQDA. | meio dia | decisão de calendário |
+| 11 | Calcular a vigência (4.8) quando houver índices dos anos anteriores. A versão já não precisa de histórico, porque é a data de publicação (4.7). | a estimar | índices do BTE anteriores a 2026 |
 
 Nenhuma destas tarefas impede começar o ciclo de 2026. Apenas as tarefas 1, 2 e 3 dependem de informação que ainda não existe no projeto.
 
@@ -579,7 +585,30 @@ Na árvore da aplicação, o esquema de 2025 reunia tudo o que não era convenç
 
 **Os nomes do ciclo de 2025 não se alteram.** Os ficheiros desse ciclo mantêm o nome que têm, no formato `26_PR_003_BTE_31_ACRAL_CESP.pdf`, e a aplicação continua a lê-los. Migrar a estrutura de pastas é seguro; migrar nomes quebra o trabalho já feito no MAXQDA, que referencia os documentos pelo nome.
 
-**Do esquema `adr0022` para `crl2026` (ciclo de 2026).** Os ficheiros de 2026 já nomeados no esquema `adr0022` passam para `crl2026` uma única vez, antes da codificação no MAXQDA, com uma tabela de correspondência entre nome antigo e novo guardada em `0_gestao/catalogo/`. Até lá, a aplicação conserva o nome já atribuído e assinala a diferença. As subpastas `convencoes/PRI/`, `SPE/` e `APU/` esvaziam-se para `convencoes/` no mesmo momento.
+**Do esquema `adr0022` para `crl2026` (ciclo de 2026).** Os ficheiros de 2026 já nomeados no esquema `adr0022` (ou `v4`) passam para `crl2026` uma única vez, antes da codificação no MAXQDA. Até lá, a aplicação conserva o nome já atribuído e assinala a diferença. Faz-se com um comando próprio, em três passos:
+
+```bash
+# 1. simulação: não move nada; escreve a tabela proposta
+crl-md migrate-names --workspace RNC_Dados_2026
+#    rever 0_gestao/catalogo/correspondencia_nomes_crl2026_simulacao.csv
+
+# 2. cópia de segurança da pasta de trabalho (ou trabalhar sobre uma cópia)
+
+# 3. aplicação
+crl-md migrate-names --workspace RNC_Dados_2026 --aplicar
+```
+
+O que o comando faz, ao aplicar:
+
+1. Calcula o nome `crl2026` de cada documento já nomeado noutro esquema, com as mesmas regras e siglas do `crl-md name`. Um documento com sigla ou metadados por confirmar não é renomeado e fica assinalado na tabela.
+2. Verifica cada PDF pelo SHA-256 do registo e recusa substituir um ficheiro existente. Dois documentos com o mesmo nome novo ficam ambos por renomear.
+3. Escreve a tabela de correspondência `0_gestao/catalogo/correspondencia_nomes_crl2026.csv` antes de mover qualquer ficheiro, com o nome e o caminho antigos e novos, o SHA-256 e o estado de cada linha. Numa segunda execução, as linhas novas juntam-se às anteriores.
+4. Move cada PDF para a pasta plana da sua família (`convencoes/PRI/` passa a `convencoes/`) e apaga as subpastas `PRI/`, `SPE/` e `APU/` que fiquem vazias.
+5. Renomeia também as pastas de comparação (`3_analise/comparacoes/<nome>/`), o PDF atual e o Excel de comparação que lá estejam, e atualiza o `pendentes.csv`.
+6. Atualiza o registo (guardando o nome e o caminho anteriores), o catálogo e o `metadados_sharepoint.xlsx`.
+7. Lista na tabela, sem os alterar, outros ficheiros da pasta de trabalho cujo nome comece pelo nome antigo (por exemplo, Markdown já convertido), para revisão manual.
+
+Se a execução for interrompida, basta repeti-la: um PDF que já está no destino com o mesmo SHA-256 conta como renomeado. Um nome já importado no MAXQDA não muda com este comando; por isso deve correr antes da codificação.
 
 ---
 
@@ -589,6 +618,7 @@ Na árvore da aplicação, o esquema de 2025 reunia tudo o que não era convenç
 |---|---|
 | `python -m cct.recolha` | Lê os índices e descarrega os PDF. Só liga à rede com `--confirmar-rede`, e só para anfitriões de uma lista fechada ([ADR-0015](../adr/0015-recolha-em-rede-desligada-por-omissao.md)) |
 | `crl-md name --workspace RNC_Dados_2026` | Atribui os nomes canónicos (esquema `crl2026`), arruma por família e escreve o catálogo e o `metadados_sharepoint.xlsx`. Sem `--aplicar` apenas simula |
+| `crl-md migrate-names --workspace RNC_Dados_2026` | Renomeia de uma vez para `crl2026` os ficheiros nomeados num esquema anterior, com tabela de correspondência (ver 10). Sem `--aplicar` apenas simula |
 | `python -m cct.catalogo` | Escreve o `catalogo_irct_AAAA.csv` |
 | `python -m cct.aquisicao` | Encadeia recolha e nomeação, com relatório único |
 | `python scripts/construir_vocabularios.py` | Reconstrói os vocabulários a partir do export da DGERT |
@@ -652,6 +682,12 @@ Reproduzível com `python -m pytest tests/test_rnc.py`.
 ---
 
 ## Registo de alterações
+
+**v5.1, 02/12/2026.** Decisões da coordenação de 02/12/2026:
+
+1. A versão na chave única passa a ser a data de publicação no BTE, AAAAMMDD, em vez de um número de ordem: `027251-20260822C` em vez de `027251-V012C` (secção 4.7). Retificações e deliberações continuam a não ser versões. Nova coluna «Versão» no catálogo e no `metadados_sharepoint.xlsx` (2.2).
+2. Comando `crl-md migrate-names` para renomear de uma vez os ficheiros nomeados no esquema `adr0022`, com simulação, tabela de correspondência e atualização dos metadados (secção 10).
+3. Aprovada a letra V para a família dos avisos (4.6).
 
 **v5.0, 30/11/2026.** Resposta ao limite de 260 caracteres do Windows nos caminhos sincronizados do SharePoint, aprovada pela coordenação a 30/11/2026:
 
