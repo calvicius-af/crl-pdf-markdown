@@ -105,6 +105,24 @@ def aplicar(lista: list[dict], novas: list[dict], decisoes: list[dict], hoje: st
         por_grafia.setdefault(nomeacao.chave_grafia(nome), []).append(linha)
         return linha
 
+    # Os índices de rótulos acompanham cada mudança, para que a decisão
+    # seguinte veja a lista como ficou depois da anterior (tomada na mesma
+    # sessão ou reaplicada a partir do diário).
+    def juntar_rotulo(dono, nome, grafia):
+        if grafia not in {nomeacao.chave_grafia(r) for r in _rotulos(dono)}:
+            dono["rotulos_crl"] = " | ".join([*_rotulos(dono), nome])
+        dono["data_atualizacao"] = hoje
+        donos_do_rotulo = por_rotulo.setdefault(grafia, [])
+        if not any(linha is dono for linha in donos_do_rotulo):
+            donos_do_rotulo.append(dono)
+
+    def tirar_rotulo(linha, grafia):
+        linha["rotulos_crl"] = " | ".join(r for r in _rotulos(linha) if nomeacao.chave_grafia(r) != grafia)
+        linha["data_atualizacao"] = hoje
+        por_rotulo[grafia] = [outra for outra in por_rotulo.get(grafia, []) if outra is not linha]
+        if not por_rotulo[grafia]:
+            del por_rotulo[grafia]
+
     for nova in novas:
         nome, sigla = nova.get("nome", "").strip(), nova.get("sigla", "").strip()
         if not nome or not sigla:
@@ -141,9 +159,7 @@ def aplicar(lista: list[dict], novas: list[dict], decisoes: list[dict], hoje: st
             donos = {id(linha): linha for linha in lista if _ativa(linha) and _sigla(linha["sigla"]) == _sigla(sigla)}
             if len(donos) == 1:
                 dono = next(iter(donos.values()))
-                dono["rotulos_crl"] = " | ".join([*_rotulos(dono), nome])
-                dono["data_atualizacao"] = hoje
-                por_rotulo.setdefault(grafia, []).append(dono)
+                juntar_rotulo(dono, nome, grafia)
                 rel["rotulos"].append((dono["id_entidade"], sigla, nome))
             else:
                 linha = acrescentar(nome, sigla, "Entidade nova (aprovada pela equipa)")
@@ -160,10 +176,7 @@ def aplicar(lista: list[dict], novas: list[dict], decisoes: list[dict], hoje: st
             continue
         if donos and not pelo_rotulo:
             dono = next(iter(donos.values()))
-            if grafia not in {nomeacao.chave_grafia(r) for r in _rotulos(dono)}:
-                dono["rotulos_crl"] = " | ".join([*_rotulos(dono), nome])
-            dono["data_atualizacao"] = hoje
-            por_rotulo.setdefault(grafia, []).append(dono)
+            juntar_rotulo(dono, nome, grafia)
             rel["rotulos"].append((dono["id_entidade"], sigla, nome))
             for generica in candidatos:
                 generica["estado"] = "Desativada"
@@ -177,12 +190,8 @@ def aplicar(lista: list[dict], novas: list[dict], decisoes: list[dict], hoje: st
             # rótulo passa para essa entidade e sai das outras.
             dono = next(iter(donos.values()))
             for outra in candidatos:
-                outra["rotulos_crl"] = " | ".join(
-                    r for r in _rotulos(outra) if nomeacao.chave_grafia(r) != grafia)
-                outra["data_atualizacao"] = hoje
-            if grafia not in {nomeacao.chave_grafia(r) for r in _rotulos(dono)}:
-                dono["rotulos_crl"] = " | ".join([*_rotulos(dono), nome])
-            dono["data_atualizacao"] = hoje
+                tirar_rotulo(outra, grafia)
+            juntar_rotulo(dono, nome, grafia)
             rel["rotulos"].append((dono["id_entidade"], sigla, nome))
             continue
         escolhida = next((linha for linha in candidatos if _sigla(linha["sigla"]) == _sigla(sigla)), candidatos[0])
@@ -193,9 +202,7 @@ def aplicar(lista: list[dict], novas: list[dict], decisoes: list[dict], hoje: st
                 continue
             if pelo_rotulo:
                 # O rótulo deixa de apontar para as outras entidades.
-                outra["rotulos_crl"] = " | ".join(
-                    r for r in _rotulos(outra) if nomeacao.chave_grafia(r) != grafia)
-                outra["data_atualizacao"] = hoje
+                tirar_rotulo(outra, grafia)
                 continue
             outra["estado"] = "Desativada"
             outra["revisao"] = f"substituída por {sigla} (decisão da equipa de {hoje})"
@@ -293,27 +300,34 @@ def ler_diario(workspace: Path) -> list[dict]:
     return [linha for linha in _ler(caminho)[1] if (linha.get("nome") or "").strip()]
 
 
-def decisoes_do_diario(linhas: list[dict]) -> list[tuple[str, list[dict]]]:
-    """(data, decisões) por data, prontas para `aplicar`, sem as não aplicadas."""
-    grupos: list[tuple[str, list[dict]]] = []
-    for linha in linhas:
-        if (linha.get("resultado") or "").strip() == NAO_APLICADA:
-            continue
-        decisao = {"nome": linha.get("nome", ""), "sigla": linha.get("sigla", ""), "decisao": "aprovar",
-                   "id_entidade": (linha.get("id_indicado") or "").strip()}
-        data = (linha.get("data") or "").strip()
-        if grupos and grupos[-1][0] == data:
-            grupos[-1][1].append(decisao)
-        else:
-            grupos.append((data, [decisao]))
-    return grupos
+def decisoes_do_diario(linhas: list[dict]) -> list[tuple[str, dict]]:
+    """(data, decisão) pela ordem do diário, prontas para `aplicar`, sem as não aplicadas."""
+    return [((linha.get("data") or "").strip(),
+             {"nome": linha.get("nome", ""), "sigla": linha.get("sigla", ""), "decisao": "aprovar",
+              "id_entidade": (linha.get("id_indicado") or "").strip()})
+            for linha in linhas if (linha.get("resultado") or "").strip() != NAO_APLICADA]
 
 
-def _efectiva(semente: Path, diario: list[dict]) -> tuple[list[str], list[dict], str]:
+def reaplicar_diario(lista: list[dict], diario: list[dict]) -> dict:
+    """Reaplica o diário à lista, uma decisão de cada vez e pela ordem em que foi tomada.
+
+    Devolve o relatório acumulado. `nao_reaplicadas` lista (data, nome, sigla,
+    motivo) das decisões que a lista actual já não deixa aplicar, por exemplo
+    porque uma semente nova deu a mesma sigla a várias entidades."""
+    total = {"aprovadas": [], "rotulos": [], "desativadas": [], "conflitos": [], "nao_reaplicadas": []}
+    for data, decisao in decisoes_do_diario(diario):
+        rel = aplicar(lista, [], [decisao], data)
+        for chave in ("aprovadas", "rotulos", "desativadas", "conflitos"):
+            total[chave] += rel[chave]
+        for sigla, nome, ids in rel["conflitos"]:
+            total["nao_reaplicadas"].append(
+                (data, nome, sigla, f"a sigla pertence a várias entidades ({', '.join(ids)})"))
+    return total
+
+
+def _efectiva(semente: Path, diario: list[dict]) -> tuple[list[str], list[dict], str, dict]:
     campos, linhas, fim = _ler(semente)
-    for data, decisoes in decisoes_do_diario(diario):
-        aplicar(linhas, [], decisoes, data)
-    return campos, linhas, fim
+    return campos, linhas, fim, reaplicar_diario(linhas, diario)
 
 
 def _guardar_anteriores(pasta: Path, carimbo: str) -> Path | None:
@@ -334,7 +348,7 @@ def _estado_manifesto(pasta: Path) -> dict:
         return {}
 
 
-def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim) -> str:
+def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim, nao_reaplicadas=()) -> str:
     """Escreve lista efectiva, siglas.csv e manifesto, cada um por troca atómica."""
     pasta.mkdir(parents=True, exist_ok=True)
     lista = pasta / LISTA_EFECTIVA
@@ -350,7 +364,9 @@ def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim) -> str:
         "aviso": "Ficheiros gerados: não editar. Para mudar uma sigla, use «Aprovar siglas pendentes…».",
         "semente": {"ficheiro": LISTA, "versao_aplicacao": __version__, "sha256": _sha(semente)},
         "diario": {"ficheiro": DIARIO, "sha256": _sha(pasta / DIARIO),
-                   "decisoes": sum(len(d) for _data, d in decisoes_do_diario(ler_diario(pasta.parents[1])))},
+                   "decisoes": len(decisoes_do_diario(ler_diario(pasta.parents[1]))),
+                   "nao_reaplicadas": [{"data": d, "nome": n, "sigla": s, "motivo": m}
+                                       for d, n, s, m in nao_reaplicadas]},
     })
     manifesto.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return texto
@@ -384,10 +400,27 @@ def sincronizar_pasta(workspace: Path, *, semente: Path | None = None) -> dict |
         return None
     pasta = vocabularios(workspace)
     anteriores = _guardar_anteriores(pasta, datetime.now().strftime("%Y%m%d_%H%M%S"))
-    campos, linhas, fim = _efectiva(semente, ler_diario(workspace))
-    texto = _escrever_derivados(pasta, semente, campos, linhas, fim)
+    campos, linhas, fim, rel = _efectiva(semente, ler_diario(workspace))
+    texto = _escrever_derivados(pasta, semente, campos, linhas, fim, rel["nao_reaplicadas"])
     return {"motivo": motivo, "pasta_anteriores": str(anteriores) if anteriores else None,
-            "relatorio_siglas": texto}
+            "relatorio_siglas": texto, "nao_reaplicadas": rel["nao_reaplicadas"]}
+
+
+def decisoes_por_resolver(workspace: Path) -> list[dict]:
+    """Decisões do diário que a última geração não conseguiu reaplicar (do manifesto)."""
+    dados = _estado_manifesto(vocabularios(workspace))
+    return list((dados.get("diario") or {}).get("nao_reaplicadas") or [])
+
+
+def texto_por_resolver(pendentes: list[dict]) -> str:
+    """Aviso em linguagem simples para a aplicação e a linha de comandos, ou ''."""
+    if not pendentes:
+        return ""
+    linhas = [f"Atenção: {len(pendentes)} decisão(ões) do diário de siglas já não se aplicam à lista "
+              "actual e os documentos dessas entidades voltam a ficar por confirmar. Volte a decidir "
+              "em «Aprovar siglas pendentes…»:"]
+    linhas += [f"  {p['nome']} = {p['sigla']} (decidida a {p['data']}): {p['motivo']}" for p in pendentes]
+    return "\n".join(linhas)
 
 
 def _escrever_csv(caminho: Path, campos, linhas, *, acrescentar=False):
@@ -426,8 +459,9 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
     hoje = hoje or date.today().isoformat()
     semente = _semente(semente)
     pasta = vocabularios(workspace)
-    campos, linhas, fim = _efectiva(semente, ler_diario(workspace))
+    campos, linhas, fim, rel_diario = _efectiva(semente, ler_diario(workspace))
     rel = aplicar(linhas, [], aprovadas, hoje)
+    rel["nao_reaplicadas"] = rel_diario["nao_reaplicadas"]
     aplicadas = {nome for _ident, _sigla, nome in rel["aprovadas"] + rel["rotulos"]}
     rel["aplicadas"] = sorted(aplicadas)
     if not aplicadas:
@@ -450,7 +484,8 @@ def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str 
                         "documentos": decisao.get("documentos", ""),
                         "id_indicado": (decisao.get("id_entidade") or "").strip()})
     _escrever_csv(pasta / DIARIO, CAMPOS_REGISTO, registo, acrescentar=True)
-    rel["relatorio_siglas"] = _escrever_derivados(pasta, semente, campos, linhas, fim)
+    rel["relatorio_siglas"] = _escrever_derivados(pasta, semente, campos, linhas, fim,
+                                                  rel_diario["nao_reaplicadas"])
     pendentes = ficheiro_pendentes(workspace)
     if pendentes.is_file():
         restantes = [linha for linha in ler_pendentes(workspace) if linha["nome"] not in aplicadas]

@@ -77,7 +77,12 @@ pasta e volta a aplicar o diário por ordem, com as datas originais. Um
 
 As decisões da estação passam para a semente com
 `python scripts/acrescentar_siglas.py --diario <pasta>/decisoes_siglas.csv --siglas siglas.csv --siglas src/crl_markdown/vocabularios/siglas.csv`.
-Integrar o mesmo diário duas vezes não muda a lista.
+Integrar o mesmo diário duas vezes não muda a lista. O diário é reaplicado
+uma decisão de cada vez, pela ordem em que foi tomada. Uma decisão que a lista
+actual já não deixa aplicar (por exemplo, uma semente nova deu a mesma sigla a
+várias entidades) não se perde em silêncio: a aplicação avisa sempre que abre a
+pasta, o manifesto guarda-a em `diario.nao_reaplicadas` e o script termina com
+código 2 e uma linha `POR RESOLVER` por decisão.
 
 ## Consolidação anterior (até 2026-11-25)
 

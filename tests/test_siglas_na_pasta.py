@@ -236,12 +236,9 @@ def test_inicializar_gera_as_siglas_da_pasta_sem_copiar_a_lista(tmp_path):
 
 
 def test_diario_integrado_na_semente_pelo_script(tmp_path):
-    import importlib.util
     semente = _lista(tmp_path)
     _aprovar(tmp_path, "Associação Pendente", "AP-NOVA", "2026-12-02", semente)
-    spec = importlib.util.spec_from_file_location("acrescentar", RAIZ / "scripts/acrescentar_siglas.py")
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
+    modulo = _script()
     diario = siglas_decisoes.vocabularios(tmp_path) / "decisoes_siglas.csv"
     assert modulo.main(["--lista", str(semente), "--diario", str(diario)]) == 0
     assert "AP-NOVA;Associação Pendente" in semente.read_text("utf-8")
@@ -249,6 +246,93 @@ def test_diario_integrado_na_semente_pelo_script(tmp_path):
     assert siglas_decisoes.sincronizar_pasta(tmp_path, semente=semente)["motivo"] == "semente nova"
     assert (siglas_decisoes.vocabularios(tmp_path) / "lista_siglas_efectiva.csv").read_bytes() == \
         semente.read_bytes()
+
+
+def _script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("acrescentar", RAIZ / "scripts/acrescentar_siglas.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+ROTULO_PARTILHADO = (
+    "AA;Entidade A;Organização (DGERT);X;Activa;7.1;VERDADEIRO;DGERT-7.1;empregadores;;Rotulo R;;;2026-11-25;;;;",
+    "BB;Entidade B;Organização (DGERT);X;Activa;7.2;VERDADEIRO;DGERT-7.2;empregadores;;;;;2026-11-25;;;;",
+    "CC;Entidade C;Organização (DGERT);X;Activa;7.3;VERDADEIRO;DGERT-7.3;empregadores;;;;;2026-11-25;;;;",
+)
+
+
+def test_duas_decisoes_no_mesmo_dia_sobre_o_mesmo_rotulo_dao_o_mesmo_resultado(tmp_path):
+    """Revisão da PR 36: R passa de A para B e depois para C, no mesmo dia, em duas aprovações."""
+    semente = _lista(tmp_path, *ROTULO_PARTILHADO)
+    _aprovar(tmp_path, "Rotulo R", "BB", "2026-12-02", semente)
+    _aprovar(tmp_path, "Rotulo R", "CC", "2026-12-02", semente)
+    pasta = siglas_decisoes.vocabularios(tmp_path)
+    na_hora = (pasta / "lista_siglas_efectiva.csv").read_bytes()
+    tabela = nomeacao.carregar_siglas(pasta / "siglas.csv")
+    assert nomeacao.sigla("Rotulo R", tabela) == ("CC", None)
+
+    (pasta / "siglas.csv").unlink()
+    siglas_decisoes.sincronizar_pasta(tmp_path, semente=semente)
+    assert (pasta / "lista_siglas_efectiva.csv").read_bytes() == na_hora
+    assert nomeacao.sigla("Rotulo R", nomeacao.carregar_siglas(pasta / "siglas.csv")) == ("CC", None)
+
+    # Integrar o mesmo diário duas vezes na semente: a segunda não muda nada.
+    modulo = _script()
+    assert modulo.main(["--lista", str(semente), "--diario", str(pasta / "decisoes_siglas.csv")]) == 0
+    primeira = semente.read_bytes()
+    assert modulo.main(["--lista", str(semente), "--diario", str(pasta / "decisoes_siglas.csv")]) == 0
+    assert semente.read_bytes() == primeira
+    assert semente.read_bytes() == na_hora
+
+
+def test_decisao_que_a_semente_nova_ja_nao_deixa_aplicar_e_avisada(tmp_path, capsys):
+    """Revisão da PR 36: NOVA aprovada; a semente nova dá NOVA a duas entidades."""
+    semente = _lista(tmp_path)
+    _aprovar(tmp_path, "Associação Pendente", "NOVA", "2026-12-02", semente)
+    nova = _lista(tmp_path,
+                  "NOVA;Outra Um;Organização (DGERT);X;Activa;8.1;VERDADEIRO;DGERT-8.1;empregadores;;;;;2026-12-05;;;;",
+                  "NOVA;Outra Dois;Organização (DGERT);X;Activa;8.2;VERDADEIRO;DGERT-8.2;empregadores;;;;;2026-12-05;;;;",
+                  nome="semente2.csv")
+
+    rel = siglas_decisoes.sincronizar_pasta(tmp_path, semente=nova)
+
+    assert [(d, n, s) for d, n, s, _m in rel["nao_reaplicadas"]] == [("2026-12-02", "Associação Pendente", "NOVA")]
+    por_resolver = siglas_decisoes.decisoes_por_resolver(tmp_path)
+    assert [p["nome"] for p in por_resolver] == ["Associação Pendente"]
+    aviso = siglas_decisoes.texto_por_resolver(por_resolver)
+    assert "Associação Pendente = NOVA" in aviso and "Aprovar siglas pendentes" in aviso
+    # Fica em dia, mas o aviso mantém-se no manifesto até nova decisão.
+    assert siglas_decisoes.desactualizada(tmp_path, semente=nova) == ""
+    tabela = nomeacao.carregar_siglas(siglas_decisoes.vocabularios(tmp_path) / "siglas.csv")
+    assert nomeacao.origem_sigla("Associação Pendente", tabela)[1] == "por_confirmar"
+
+    # O script de integração distingue o caso e não diz que correu tudo bem.
+    diario = siglas_decisoes.vocabularios(tmp_path) / "decisoes_siglas.csv"
+    capsys.readouterr()
+    assert _script().main(["--lista", str(nova), "--diario", str(diario)]) == 2
+    saida = capsys.readouterr().out
+    assert "POR RESOLVER: NOVA para «Associação Pendente»" in saida
+    assert "sem decisões por resolver" not in saida
+
+
+def test_inicializar_repete_o_aviso_das_decisoes_por_resolver(tmp_path, monkeypatch):
+    from crl_markdown.workspace import initialize
+    semente = _lista(tmp_path)
+    monkeypatch.setattr(siglas_decisoes, "SEMENTE", semente)
+    _aprovar(tmp_path, "Associação Pendente", "NOVA", "2026-12-02", semente)
+    nova = _lista(tmp_path,
+                  "NOVA;Outra Um;Organização (DGERT);X;Activa;8.1;VERDADEIRO;DGERT-8.1;empregadores;;;;;2026-12-05;;;;",
+                  "NOVA;Outra Dois;Organização (DGERT);X;Activa;8.2;VERDADEIRO;DGERT-8.2;empregadores;;;;;2026-12-05;;;;",
+                  nome="semente2.csv")
+    monkeypatch.setattr(siglas_decisoes, "SEMENTE", nova)
+    frases = []
+    initialize(tmp_path, relatar=frases.append)
+    assert "semente nova" in frases[0] and "Associação Pendente = NOVA" in frases[1]
+    frases.clear()
+    initialize(tmp_path, relatar=frases.append)
+    assert len(frases) == 1 and "Associação Pendente = NOVA" in frases[0]
 
 
 @pytest.mark.skipif(__import__("os").environ.get("CRL_TEST_TK") != "1",

@@ -37,6 +37,9 @@ def texto_resultado(rel: dict) -> str:
     for sigla, nome, ids in rel["conflitos"]:
         linhas.append(f"Não aplicada: a sigla {sigla} para «{nome}» já pertence a várias entidades "
                       f"({', '.join(ids)}). Escolha outra sigla.")
+    if rel.get("nao_reaplicadas"):
+        linhas.append(siglas_decisoes.texto_por_resolver(
+            [{"data": d, "nome": n, "sigla": s, "motivo": m} for d, n, s, m in rel["nao_reaplicadas"]]))
     if rel.get("pasta_anteriores"):
         linhas.append(f"Versão anterior guardada em:\n{rel['pasta_anteriores']}")
     return "\n".join(linhas)

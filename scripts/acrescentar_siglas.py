@@ -42,7 +42,7 @@ from crl_markdown.siglas_decisoes import (  # noqa: E402,F401
     _escrever_lista,
     _ler,
     aplicar,
-    decisoes_do_diario,
+    reaplicar_diario,
     regerar,
 )
 
@@ -62,11 +62,12 @@ def main(argv=None) -> int:
     campos, lista, fim = _ler(args.lista)
     novas = _ler(args.novas)[1] if args.novas else []
     decisoes = _ler(args.decisoes)[1] if args.decisoes else []
-    if args.diario:
-        for data, do_diario in decisoes_do_diario(_ler(args.diario)[1]):
-            aplicar(lista, [], do_diario, data)
-        print(f"Diário integrado: {args.diario}")
+    do_diario = reaplicar_diario(lista, _ler(args.diario)[1]) if args.diario else None
     rel = aplicar(lista, novas, decisoes, date.today().isoformat())
+    if do_diario:
+        # As decisões do diário contam nos totais e no diagnóstico.
+        for chave in ("aprovadas", "rotulos", "desativadas", "conflitos"):
+            rel[chave] = do_diario[chave] + rel[chave]
     _escrever_lista(args.lista, campos, lista, fim)
     print(f"Entidades novas acrescentadas: {len(rel['acrescentadas'])}; já na lista: {len(rel['ja_na_lista'])}.")
     print(f"Decisões aprovadas: {len(rel['aprovadas'])}; nomes acrescentados como rótulo: {len(rel['rotulos'])}; "
@@ -80,6 +81,13 @@ def main(argv=None) -> int:
         print(regerar(args.lista, args.siglas))
     else:
         print("Nenhum --siglas indicado: o siglas.csv não foi regerado.")
+    if do_diario is not None:
+        if do_diario["nao_reaplicadas"]:
+            print(f"Diário integrado com {len(do_diario['nao_reaplicadas'])} decisão(ões) por resolver:")
+            for data, nome, sigla, motivo in do_diario["nao_reaplicadas"]:
+                print(f"  POR RESOLVER: {sigla} para «{nome}» (decidida a {data}): {motivo}")
+            return 2
+        print(f"Diário integrado sem decisões por resolver: {args.diario}")
     return 0
 
 

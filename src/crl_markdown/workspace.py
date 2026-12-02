@@ -65,4 +65,8 @@ def initialize(root: Path, *, relatar=None):
         if rel.get("pasta_anteriores"):
             frase += f" Versão anterior em {rel['pasta_anteriores']}."
         relatar(frase)
+    # O aviso repete-se sempre que a pasta abre, até a equipa voltar a decidir.
+    aviso = siglas_decisoes.texto_por_resolver(siglas_decisoes.decisoes_por_resolver(root))
+    if aviso and relatar:
+        relatar(aviso)
     return root
