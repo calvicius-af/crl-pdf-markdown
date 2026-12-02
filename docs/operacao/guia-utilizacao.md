@@ -12,6 +12,10 @@
    repetir a nomeação com as regras atuais, conservando originais e nomes já
    atribuídos. O resultado e eventuais conflitos constam de
    `0_gestao/catalogo/nomeacao.csv`; o catálogo anual conserva as fontes dos dados.
+   Documentos com a sigla de uma entidade por confirmar ficam por organizar: clique
+   em **Aprovar siglas pendentes…**, confirme ou corrija cada sigla e aplique as
+   decisões. A lista de siglas da pasta é atualizada e os PDFs são organizados
+   de novo (ver «Siglas por confirmar» no LEIA-PRIMEIRO).
 3. Mantenha os modelos locais/offline. Ative OCR apenas para digitalizações.
    Em **Documentos a converter na pasta RNC**, escolha a família ou **Todos os
    documentos IRCT**. As alterações/deliberações ACEP e ACCE fazem parte das

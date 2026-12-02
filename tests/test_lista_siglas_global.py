@@ -200,7 +200,7 @@ def test_nao_substitui_saida_existente(tmp_path):
 def test_siglas_csv_e_derivado_da_lista_global(derivado, tmp_path):
     """Quem editar o siglas.csv à mão perde a edição na geração seguinte: falha aqui."""
     modulo = _modulo()
-    lista = RAIZ / "vocabularios/lista_siglas_global.csv"
+    lista = RAIZ / "src/crl_markdown/vocabularios/lista_siglas_global.csv"
     linhas, _ = modulo.converter(modulo.ler_lista(lista), lista.name)
     esperado = tmp_path / "esperado.csv"
     modulo.escrever(linhas, esperado)

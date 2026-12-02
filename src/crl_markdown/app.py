@@ -403,7 +403,7 @@ def main(argv=None):
 
         workspace = Path(workspace_path.get())
         from .workspace import initialize
-        initialize(workspace)
+        initialize(workspace, relatar=lambda frase: events.put(("log", frase)))
         begin_operation("A organizar os PDFs")
         def work():
             try:
@@ -425,6 +425,21 @@ def main(argv=None):
             finally:
                 events.put(("done", ""))
         threading.Thread(target=work, daemon=True).start()
+
+    def approve_siglas():
+        if running.is_set():
+            return
+        if not workspace_path.get():
+            use_workspace()
+        if not workspace_path.get():
+            return
+        from .siglas_app import open_siglas_window
+
+        def applied(rel):
+            events.put(("log", f"Siglas aprovadas na pasta de trabalho: {', '.join(rel['aplicadas'])}. "
+                        "A organizar os PDFs de novo."))
+            organize_workspace()
+        open_siglas_window(root, Path(workspace_path.get()), on_applied=applied)
 
     def review_document():
         if running.is_set():
@@ -561,6 +576,8 @@ def main(argv=None):
     tools = (
         ("Recolher PDFs (usa internet)", collect_workspace, "Segue as ligações dos índices Excel no site do BTE."),
         ("Organizar PDFs (sem rede)", organize_workspace, "Atribui os nomes RNC e conserva os originais."),
+        ("Aprovar siglas pendentes…", approve_siglas,
+         "Confirma ou corrige as siglas que bloqueiam documentos e volta a organizar."),
         ("Conferir / aprovar…", review_document, "Revê alertas e regista a decisão sobre cada documento."),
         ("Retomar revisão noutra pasta…", resume_review, "Abre documentos e revisões de um lote anterior."),
         ("Localizar PDFs do lote…", locate_review_sources, "Associa os originais nesta máquina, sem alterar as revisões."),

@@ -220,11 +220,11 @@ def main(argv=None):
             print(f"Verificação: {args.out / 'instalacao.md'}")
             return 0 if ok else 1
         if args.command == "init":
-            print(f"Pastas prontas: {initialize(args.workspace).resolve()}")
+            print(f"Pastas prontas: {initialize(args.workspace, relatar=print).resolve()}")
             return 0
         if args.command == "prepare-comparisons":
             from .comparacoes import preparar, texto_resumo
-            initialize(args.workspace)
+            initialize(args.workspace, relatar=print)
             linhas = preparar(args.workspace, args.registo, aplicar=args.aplicar)
             print(texto_resumo(linhas, aplicar=args.aplicar))
             if args.aplicar:
@@ -241,7 +241,7 @@ def main(argv=None):
                 preparar(args.workspace, aplicar=True, copiar=False)  # estados do pendentes.csv
             return 0
         if args.command == "name":
-            initialize(args.workspace)
+            initialize(args.workspace, relatar=print)
             args.siglas = args.siglas or args.workspace / "0_gestao/vocabularios/siglas.csv"
             args.ambitos = args.ambitos or args.workspace / "0_gestao/vocabularios/empregadores_ambito.csv"
             results = name_records(
@@ -277,7 +277,7 @@ def main(argv=None):
             print(json.dumps(reports, ensure_ascii=False, indent=2))
         else:
             if args.workspace:
-                initialize(args.workspace)
+                initialize(args.workspace, relatar=print)
                 args.source = args.source or document_source(args.workspace, args.familia)
                 args.out = args.out or args.workspace / "2_processamento/texto"
             if not args.source or not args.out:

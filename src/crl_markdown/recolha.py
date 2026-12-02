@@ -793,7 +793,7 @@ def collect(args, *, progress_event=None):
     workspace = getattr(args, "workspace", None)
     if workspace:
         from .workspace import initialize
-        initialize(workspace)
+        initialize(workspace, relatar=print)
         for key, default, relative in (
             ("indices", INDICES_OMISSAO, "1_fontes/indices_bte"),
             ("destino", DESTINO_OMISSAO, "2_processamento/recolha_original"),

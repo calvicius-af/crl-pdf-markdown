@@ -44,6 +44,27 @@ dos PDFs, o OCR e os controlos de qualidade. Num único PDF, a estimativa pode
 permanecer «a calcular» até terminar. As operações sem contagem disponível mantêm
 o indicador de atividade e o tempo decorrido.
 
+## Siglas por confirmar
+
+Um documento cuja entidade tem a sigla por confirmar não é organizado nem
+convertido. Depois de «Recolher PDFs», abra **Aprovar siglas pendentes…** no
+separador «Preparar e conferir»:
+
+1. seleccione uma entidade e confira a sigla sugerida e os documentos que ela
+   bloqueia;
+2. corrija a sigla se for preciso (só letras sem acentos, algarismos e hífenes,
+   até 25 letras e algarismos) e carregue em «Aprovar com esta sigla»;
+3. escreva o seu nome em «Responsável» e carregue em «Aplicar decisões e
+   organizar».
+
+Cada decisão fica em `0_gestao/vocabularios/decisoes_siglas.csv`, o único
+ficheiro de siglas que a equipa escreve. O `siglas.csv` e a
+`lista_siglas_efectiva.csv` dessa pasta são gerados pela aplicação a partir da
+lista que ela traz e desse diário: não os edite. A versão anterior fica em
+`0_gestao/vocabularios/anteriores`, e os PDFs desbloqueados são organizados
+logo a seguir. Depois de uma actualização, a aplicação volta a gerar as siglas
+da pasta com a lista nova e as decisões já tomadas. Pode depois construir o Markdown.
+
 ## Atualizar sem reinstalar
 
 Quando a correção muda só o código da aplicação, recebe dois ficheiros

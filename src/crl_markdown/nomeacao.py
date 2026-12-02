@@ -1226,9 +1226,10 @@ def texto_resumo(resumo: dict) -> str:
         linhas.append("    nenhum PDF recolhido para nomear")
     if resumo["por_estado"].get("por_confirmar"):
         linhas.append(
-            "  (por confirmar: estes documentos não são copiados nem convertidos. Decidir as "
-            "siglas no ficheiro indicado abaixo, aplicar com scripts/acrescentar_siglas.py e "
-            "repetir, ou aceitar conscientemente o risco com --aceitar-heuristicas)"
+            "  (por confirmar: estes documentos não são copiados nem convertidos. Na aplicação, "
+            "decidir as siglas em «Aprovar siglas pendentes…»; fora dela, no ficheiro indicado "
+            "abaixo, aplicar com scripts/acrescentar_siglas.py e repetir, ou aceitar "
+            "conscientemente o risco com --aceitar-heuristicas)"
         )
     origens = [origem for _valor, origem in resumo.get("siglas_origem", {}).values()]
     if origens:
