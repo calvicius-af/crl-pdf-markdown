@@ -166,6 +166,47 @@ def _mover(origem: Path, destino: Path, sha: str = "") -> None:
     origem.unlink()
 
 
+def _concluir_origem(origem: Path, sha: str) -> None:
+    """Remove o PDF com o nome antigo que ficou depois de o destino já estar instalado.
+
+    Só remove uma cópia idêntica (mesmo SHA-256); um conteúdo diferente ou uma
+    remoção recusada deixam o documento por confirmar."""
+    origem = longpath(origem)
+    if not origem.exists():
+        return
+    if not origem.is_file() or sha256_ficheiro(origem) != sha:
+        raise ValueError("O PDF com o nome antigo ainda existe com conteúdo diferente; reveja-o à mão.")
+    try:
+        origem.unlink()
+    except OSError as erro:
+        raise OSError(f"Não foi possível remover o PDF com o nome antigo ({erro}); repita o comando.") from erro
+
+
+def _reconciliar(registry, anteriores: dict[str, dict]) -> None:
+    """Retoma o que uma execução interrompida deixou a meio, a partir do registo.
+
+    Um documento que o registo já dá como renomeado conclui a remoção do PDF
+    antigo e finaliza a sua linha da tabela (que pode ter ficado `proposto` se a
+    interrupção caiu entre guardar o registo e gravar a tabela)."""
+    for entrada in registry.entradas.values():
+        atual = entrada.get("nomeacao") or {}
+        if atual.get("esquema") != "crl2026" or not atual.get("nome_anterior"):
+            continue
+        linha = anteriores.setdefault(entrada["chave"], {
+            "chave": entrada["chave"], "id_dgert": entrada.get("id_dgert", ""),
+            "familia": nomeacao._familia(entrada), "estado": "renomeado",
+            "nome_antigo": atual["nome_anterior"], "nome_novo": atual.get("nome", ""),
+            "caminho_antigo": atual.get("caminho_anterior", ""), "caminho_novo": atual.get("caminho", ""),
+            "sha256": atual.get("sha256", ""), "data": atual.get("renomeado_em", "")})
+        try:
+            if atual.get("caminho_anterior"):
+                _concluir_origem(Path(atual["caminho_anterior"]), atual.get("sha256", ""))
+            if linha.get("estado") not in {"renomeado", "ja_renomeado"}:
+                linha.update(estado="renomeado", motivo="")
+        except (ValueError, OSError) as erro:
+            linha.update(estado="por_confirmar", motivo=str(erro))
+
+
 def _renomear_comparacao(root: Path, antigo: str, novo: str) -> None:
     """Pasta `<antigo>/` passa a `<novo>/`, ficheiro a ficheiro e sem substituir nada.
 
@@ -229,6 +270,7 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
     # aparecer no plano, porque o registo já tem o nome novo.
     _catalogs(registry, root)  # um catálogo inválido trava antes de mover PDFs
     anteriores = {r["chave"]: r for r in _ler_tabela(root / TABELA)}
+    _reconciliar(registry, anteriores)
 
     def gravar():
         atomic_write(root / TABELA, _csv([*{**anteriores, **{r["chave"]: r for r in linhas}}.values()]))
@@ -244,6 +286,8 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
                     raise ValueError("Já existe outro ficheiro com o nome novo; não substituir.")
                 _mover(origem, destino, linha["sha256"])
                 linha["estado"] = "renomeado"
+            else:  # destino já instalado: concluir a remoção do PDF antigo
+                _concluir_origem(origem, linha["sha256"])
             if linha["comparacao"]:
                 _renomear_comparacao(root, linha["nome_antigo"], linha["nome_novo"])
             entrada = registry.entradas[linha["chave"]]
@@ -260,10 +304,17 @@ def migrar(registry, root, table, scopes=None, *, apply=False) -> list[dict]:
     gravar()
     # O mapa vem da tabela gravada, e não só desta execução: repetir o comando
     # conclui a atualização do pendentes.csv interrompida numa execução anterior.
-    mapa = {r["nome_antigo"]: r["nome_novo"] for r in _ler_tabela(root / TABELA)
+    tabela = _ler_tabela(root / TABELA)
+    mapa = {r["nome_antigo"]: r["nome_novo"] for r in tabela
             if r.get("estado") in {"renomeado", "ja_renomeado"} and r.get("nome_novo")}
+    for entrada in registry.entradas.values():  # o registo também conta como prova
+        atual = entrada.get("nomeacao") or {}
+        if atual.get("esquema") == "crl2026" and atual.get("nome_anterior"):
+            mapa.setdefault(atual["nome_anterior"], atual.get("nome", ""))
     _atualizar_pendentes(root, mapa)
-    for linha in linhas:  # subpastas de âmbito que ficaram vazias
+    for linha in tabela:  # subpastas de âmbito que ficaram vazias
+        if not linha.get("caminho_antigo"):
+            continue
         pasta = Path(linha["caminho_antigo"]).parent
         if pasta.name in SUBPASTAS_AMBITO:
             try:

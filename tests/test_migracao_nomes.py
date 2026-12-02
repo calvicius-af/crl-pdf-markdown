@@ -231,3 +231,68 @@ def test_versao_do_mesmo_dia_considera_publicacoes_ainda_nao_nomeadas(tmp_path):
     migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
     catalogo = {r["chave"]: r for r in _ler(root / "0_gestao/catalogo/catalogo_irct_2026.csv")}
     assert catalogo["2026/31/doc0"]["versao"] == "027251-20260822-377C"
+
+
+def test_interrupcao_entre_registo_e_tabela_e_retomada(tmp_path, monkeypatch):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    antigo = registo.entradas["2026/31/doc0"]["nomeacao"]["nome"]
+    novo = "2026_31_P_C_377_027251_ACRAL-CESP"
+    pendentes = root / comparacoes.PASTA / comparacoes.PENDENTES
+    pendentes.write_text(f"pasta;estado;comparacao\n{antigo};pronta;\n", encoding="utf-8")
+    guardar = Registo.guardar
+
+    def guarda_e_interrompe(self):
+        guardar(self)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Registo, "guardar", guarda_e_interrompe)
+    with pytest.raises(KeyboardInterrupt):
+        migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    monkeypatch.undo()
+    assert _ler(root / TABELA)[0]["estado"] == "proposto"
+    retomado = Registo.carregar(registo.caminho)
+    assert migrar(retomado, root, TABELA_SIGLAS, {}, apply=True) == []
+    assert [(r["nome_novo"], r["estado"]) for r in _ler(root / TABELA)] == [(novo, "renomeado")]
+    assert _ler(pendentes)[0]["pasta"] == novo
+
+
+@pytest.mark.parametrize("falha", ["interrupcao", "remocao_recusada"])
+def test_origem_que_ficou_depois_da_copia_e_removida_na_retoma(tmp_path, monkeypatch, falha):
+    from pathlib import Path
+
+    from crl_markdown import migracao_nomes
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    original = migracao_nomes._copy_verified
+
+    def copia_e_falha(origem, destino, sha):
+        original(origem, destino, sha)
+        raise KeyboardInterrupt if falha == "interrupcao" else PermissionError("bloqueado")
+
+    monkeypatch.setattr(migracao_nomes, "_copy_verified", copia_e_falha)
+    if falha == "interrupcao":
+        with pytest.raises(KeyboardInterrupt):
+            migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    else:
+        assert migrar(registo, root, TABELA_SIGLAS, {}, apply=True)[0]["estado"] == "por_confirmar"
+    monkeypatch.undo()
+    assert len(list((root / "1_fontes/irct").rglob("*.pdf"))) == 2
+    retomado = Registo.carregar(registo.caminho)
+    linhas = migrar(retomado, root, TABELA_SIGLAS, {}, apply=True)
+    assert [r["estado"] for r in linhas] == ["ja_renomeado"]
+    assert [p.name for p in (root / "1_fontes/irct").rglob("*.pdf")] == [
+        "2026_31_P_C_377_027251_ACRAL-CESP.pdf"]
+    assert not (root / "1_fontes/irct/convencoes/PRI").exists()
+    assert Path(retomado.entradas["2026/31/doc0"]["nomeacao"]["caminho"]).is_file()
+
+
+def test_origem_com_conteudo_diferente_fica_por_confirmar(tmp_path):
+    registo, root = _nomeado_em_adr0022(tmp_path)
+    atual = registo.entradas["2026/31/doc0"]["nomeacao"]
+    from pathlib import Path
+    antigo = Path(atual["caminho"])
+    novo = root / "1_fontes/irct/convencoes/2026_31_P_C_377_027251_ACRAL-CESP.pdf"
+    novo.write_bytes(antigo.read_bytes())
+    antigo.write_bytes(b"outro conteudo")
+    linhas = migrar(registo, root, TABELA_SIGLAS, {}, apply=True)
+    assert linhas[0]["estado"] == "por_confirmar"
+    assert antigo.read_bytes() == b"outro conteudo"
