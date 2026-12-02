@@ -102,4 +102,19 @@ def test_end_to_end_check_drives_review_window(tmp_path, monkeypatch):
     escrever_pdf(pdfs / 'limpo.pdf', [pagina_bte(1, ['Convenção limpa', 'Cláusula 1.ª', 'Texto corrente.'])])
     steps = check(pdfs, tmp_path / 'ensaio', converter=_converter(lines), ocr=False)
     names = [s['passo'] for s in steps]
-    assert names[0] == 'conversao' and names[-1] == 'relatorios_sem_prefixo'
+    assert names[:2] == ['nomeacao_crl2026', 'conversao'] and names[-1] == 'relatorios_sem_prefixo'
+
+
+def test_ensaio_nomeia_no_esquema_crl2026_numa_arvore_como_a_da_estacao(tmp_path):
+    from openpyxl import load_workbook
+
+    from crl_markdown import metadados
+    from crl_markdown.ensaio_completo import RAIZ_RNC, nomear
+    pdf = tmp_path / 'amostra.pdf'
+    escrever_pdf(pdf, [pagina_bte(1, ['Convenção limpa', 'Cláusula 1.ª', 'Texto corrente.'])])
+    evidencia = nomear(pdf, tmp_path / 'ensaio')
+    assert evidencia['nome'] == '2026_31_P_C_377_027251_ACRAL-CESP'
+    raiz = tmp_path / 'ensaio' / RAIZ_RNC
+    assert (raiz / '1_fontes/irct/convencoes' / (evidencia['nome'] + '.pdf')).is_file()
+    folha = load_workbook(raiz / metadados.FICHEIRO)[metadados.TABELA]
+    assert [c.value for c in folha[2]][:3] == ['2026_31_P_C_377', evidencia['nome'], '027251']
