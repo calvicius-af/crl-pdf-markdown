@@ -243,6 +243,18 @@ O nome tem até 63 caracteres (limite do MAXQDA) e os campos
 Os cinco primeiros campos (`2026_31_P_C_377`) são a chave do ficheiro, que liga
 cada documento à linha de `0_gestao/catalogo/metadados_sharepoint.xlsx`.
 
+Cada versão de uma convenção tem também uma chave, que não entra no nome: obra,
+data de publicação no BTE (AAAAMMDD) e `C` ou `P` (texto completo ou parcial),
+por exemplo `027251-20260822C`. Quando a mesma obra tem duas versões no mesmo
+dia, acrescenta-se o SEQ (`044980-20260108-018P`). Fica na coluna «Versão» do
+catálogo e do `metadados_sharepoint.xlsx`.
+
+Os PDFs já nomeados num esquema anterior conservam o nome até à renomeação
+única para `crl2026`, feita com `crl-md migrate-names --workspace PASTA`
+(simulação) e `--aplicar`. O comando guarda a tabela de correspondência em
+`0_gestao/catalogo/correspondencia_nomes_crl2026.csv` e atualiza o registo, o
+catálogo e os metadados.
+
 Um nome atribuído não muda. Por isso, um documento com dados incertos fica
 `por_confirmar` e não é copiado: siglas adivinhadas, âmbito proposto por regra
 ou pela lista do INE, outorgantes lidos do título, ou o código da convenção de

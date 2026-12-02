@@ -19,7 +19,7 @@ AMBITO_POR_EXTENSO = {"PRI": "Privado", "SPE": "SPE", "APU": "Administração P�
 FAMILIA_POR_EXTENSO = {"convencao": "convenção", "extensao": "extensão", "adesao": "adesão",
                        "cessacao": "cessação", "acordao": "acórdão", "aviso": "aviso"}
 COLUNAS = (
-    "Chave do ficheiro", "Nome", "Obra", "Versão abrangida", "Âmbito", "Família",
+    "Chave do ficheiro", "Nome", "Obra", "Versão", "Versão abrangida", "Âmbito", "Família",
     "Tipo de documento", "Texto completo ou parcial", "Ano", "N.º BTE", "Data BTE", "SEQ",
     "Código IRCT", "Título", "Outorgantes", "Setores", "CAE", "Altera ou abrange",
     "Ligação ao PDF original",
@@ -33,10 +33,12 @@ def chave_ficheiro(nome: str) -> str:
     return "_".join(nome.split("_")[:5])
 
 
-def linha(entrada: dict, nome: str, ambito: str) -> dict:
+def linha(entrada: dict, nome: str, ambito: str, versao: str = "") -> dict:
+    """Uma linha da tabela IRCT. `versao` é a chave da versão (secção 4.7),
+    calculada sobre o lote para desambiguar versões do mesmo dia."""
     partes = nome.split("_")
     crl = nomeacao.esquema_do_nome(nome) == "crl2026"
-    versao = partes[6] if crl and len(partes) == 8 else ""
+    abrangida = partes[6] if crl and len(partes) == 8 else ""
     data = entrada.get("data_bte") or ""
     if hasattr(data, "date"):
         data = data.date()
@@ -44,7 +46,8 @@ def linha(entrada: dict, nome: str, ambito: str) -> dict:
         "Chave do ficheiro": chave_ficheiro(nome),
         "Nome": nome,
         "Obra": partes[5] if crl else "",
-        "Versão abrangida": versao,
+        "Versão": versao,
+        "Versão abrangida": abrangida,
         "Âmbito": AMBITO_POR_EXTENSO.get(ambito, ambito or ""),
         "Família": FAMILIA_POR_EXTENSO.get(nomeacao._familia(entrada), ""),
         "Tipo de documento": entrada.get("tipo_documental") or entrada.get("tipo") or "",

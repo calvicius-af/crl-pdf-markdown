@@ -860,6 +860,82 @@ def completa_ou_parcial(entrada: dict) -> str:
     return "P"
 
 
+def data_publicacao(entrada: dict) -> str:
+    """Data do BTE no formato AAAAMMDD; vazio se o índice não a trouxer."""
+    valor = entrada.get("data_bte") or ""
+    if hasattr(valor, "strftime"):
+        return valor.strftime("%Y%m%d")
+    texto = str(valor).strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", texto)
+    if m:
+        return m[1] + m[2] + m[3]
+    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", texto)
+    if m:
+        return m[3] + m[2] + m[1]
+    return ""
+
+
+def chave_versao(entrada: dict, codigo_obra: str) -> str:
+    """Chave da versão: obra, data de publicação AAAAMMDD e C ou P.
+
+    `027251-20260822C`. Só para convenções que são versões: retificações e
+    deliberações não são versões e ficam com a chave vazia (README de
+    organização, secção 4.7). Vazia também sem obra ou sem data no índice."""
+    fam = _familia(entrada)
+    tipo = tipo_normalizado(entrada.get("tipo_documental") or entrada.get("tipo"))
+    data = data_publicacao(entrada)
+    if fam != "convencao" or leva_versao(fam, tipo) or not codigo_obra or not data:
+        return ""
+    return f"{codigo_obra}-{data}{completa_ou_parcial(entrada)}"
+
+
+def desambiguar_versoes(versoes: dict[str, tuple[str, int]]) -> dict[str, str]:
+    """`{chave: (versão, seq)}` → `{chave: versão}` sem repetidos.
+
+    Duas publicações-versão da mesma obra no mesmo dia (acordos paralelos com o
+    mesmo código DGERT) levam ambas o SEQ antes da letra: `044980-20260108-018P`.
+    O caso decide-se pela obra e pela data, sem a letra C ou P."""
+    contagem: dict[str, int] = {}
+    for versao, _seq in versoes.values():
+        if versao:
+            contagem[versao[:-1]] = contagem.get(versao[:-1], 0) + 1
+    resultado = {}
+    for chave, (versao, seq) in versoes.items():
+        if versao and contagem[versao[:-1]] > 1:
+            versao = f"{versao[:-1]}-{seq:03d}{versao[-1]}"
+        resultado[chave] = versao
+    return resultado
+
+
+def _obra_conhecida(entrada: dict, nome: str, vocabulario_ambito=None) -> str:
+    """Obra do nome crl2026 atribuído; sem ele, a que o índice permite calcular."""
+    if esquema_do_nome(nome) == "crl2026":
+        return nome.split("_")[5]
+    try:
+        fam = _familia(entrada)
+        origem = ambito_documento(entrada, vocabulario_ambito)[1]
+        return obra(_codigo_obra(entrada, fam, sequencial_bte(entrada) or 0,
+                                 int(entrada.get("ano") or 0), origem, []))
+    except (NomeRNCInvalido, ValueError, KeyError):
+        return ""
+
+
+def versoes_do_lote(entradas, nomes: dict[str, str], vocabulario_ambito=None) -> dict[str, str]:
+    """Versão de cada entrada com nome crl2026, já sem repetidos.
+
+    A deteção de versões do mesmo dia considera todas as publicações conhecidas
+    no registo, nomeadas ou não, para que a chave de uma versão não mude quando
+    outra publicação do mesmo dia for descarregada e nomeada mais tarde.
+    `nomes` dá o nome atribuído por chave de registo."""
+    versoes = {}
+    for entrada in entradas:
+        codigo = _obra_conhecida(entrada, nomes.get(entrada["chave"]) or "", vocabulario_ambito)
+        versoes[entrada["chave"]] = (chave_versao(entrada, codigo), sequencial_bte(entrada) or 0)
+    unicas = desambiguar_versoes(versoes)
+    return {chave: versao for chave, versao in unicas.items()
+            if esquema_do_nome(nomes.get(chave) or "") == "crl2026"}
+
+
 # --------------------------------------------------------------------- nome
 
 
