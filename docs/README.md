@@ -1,5 +1,9 @@
 # Documentação do CRL — PDF para Markdown
 
+Revisto para a versão 0.4.0rc6 (03/12/2026). As decisões ficam nos
+[registos de decisão](adr/README.md). Cada guia indica a versão para a qual foi revisto;
+os registos datados de `validacao`, `revisoes` e `desenvolvimento` são históricos (issue #46).
+
 Este é o repositório de desenvolvimento do percurso índice → PDF → Markdown
 validado para análise. `crl-app-cct` serve como contexto e origem de regras e
 vocabulários; pré-codificação, diacronia e QDPX não fazem parte deste produto.

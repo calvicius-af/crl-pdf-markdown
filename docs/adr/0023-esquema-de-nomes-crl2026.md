@@ -1,0 +1,53 @@
+# ADR-0023: Esquema de nomes `crl2026` e o que fica nos metadados
+
+1. Estado: aceite.
+2. Datas das decisões: 30/11/2026, 02/12/2026 e 03/12/2026 (António Fula).
+3. Revisto para a versão 0.4.0rc6.
+4. Substitui, neste repositório, o esquema do ADR-0022 do `crl-app-cct` como omissão.
+
+## Contexto
+
+Os ficheiros sincronizados do SharePoint e do OneDrive ultrapassavam o limite de 260
+caracteres do Windows, e o MAXQDA aceita nomes de documento até 63 caracteres. O esquema
+`adr0022` tinha o tipo por extenso, o âmbito com três letras, o número da portaria e o
+sufixo `+N`, e gerava nomes longos. A 03/12/2026 foi apresentado um quadro alternativo
+com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação está em
+`docs/maxqda/tipologia-e-exemplos.md`, secção 11.3.
+
+## Decisão
+
+1. O nome é
+   `{ANO}_{NBTE}_{ÂMBITO}_{FAMÍLIA}_{SEQ}_{OBRA}[_{VERSÃO ABRANGIDA}]_{SIGLA EMP}-{SIGLA SIND}`,
+   com no máximo 63 caracteres (30/11/2026).
+2. Âmbito `P`, `S` ou `A`; família `C`, `E`, `D`, `X`, `J` ou `V` (30/11/2026; `V` aprovada
+   a 02/12/2026).
+3. OBRA é o código DGERT com 6 dígitos. Nos ACEP sem código DGERT é `EP` + número do
+   acordo com 3 dígitos + ano (`EP001-2026`); nos ACCE, `CE` + número + ano
+   (`CE057-2025`). Confirmado a 03/12/2026 para os ACEP, embora a variável de código do
+   MAXQDA fique vazia (ADR-0024).
+4. Retificações e deliberações não são versões; levam a versão a que se referem, como as
+   famílias E e D (30/11/2026).
+5. A versão de uma convenção é obra + data de publicação AAAAMMDD + `C` ou `P`, com SEQ
+   quando a mesma obra tem duas versões no mesmo dia (02/12/2026).
+6. Tipo de documento, subtipo, número da portaria, restantes outorgantes e âmbito
+   regional ficam nos metadados do SharePoint e nas variáveis do MAXQDA, e não no nome
+   (03/12/2026).
+7. Ano, sequencial e código DGERT são as referências principais. As siglas ajudam a
+   identificar os ficheiros na transição para uma futura base de dados (03/12/2026).
+
+## Consequências
+
+1. Nomes de 30 a 61 caracteres no índice de 2026 (média 42); ficheiros antigos passam a `crl2026`
+   com `crl-md migrate-names`.
+2. Casos que o nome não distingue, resolvidos pelos metadados:
+   a) uma deliberação e uma retificação da mesma versão têm nomes com a mesma forma
+      (exemplo: SEQ 036 e 220 de 2026, TAP-SITAVA);
+   b) convenções diferentes das mesmas entidades distinguem-se só pela OBRA (30 grupos e
+      64 documentos no índice de 2026; issue #44).
+3. Caso não previsto: acordos coletivos de carreiras gerais (ACCG). Só existiu um até
+   hoje e não há regra para a OBRA (issue #45).
+
+## Aplicação
+
+`src/crl_markdown/nomeacao.py`, `docs/organizacao-rnc.md`,
+`docs/README_Organizacao_pastas_sharepoint.md` e `docs/maxqda/tipologia-e-exemplos.md`.

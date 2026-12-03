@@ -1,7 +1,7 @@
 # Variáveis de documento para o MAXQDA: tipologia, regras e exemplos para validação
 
-Estado: proposta para validação, sem implementação. Data: 2026-11-25, revista a 2026-11-26
-e a 2026-12-03. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
+Estado: decisões registadas no ADR-0024, sem implementação. Data: 2026-11-25, revista a
+2026-11-26 e a 2026-12-03. Revisto para a versão 0.4.0rc6. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
 as respostas de 2026-12-03, a comparação de nomenclaturas e as perguntas novas estão na secção 11.
 Complementa [analise-variaveis-documento.md](analise-variaveis-documento.md).
 
@@ -189,7 +189,7 @@ convenção? Nos ACEP, o BTE pode publicar acordos que já existiam no Diário d
 convenção, mesmo que o acordo já existisse no Diário da República: o registo no BTE como
 ACEP é formal e obrigatório, e o ACEP não tem `CodigoGEPDGERT` porque é depositado na
 DGAEP. Um ACT sem sufixo mas com documento alterado tem de ser assinalado para revisão
-(`A_rever`). Ver a pergunta 12 na secção 11.4.
+(`A_rever`). Ver a pergunta 12 na secção 11.5.
 
 ### 4.3 Portarias
 
@@ -223,7 +223,7 @@ de vigência corresponde a `Aviso Revogação` ou a um valor novo?
 carreira especial) e ACCG (acordo coletivo de carreiras gerais) são alterações a acordos
 coletivos do setor público e usam as mesmas categorias: `Alteração`, `Alterações`,
 `Alteração e texto consolidado` e, por cautela, `Alteração / texto consolidado`. A
-segunda parte (cessação de vigência) continua em aberto: pergunta 13 na secção 11.4.
+segunda parte (cessação de vigência) foi respondida na pergunta 13 da secção 11.5.
 
 ## 5. Nome do documento (RNC) por tipologia
 
@@ -288,7 +288,7 @@ do acordo publicado (`ACT n.º 53/2016`)?
 *Resposta (2026-12-03):* nenhum dos dois; a variável de código fica vazia. No nome do
 ficheiro, a regra `crl2026` em vigor desde 30/11/2026 é `EP` + número do acordo com 3
 dígitos + ano (`ACT n.º 1/2026` dá `EP001-2026`); a compatibilização das duas decisões é a
-pergunta 14 da secção 11.4.
+pergunta 14 da secção 11.5.
 
 ### 5.3 SetorPublicoEmpresarial
 
@@ -299,7 +299,7 @@ A lista tem `ambito_subsetor` com `SEE` (106), `SEL` (103) e `SER` (23). Proponh
 
 *Resposta (2026-12-03):* não. O âmbito regional aplica-se tanto ao setor público empresarial
 como ao não empresarial. Será uma variável à parte, combinada depois com o âmbito `APU` e
-`SPE`. Os pormenores estão na pergunta 15 da secção 11.4.
+`SPE`. Os pormenores estão na pergunta 15 da secção 11.5.
 
 ## 6. Limite de caracteres
 
@@ -512,7 +512,7 @@ linhas com pendentes. A lista ainda não está pronta para ser o vocabulário at
 3. Trazer para este repositório os ADR 0017, 0018, 0019 e 0022 e a SPEC-0004, que
    justificam as regras já presentes (issue #42).
 4. ~~Responder às perguntas 2 a 7 e 10 da secção 9.~~ Respondidas a 2026-12-03, salvo a
-   cessação de vigência; seguem-se as perguntas 12 a 18 da secção 11.4 (issue #38).
+   cessação de vigência, respondida na pergunta 13; seguem-se as perguntas 12 a 20 da secção 11.5, respondidas no mesmo dia (issue #38).
 5. Implementar o gerador do XLSX de variáveis por tipologia.
 
 ## 11. Respostas de 2026-12-03, nomenclatura e perguntas novas
@@ -624,24 +624,24 @@ código DGERT) já estão no nome. As diferenças 1, 4 e 5 são decisões a toma
    sem condicionar a nomeação atual. Ano, sequencial e código DGERT são as referências
    principais; os outorgantes ajudam na transição para uma futura base de dados.
 
-### 11.5 Perguntas novas
+### 11.5 Perguntas novas e respostas de 2026-12-03
 
-12. Um ACT sem sufixo mas com documento alterado: `SubTipo_conv` recebe o valor literal
-    `A_rever`, ou `1ª Convenção` com uma marca de revisão à parte? A regra vale também para
-    CCT e AE na mesma situação?
-13. A cessação de vigência (2 avisos AV-CES-VIG) corresponde a `Aviso Revogação` ou a um
-    valor novo?
-14. Nos ACEP, a variável de código fica vazia. O nome do ficheiro mantém `EP001-2026`
-    (decisão de 2026-11-30, necessária para distinguir acordos sem código DGERT)?
-15. Variável regional: que nome, que valores e de onde vêm? A lista só tem `SER` para
-    entidades do SPE (23); como se identifica uma entidade regional da administração
-    pública? E que valor recebe `SetorPublicoEmpresarial` nas 23 entidades `SER`?
-16. `IPT`: reconhece-se só pelo título, com marcação manual dos restantes casos, ou também
-    pelo texto convertido? Quando o título tem um sufixo de alteração, prevalece `IPT`?
-17. Nomenclatura: mantém-se o `crl2026` e o tipo, o subtipo e o número da portaria ficam nos
-    metadados e nas variáveis? Ou quer distinguir no nome as retificações e deliberações, e
-    retirar as siglas das PE e dos acórdãos?
-18. Que entidades usam sufixos por categoria e que sufixos?
-19. ACCG: como se escreve a obra no nome? Existe regra para ACCE (`CE057-2025`), mas não
-    para ACCG.
-20. A TAP deve passar a SPE no vocabulário de âmbito, como no quadro?
+As decisões estão também no [ADR-0024](../adr/0024-variaveis-de-documento-maxqda.md) e no
+[ADR-0023](../adr/0023-esquema-de-nomes-crl2026.md).
+
+12. ACT sem sufixo mas com documento alterado. *Resposta:* `1ª Convenção A_rever`. Não foi
+    decidido se vale também para CCT e AE.
+13. Cessação de vigência. *Resposta:* `AV-CES` (Aviso-Cessação).
+14. ACEP no nome. *Resposta:* mantém `EP001-2026`; a variável de código fica vazia.
+15. Variável regional. *Resposta:* será preenchida mais tarde; a definição fica para depois.
+16. `IPT`. *Resposta:* reconhece-se pelo título e, nos restantes casos, por marcação manual;
+    prevalece sobre o sufixo de alteração.
+17. Nomenclatura. *Resposta:* mantém-se o `crl2026`; tipo, subtipo e número da portaria
+    ficam nos metadados. Casos não previstos, indicados em concreto: deliberação e
+    retificação da mesma versão com nomes da mesma forma (resolvido pelos metadados);
+    ACCG sem regra para a OBRA (issue #45).
+18. Sufixos por categoria. *Resposta:* sinalizar se for possível. No índice de 2026 há 30
+    pares de siglas com mais de uma OBRA, em 64 documentos (issue #44).
+19. ACCG. *Resposta:* só existiu um, com o nome «Acordo coletivo de carreiras gerais».
+    Proposta de regra no issue #45.
+20. TAP. *Resposta:* mantém `P`; o quadro de 2026-12-03 era um exemplo, não doutrina.

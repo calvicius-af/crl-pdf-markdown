@@ -1,7 +1,8 @@
 # SPEC-0001 — Fechar o percurso documental PDF → Markdown
 
 - Estado: em desenvolvimento; implementação integrada em main, aceitação pendente.
-- Data: 13/10/2026; atualizada a 03/12/2026.
+- Data: 13/10/2026; atualizada a 03/12/2026. Revista para a versão 0.4.0rc6.
+- Decisões: [registos de decisão](../docs/adr/README.md) (ADR-0023 e seguintes).
 - Repositório responsável: `crl-pdf-markdown`.
 - Origem: nota ditada e seis orientações adicionais de António Fula.
 - Contexto: fork do `crl-app-cct`, que fornece regras e vocabulários.
@@ -274,7 +275,7 @@ ensaios fora do CI.
 
 1. Concluir o teste da rc5 em Windows (revisão e aprovação) e decidir a rc7 (#37).
 2. Validar nomes e metadados nos índices reais e fechar os casos de PE/AA, variantes
-   de siglas e âmbito (ver as perguntas 12 a 20 de `docs/maxqda/tipologia-e-exemplos.md`).
+   de siglas e âmbito; casos não previstos nos issues #44 e #45.
 3. Prova de importação no MaxQDA com amostras representativas (#37).
 4. Gerar o XLSX de variáveis de documento (#38), depois de responder às perguntas
    em aberto de `docs/maxqda/tipologia-e-exemplos.md`.
@@ -290,8 +291,8 @@ ensaios fora do CI.
 - Campos/identidade da convenção de base para PE/AA e representação de portarias
   com referências como `457/2025/1`. Em parte respondido pelo esquema `crl2026`
   (E e D levam a versão abrangida no nome).
-- Variáveis de documento e nomenclatura: perguntas 12 a 20 de
-  `docs/maxqda/tipologia-e-exemplos.md` (#38).
+- Variáveis de documento: regra `A_rever` para CCT e AE, variável regional e
+  `SetorPublicoEmpresarial` nas entidades `SER` (ADR-0024, #38).
 - Quem confirma siglas/âmbito e quem aprova cada lote; amostra e tolerância de revisão.
 - Âmbito documental efetivo, incluindo APU, anexos digitalizados e boletins históricos.
 - Confirmação da proveniência/organismo do índice: a nota refere DGCP, os ficheiros
