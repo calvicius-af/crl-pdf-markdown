@@ -32,9 +32,11 @@ O desenvolvimento deste percurso pertence a este fork; o AppCCT é contexto e fo
 de regras/vocabulários. A [especificação de fecho](specs/0001-fecho-documental.md)
 reúne a nota sobre fidelidade documental e as seis orientações adicionais.
 O [índice de documentação](docs/README.md) identifica guias, fontes e pendências.
-O [diagnóstico de 16/10 e os issues](docs/validacao/diagnostico-lote-2026-10-16.md)
-definem as próximas melhorias; o [inventário Git](docs/desenvolvimento/repositorio-2026-10-16.md)
-identifica a linha de consolidação e os branches a preservar.
+A especificação tem o estado atual e a ordem para concluir; os
+[issues abertos](https://github.com/calvicius-af/crl-pdf-markdown/issues) registam o
+trabalho decidido e a aceitação pendente. O
+[diagnóstico de 16/10](docs/validacao/diagnostico-lote-2026-10-16.md) e o
+[inventário Git](docs/desenvolvimento/repositorio-2026-10-16.md) são registos históricos.
 
 A árvore segue as fases do README RNC fornecido. Desde 30/11/2026, a nomeação
 por omissão é o esquema `crl2026`: `2026_31_P_C_377_027251_ACRAL-CESP`. Os

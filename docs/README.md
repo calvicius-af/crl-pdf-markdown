@@ -24,8 +24,8 @@ defeitos do auditor e regista a reauditoria das 18 convenções selecionadas.
 | Comparar uma revisão global com a versão completa anterior       | [Comparações](operacao/comparacoes.md)                                                             |
 | Perceber e atualizar as siglas                                   | [Vocabulários](../vocabularios/README.md)                                                          |
 | Consultar os resultados reais já medidos                         | [Validação](../VALIDACAO.md)                                                                       |
-| Perceber os bloqueios do lote e a ordem das melhorias            | [Diagnóstico e issues de 16/10](validacao/diagnostico-lote-2026-10-16.md)                          |
-| Saber que branches conservar e como continuar o desenvolvimento  | [Inventário e integração](desenvolvimento/repositorio-2026-10-16.md)                               |
+| Saber o estado atual e a ordem das melhorias                     | [SPEC-0001](../specs/0001-fecho-documental.md) e issues abertos                                    |
+| Consultar os bloqueios do lote de 16/10 (histórico)              | [Diagnóstico e issues de 16/10](validacao/diagnostico-lote-2026-10-16.md)                          |
 | Consultar a organização automática dos 411 documentos            | [Validação de 16/10/2026](validacao/organizacao-2026-10-16.md)                                     |
 | Distinguir avisos públicos, alterações, deliberações e cessações | [Contexto e vocabulário de tipologias](../src/crl_markdown/vocabularios/tipologias_documentais.md) |
 | Preparar o relatório metodológico                                | [Modelo de conformidade](validacao/modelo-conformidade.md)                                         |

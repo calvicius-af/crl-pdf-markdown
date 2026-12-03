@@ -1,7 +1,7 @@
 # SPEC-0001 — Fechar o percurso documental PDF → Markdown
 
-- Estado: em desenvolvimento; requisitos propostos e implementação parcial.
-- Data: 13/10/2026.
+- Estado: em desenvolvimento; implementação integrada em main, aceitação pendente.
+- Data: 13/10/2026; atualizada a 03/12/2026.
 - Repositório responsável: `crl-pdf-markdown`.
 - Origem: nota ditada e seis orientações adicionais de António Fula.
 - Contexto: fork do `crl-app-cct`, que fornece regras e vocabulários.
@@ -10,6 +10,22 @@ Atualização de 16/10: o [diagnóstico do lote e roteiro de issues](../docs/val
 concretiza as lacunas de auditoria por tipologia, correção e nova auditoria.
 O [inventário do repositório](../docs/desenvolvimento/repositorio-2026-10-16.md)
 identifica a linha de consolidação. O estado desta especificação continua parcial.
+
+Atualização de 03/12/2026 (versão 0.4.0rc6):
+
+1. A consolidação (PR #4 e #18) entrou em main a 26/11/2026. Os issues #5 a #17
+   foram fechados; os critérios de aceitação que faltam estão no
+   [#37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
+2. Desde então foram integrados: siglas resolvidas por regra, com pelo menos 90%
+   automáticas e bloqueio das pendentes antes da conversão (PR #21, #24); comparação
+   com a versão completa anterior (PR #25); caminhos longos e revisão simplificada
+   (PR #26, #29); esquema de nomes `crl2026`, pastas planas e metadados SharePoint
+   (PR #30, #31, #33); versão pela data de publicação e `migrate-names` (PR #34);
+   janela «Aprovar siglas pendentes…» e diário de decisões `decisoes_siglas.csv`
+   sobre a semente do pacote (PR #35, #36).
+3. Trabalho decidido mas não implementado tem issue próprio: XLSX de variáveis de
+   documento para o MAXQDA (#38), fases seguintes da comparação (#39) e dos
+   vocabulários (#40), versão portátil (#41) e ADR do AppCCT (#42).
 
 Seguimento: [implementação e casos MAXQDA](../docs/validacao/correcoes-maxqda-2026-10-16.md),
 incluindo perfis, correções versionadas, reauditoria, OCR dirigido e política
@@ -36,7 +52,7 @@ Copilot/SharePoint é um destino adicional futuro, sujeito às verificações pr
 | Origem       | Orientação                                                         | Concretização                                                                         |
 | ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | Nota inicial | Retirar PDF a partir do ficheiro da DGCP                           | Recolha reconciliada por entrada, URL, ID e hash                                      |
-| Nota inicial | Renomear e guardar noutra pasta                                    | Árvore RNC, nomes ADR-0022 (decisão de 13/10), cópias verificadas e catálogo          |
+| Nota inicial | Renomear e guardar noutra pasta                                    | Árvore RNC, nomes `crl2026` (desde 30/11), cópias verificadas e catálogo              |
 | Nota inicial | Extrair e arrumar em Markdown                                      | Docling, regras jurídicas, cache e normalização conservadora                          |
 | Nota inicial | Preservar capítulos, secções, cláusulas/artigos, números e alíneas | Inventário estrutural, marcadores originais e testes de regressão                     |
 | Nota inicial | Enter antes de cláusulas; boa legibilidade                         | Pelo menos uma linha em branco antes de cada cláusula/artigo                          |
@@ -92,6 +108,12 @@ alterações/deliberações ACEP/ACCE e cessações. Metadados explícitos do í
 relações exatas alimentam a nomeação; conflitos ficam pendentes. Organização
 validada não equivale a qualidade de conversão aprovada.
 
+Desde 30/11/2026 a nomeação por omissão é o esquema `crl2026`
+(`2026_31_P_C_377_027251_ACRAL-CESP`), com pastas planas por família e metadados
+para o SharePoint em `0_gestao/catalogo/metadados_sharepoint.xlsx`. A chave da
+versão é a obra mais a data de publicação (`027251-20260822C`). Nomes antigos
+(`adr0022`) passam a `crl2026` com `crl-md migrate-names`, uma pasta anual de cada vez.
+
 ### RF-03 — Vocabulário de siglas
 
 Conservar denominação, variantes históricas, código, lado, sigla, origem, estado
@@ -107,6 +129,12 @@ data e fonte; nova consolidação não pode apagar essas decisões.
 Aceitação: CSV legível por Excel/aplicação, proveniência verificável e construção
 repetível; teste de unicidade entre linhagens nas linhas documentadas. Regenerar
 para ficheiro de proposta e comparar antes de alterar o CSV ativo.
+
+Desde a 0.4.0rc6, a `lista_siglas_global` do pacote é a semente e as decisões da
+equipa ficam só no diário `0_gestao/vocabularios/decisoes_siglas.csv`. A lista
+efetiva e o `siglas.csv` são derivados e regerados quando a semente ou o diário
+mudam. As regras automáticas resolvem pelo menos 90% das entidades; as restantes
+são aprovadas na janela «Aprovar siglas pendentes…» antes da conversão.
 
 ### RF-04 — Docling e persistência
 
@@ -235,12 +263,16 @@ relatório completo; não são inferidos de uma aprovação textual.
 
 ## Ordem para concluir
 
-1. Validar nomes/metadados nos índices reais e fechar PE/AA, variantes de siglas
-   e âmbito pendentes. Migrar só com correspondências/hashes e proteção de trabalho humano.
-2. Prova pequena de importação direta no MaxQDA para confirmar apresentação final.
-3. Resolver os bloqueios Docling do corpus, com regras gerais e testes por caso.
-4. Implementar alterações rastreáveis e decisão humana/promoção vinculada a hashes.
-5. Validar pacote offline na estação e ensaiar recuperação por alguém que não seja o autor.
+Estado em 03/12/2026. Os passos 1 e 4 da ordem original estão implementados;
+os restantes dependem de ensaios fora do CI.
+
+1. Concluir o teste da rc5 em Windows (revisão e aprovação) e decidir a rc7 (#37).
+2. Prova de importação no MaxQDA com amostras representativas (#37).
+3. Gerar o XLSX de variáveis de documento (#38), depois de responder às perguntas
+   em aberto de `docs/maxqda/tipologia-e-exemplos.md`.
+4. Resolver os bloqueios Docling remanescentes do corpus, com regras gerais e testes.
+5. Validar pacote offline na estação e ensaiar recuperação por alguém que não seja o autor;
+   avaliar a versão portátil (#41).
 6. Gerar relatório metodológico a partir dos dados efetivos e realizar o ensaio integral.
 
 ## Questões a fechar
@@ -248,7 +280,10 @@ relatório completo; não são inferidos de uma aprovação textual.
 - MAXQDA 27.0.0: importação direta e codificação simples demonstradas; falta
   concluir o perfil e a conferência de estruturas jurídicas/tabelas complexas.
 - Campos/identidade da convenção de base para PE/AA e representação de portarias
-  com referências como `457/2025/1`.
+  com referências como `457/2025/1`. Em parte respondido pelo esquema `crl2026`
+  (E e D levam a versão abrangida no nome).
+- Variáveis de documento para o MAXQDA: perguntas 2 a 7 e 10 de
+  `docs/maxqda/tipologia-e-exemplos.md` (#38).
 - Quem confirma siglas/âmbito e quem aprova cada lote; amostra e tolerância de revisão.
 - Âmbito documental efetivo, incluindo APU, anexos digitalizados e boletins históricos.
 - Confirmação da proveniência/organismo do índice: a nota refere DGCP, os ficheiros

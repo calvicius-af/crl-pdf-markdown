@@ -306,9 +306,9 @@ A lista tem `ambito_subsetor` com `SEE` (106), `SEL` (103) e `SER` (23). Proponh
 6. Significado de `Instrum. parcelar e transitório`.
 7. Subtipos dos avisos.
 8. ~~`PRI` por omissão ou bloqueio.~~ Respondida: `PRI` por omissão.
-9. Código IRCT dos ACEP.
+9. ~~Código IRCT dos ACEP.~~ Respondida a 2026-11-30: `EP001-2026` (esquema `crl2026`).
 10. `SEE`, `SEL`, `SER` → `Central`, `Local`, `Regional`.
-11. Esquema de nome para o acórdão (não previsto na SPEC-0004).
+11. ~~Esquema de nome para o acórdão (não previsto na SPEC-0004).~~ Respondida a 2026-11-30: letra `J` (esquema `crl2026`).
 
 ## 10. Respostas e revisão das regras do RNC (2026-11-26)
 
@@ -475,6 +475,6 @@ linhas com pendentes. A lista ainda não está pronta para ser o vocabulário at
 1. ~~Decidir entre as opções a) e b) da secção 10.5.~~ Opção b).
 2. ~~Converter a `lista_siglas_global` para o formato de `siglas.csv`.~~ Feito, com testes.
 3. Trazer para este repositório os ADR 0017, 0018, 0019 e 0022 e a SPEC-0004, que
-   justificam as regras já presentes.
-4. Responder às perguntas 1 a 7 e 9 a 11 da secção 9.
+   justificam as regras já presentes (issue #42).
+4. Responder às perguntas 2 a 7 e 10 da secção 9 (issue #38).
 5. Implementar o gerador do XLSX de variáveis por tipologia.
