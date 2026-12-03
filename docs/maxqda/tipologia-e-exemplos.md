@@ -55,8 +55,11 @@ Outros factos relevantes:
 2. `NomePDF` repete-se entre boletins (320 valores para 411 linhas), mas nunca dentro do
    mesmo boletim. A chave atual `ano/NBTE/NomePDF` continua válida; o nome de origem
    sozinho não serve para o MAXQDA.
-3. `CAE` e `PagVersaoEscrita` estão vazias em todas as linhas. A CAE terá de vir de
-   `SetoresAtividade`, preenchida em todas.
+3. `CAE` e `PagVersaoEscrita` estão vazias em todas as 411 linhas analisadas.
+   `SetoresAtividade` está preenchida em todas. Quando `CAE` estiver vazia, o gerador
+   usa a correspondência entre `SetoresAtividade` e a CAE Rev. 4 validada pela equipa.
+   Casos sem correspondência ou ambíguos ficam na folha `Revisao`.
+   [Ticket de implementação](https://github.com/calvicius-af/crl-pdf-markdown/issues/52)
 4. Nas PE e adesões, o `CodigoGEPDGERT` é o da convenção de base: confirmei-o nos 41 casos em
    que a convenção de base também está no índice de 2026, sem nenhuma divergência.
 5. Dos 55 `ACT`, 45 são acordos coletivos de empregador público (o título começa por
@@ -79,6 +82,10 @@ Proponho cinco tipologias, cada uma com o seu XLSX e o seu grupo de documentos. 
 **Interpretação.** A folha `Listas` inclui `Retificação` e `Deliberação` como valores de
 `SubTipo_conv`. Por isso proponho que retificações e deliberações fiquem com as convenções,
 e não numa tipologia própria.
+
+A tipologia do XLSX segue o tipo publicado no índice. Os avisos `AVISO` e `AV-CES-VIG`
+entram no XLSX D com o nome atribuído na nomeação. O aviso 039/2026, por exemplo, entra no
+XLSX D com o nome da família `C` do `crl2026`.
 
 ### 3.1 Correspondência Tipo_conv
 
@@ -219,11 +226,11 @@ indicação em contrário. A análise dos dois exemplos enviados está na secç�
 **Pergunta 7.** Acrescento `Aviso Alteração e texto consolidado` a `Listas`? A cessação
 de vigência corresponde a `Aviso Revogação` ou a um valor novo?
 
-*Resposta (2026-12-03), primeira parte:* os avisos sobre ACEP, ACCE (acordo coletivo de
+*Resposta (2026-12-03):* os avisos sobre ACEP, ACCE (acordo coletivo de
 carreira especial) e ACCG (acordo coletivo de carreiras gerais) são alterações a acordos
 coletivos do setor público e usam as mesmas categorias: `Alteração`, `Alterações`,
-`Alteração e texto consolidado` e, por cautela, `Alteração / texto consolidado`. A
-segunda parte (cessação de vigência) foi respondida na pergunta 13 da secção 11.5.
+`Alteração e texto consolidado` e `Alteração / texto consolidado`. O aviso de cessação de
+vigência recebe `AV-CES` (Aviso-Cessação), conforme a pergunta 13 da secção 11.5.
 
 ## 5. Nome do documento (RNC) por tipologia
 
@@ -337,7 +344,7 @@ como ao não empresarial. Será uma variável à parte, combinada depois com o �
 4. ~~`SubTipo_conv_Reg` de retificações e deliberações.~~ Respondida a 2026-12-03.
 5. ~~Convenção sem sufixo nem documento alterado = 1ª convenção.~~ Respondida a 2026-12-03.
 6. ~~Significado de `Instrum. parcelar e transitório`.~~ Respondida a 2026-12-03.
-7. Subtipos dos avisos. Respondida em parte a 2026-12-03; falta a cessação (pergunta 13).
+7. ~~Subtipos dos avisos.~~ Respondida a 2026-12-03, incluindo a cessação (`AV-CES`, pergunta 13).
 8. ~~`PRI` por omissão ou bloqueio.~~ Respondida: `PRI` por omissão.
 9. ~~Código IRCT dos ACEP.~~ Respondida a 2026-12-03: variável vazia. O nome segue a regra
    `EP` + número do acordo com 3 dígitos + ano (esquema `crl2026`); ver pergunta 14.
@@ -580,16 +587,20 @@ sem o diário de siglas da estação.
 | 348 | JUR, ACORDAO, sem código, Não, Não | `2026_28_P_J_348_046278_PORTUGALIA-SNPVAC`              | 40   |
 
 **Coincidências.** Ano, BTE, SEQ e código DGERT coincidem em todas as convenções, adesões e
-portarias. O âmbito coincide em 11 de 13 casos.
+portarias. Dos 12 casos com âmbito comparável, 10 coincidem. Os dois casos da TAP
+(SEQ 036 e 220) divergem. O quadro usa `JUR` para identificar o acórdão, pelo que
+esse caso fica fora da comparação do âmbito.
 
 **Diferenças (factos):**
 
 1. **Tipo e subtipo.** O quadro tem o tipo por extenso (CCT, AE, ACT, ACEP, AA, PE, PCT,
    ACORDAO) e um subtipo (DEL, RET, AV). O `crl2026` tem uma letra de família (`C`, `E`, `D`,
    `X`, `J`, `V`) e põe o tipo nos metadados (decisão de 2026-11-30). Por isso, a deliberação
-   036 e a retificação 220 têm nomes com a mesma forma e não se distinguem pelo nome.
+   036 e a retificação 220 têm nomes com a mesma forma e distinguem-se pelo SEQ.
 2. **Portarias.** O quadro usa o número da portaria; o `crl2026` usa a versão abrangida
-   (`193-2025`, `427-2025`) e guarda a portaria nos metadados. No índice, a PE 001 é a
+   (`193-2025`, `427-2025`). O número e o ano da portaria estão previstos no XLSX
+   MAXQDA (tipologia C). O XLSX do SharePoint da rc6 não tem coluna própria para a
+   portaria. No índice, a PE 001 é a
    Portaria n.º 457/2025/1 (Diário da República de 2025-12-22), e não 457/2026; a PCT 335
    é a Portaria n.º 306/2026/1.
 3. **Código.** O quadro usa 5 dígitos; o `crl2026` usa 6 (`027101`). Nos ACEP o quadro não
@@ -601,15 +612,16 @@ portarias. O âmbito coincide em 11 de 13 casos.
 5. **Siglas.** O quadro não põe siglas na PE nem no acórdão; o `crl2026` põe as da convenção
    estendida (`AAROEDSL-SETAAB`) e as do processo (`PORTUGALIA-SNPVAC`). Na PCT, o quadro diz
    «Sim», mas o índice não tem outorgantes e o `crl2026` usa o marcador `PCT`.
-6. **Avisos.** O aviso 039 (alteração e texto consolidado de um ACEP) é família `C` no
-   `crl2026`, o que está de acordo com a resposta à pergunta 7. O aviso 331 é de cessação de
-   vigência e tem família `X`.
+6. **Avisos.** O aviso 039 (alteração e texto consolidado de um ACEP) tem família `C` no
+   nome `crl2026`. No MAXQDA entra no XLSX D (Avisos) com o subtipo
+   `Alteração e texto consolidado`. O aviso 331 entra também no XLSX D, com o subtipo
+   `AV-CES`, e mantém o nome da família `X`.
 
 **Interpretação.** O `crl2026` é mais curto (32 a 53 caracteres nesta amostra) porque deixa
-tipo, subtipo e número da portaria para os metadados e para as variáveis do MAXQDA. Os campos
+tipo, subtipo e número da portaria fora do nome. Os campos
 que o quadro de 2026-12-03 indica como mais importantes para o futuro (ano, sequencial e
-código DGERT) já estão no nome. As diferenças 1, 4 e 5 são decisões a tomar (perguntas 17 e
-20); a diferença 2 parece um engano no quadro, a confirmar.
+código DGERT) já estão no nome. As respostas 17 e 20 mantêm o esquema e o âmbito da TAP.
+A diferença 2 fica esclarecida pela referência do índice.
 
 ### 11.4 Siglas
 
@@ -639,11 +651,12 @@ As decisões estão também no [ADR-0024](../adr/0024-variaveis-de-documento-max
     mesmo dia).
 16. `IPT`. *Resposta:* reconhece-se pelo título e, nos restantes casos, por marcação manual;
     prevalece sobre o sufixo de alteração.
-17. Nomenclatura. *Resposta:* mantém-se o `crl2026`; tipo, subtipo e número da portaria
-    ficam nos metadados. Deliberação e retificação da mesma versão distinguem-se pelo SEQ.
+17. Nomenclatura. *Resposta:* mantém-se o `crl2026`. O ADR-0023 indica que campos são
+    exportados na rc6 e quais estão previstos. Deliberação e retificação da mesma versão
+    distinguem-se pelo SEQ.
     O ACCG não tinha regra para a OBRA (ver pergunta 19).
 18. Sufixos por categoria. *Resposta:* sinalizar se for possível. No índice de 2026 há 30
     pares de siglas com mais de uma OBRA, em 64 documentos (issue #44).
 19. ACCG. *Resposta:* só existiu um, com o nome «Acordo coletivo de carreiras gerais».
-    Aprovada a 03/12/2026 a OBRA `CG` + número + ano, como `CE057-2025` (issue #45).
+    Aprovada a 03/12/2026 a OBRA `CG` + número do acordo com 3 dígitos + ano (issue #45).
 20. TAP. *Resposta:* mantém `P`; o quadro de 2026-12-03 era um exemplo, não doutrina.

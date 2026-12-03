@@ -31,6 +31,8 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
 8. Avisos sobre ACEP, ACCE e ACCG usam as categorias das alterações: `Alteração`,
    `Alterações`, `Alteração e texto consolidado` e `Alteração / texto consolidado`.
    O aviso de cessação de vigência recebe `AV-CES` (Aviso-Cessação) (03/12/2026).
+   Os avisos publicados como tal no índice entram no XLSX D (Avisos). Por exemplo, o
+   documento 039/2026 entra no D com o nome já atribuído da família `C` do `crl2026`.
 9. Nos ACEP sem `CodigoGEPDGERT`, a variável de código fica vazia (03/12/2026).
 10. `Natureza` e `SetorPublicoEmpresarial` são variáveis independentes, como em 2025.
     `SetorPublicoEmpresarial` recebe `Central` nas entidades `SEE`, `Local` nas `SEL` e
