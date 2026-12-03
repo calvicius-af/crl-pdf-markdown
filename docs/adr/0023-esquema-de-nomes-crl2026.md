@@ -23,8 +23,9 @@ com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação e
    a 02/12/2026).
 3. OBRA é o código DGERT com 6 dígitos. Nos ACEP sem código DGERT é `EP` + número do
    acordo com 3 dígitos + ano (`EP001-2026`); nos ACCE, `CE` + número + ano
-   (`CE057-2025`). Confirmado a 03/12/2026 para os ACEP, embora a variável de código do
-   MAXQDA fique vazia (ADR-0024).
+   (`CE057-2025`); nos acordos coletivos de carreiras gerais (ACCG), `CG` + número + ano.
+   Confirmado a 03/12/2026 para os ACEP, embora a variável de código do MAXQDA fique
+   vazia (ADR-0024). Regra do ACCG aprovada a 03/12/2026; só existiu um ACCG até hoje.
 4. Retificações e deliberações não são versões; levam a versão a que se referem, como as
    famílias E e D (30/11/2026).
 5. A versão de uma convenção é obra + data de publicação AAAAMMDD + `C` ou `P`, com SEQ
@@ -39,13 +40,11 @@ com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação e
 
 1. Nomes de 30 a 61 caracteres no índice de 2026 (média 42); ficheiros antigos passam a `crl2026`
    com `crl-md migrate-names`.
-2. Casos que o nome não distingue, resolvidos pelos metadados:
-   a) uma deliberação e uma retificação da mesma versão têm nomes com a mesma forma
-      (exemplo: SEQ 036 e 220 de 2026, TAP-SITAVA);
-   b) convenções diferentes das mesmas entidades distinguem-se só pela OBRA (30 grupos e
-      64 documentos no índice de 2026; issue #44).
-3. Caso não previsto: acordos coletivos de carreiras gerais (ACCG). Só existiu um até
-   hoje e não há regra para a OBRA (issue #45).
+2. Uma deliberação e uma retificação da mesma versão têm nomes com a mesma forma, mas
+   SEQ diferentes (exemplo: 036 e 220 de 2026, TAP-SITAVA); o tipo está nos metadados.
+3. Convenções diferentes das mesmas entidades distinguem-se só pela OBRA (30 pares de
+   siglas e 64 documentos no índice de 2026; sinalização proposta no issue #44).
+4. A regra do ACCG ainda não está no código (issue #45).
 
 ## Aplicação
 

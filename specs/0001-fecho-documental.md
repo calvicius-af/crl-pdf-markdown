@@ -25,7 +25,8 @@ Atualização de 03/12/2026 (versão 0.4.0rc6):
    janela «Aprovar siglas pendentes…» e diário de decisões `decisoes_siglas.csv`
    sobre a semente do pacote (PR #35, #36).
 3. Trabalho a implementar e propostas por aprovar têm issue próprio. A implementar:
-   XLSX de variáveis de documento para o MAXQDA (#38) e ADR do AppCCT (#42).
+   XLSX de variáveis de documento para o MAXQDA (spec #47, tickets #48 a #54), regra
+   do ACCG (#45) e ADR do AppCCT (#42).
    Propostas por aprovar: fases seguintes da comparação (#39) e dos vocabulários (#40)
    e versão portátil (#41).
 
@@ -277,8 +278,7 @@ ensaios fora do CI.
 2. Validar nomes e metadados nos índices reais e fechar os casos de PE/AA, variantes
    de siglas e âmbito; casos não previstos nos issues #44 e #45.
 3. Prova de importação no MaxQDA com amostras representativas (#37).
-4. Gerar o XLSX de variáveis de documento (#38), depois de responder às perguntas
-   em aberto de `docs/maxqda/tipologia-e-exemplos.md`.
+4. Gerar o XLSX de variáveis de documento (spec #47; decisões no ADR-0024).
 5. Resolver os bloqueios Docling remanescentes do corpus, com regras gerais e testes.
 6. Validar pacote offline na estação e ensaiar recuperação por alguém que não seja o autor;
    avaliar a versão portátil (#41).
@@ -291,8 +291,7 @@ ensaios fora do CI.
 - Campos/identidade da convenção de base para PE/AA e representação de portarias
   com referências como `457/2025/1`. Em parte respondido pelo esquema `crl2026`
   (E e D levam a versão abrangida no nome).
-- Variáveis de documento: regra `A_rever` para CCT e AE, variável regional e
-  `SetorPublicoEmpresarial` nas entidades `SER` (ADR-0024, #38).
+- Variável de âmbito regional (ADR-0024), preenchida mais tarde.
 - Quem confirma siglas/âmbito e quem aprova cada lote; amostra e tolerância de revisão.
 - Âmbito documental efetivo, incluindo APU, anexos digitalizados e boletins históricos.
 - Confirmação da proveniência/organismo do índice: a nota refere DGCP, os ficheiros

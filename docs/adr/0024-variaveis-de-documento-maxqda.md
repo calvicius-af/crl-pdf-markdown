@@ -1,6 +1,6 @@
 # ADR-0024: Variáveis de documento para o MAXQDA
 
-1. Estado: aceite; implementação por fazer (issue #38).
+1. Estado: aceite; implementação por fazer (issue #47).
 2. Datas das decisões: 26/11/2026, 27/11/2026 e 03/12/2026 (António Fula).
 3. Revisto para a versão 0.4.0rc6.
 
@@ -23,8 +23,8 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
 5. Retificações e deliberações repetem o valor em `SubTipo_conv_Reg` (`Retificação`,
    `Deliberação`). Não são convenções para efeitos de estudo (03/12/2026).
 6. Convenção sem sufixo e sem documento alterado: `1ª Convenção`. Um ACEP sem sufixo é
-   sempre primeira convenção. Um ACT sem sufixo mas com documento alterado recebe
-   `1ª Convenção A_rever` (03/12/2026).
+   sempre primeira convenção. Um ACT, CCT ou AE sem sufixo mas com documento alterado
+   recebe `1ª Convenção A_rever` (03/12/2026).
 7. Instrumento parcelar e transitório: `IPT` em `SubTipo_conv` e `SubTipo_conv_Reg`,
    reconhecido pelo título e, nos restantes casos, por marcação manual. `IPT` prevalece
    sobre o sufixo de alteração do título (03/12/2026).
@@ -32,12 +32,13 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
    `Alterações`, `Alteração e texto consolidado` e `Alteração / texto consolidado`.
    O aviso de cessação de vigência recebe `AV-CES` (Aviso-Cessação) (03/12/2026).
 9. Nos ACEP sem `CodigoGEPDGERT`, a variável de código fica vazia (03/12/2026).
-10. O âmbito regional será uma variável própria, aplicável ao SPE e ao setor não
+10. `Natureza` e `SetorPublicoEmpresarial` são variáveis independentes, como em 2025.
+    `SetorPublicoEmpresarial` recebe `Central` nas entidades `SEE`, `Local` nas `SEL` e
+    `SPE` nas `SER`, em vez de `Regional` (03/12/2026).
+11. O âmbito regional será uma variável própria, aplicável ao SPE e ao setor não
     empresarial, preenchida mais tarde; a definição fica para depois (03/12/2026).
 
 ## Consequências
 
-1. O gerador (issue #38) pode avançar com estas regras.
-2. A regra 6 vale para ACT; não foi decidido se vale também para CCT e AE.
-3. Ficam por decidir: a variável regional e o valor de `SetorPublicoEmpresarial` nas
-   entidades `SER`.
+1. O gerador pode avançar com estas regras (especificação no issue #47).
+2. Fica por decidir a variável regional, sem bloquear o gerador.

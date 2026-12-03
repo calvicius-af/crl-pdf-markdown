@@ -511,9 +511,10 @@ linhas com pendentes. A lista ainda não está pronta para ser o vocabulário at
 2. ~~Converter a `lista_siglas_global` para o formato de `siglas.csv`.~~ Feito, com testes.
 3. Trazer para este repositório os ADR 0017, 0018, 0019 e 0022 e a SPEC-0004, que
    justificam as regras já presentes (issue #42).
-4. ~~Responder às perguntas 2 a 7 e 10 da secção 9.~~ Respondidas a 2026-12-03, salvo a
-   cessação de vigência, respondida na pergunta 13; seguem-se as perguntas 12 a 20 da secção 11.5, respondidas no mesmo dia (issue #38).
-5. Implementar o gerador do XLSX de variáveis por tipologia.
+4. ~~Responder às perguntas 2 a 7 e 10 da secção 9.~~ Respondidas a 2026-12-03, com as
+   perguntas 12 a 20 da secção 11.5; decisões no ADR-0024.
+5. Implementar o gerador do XLSX de variáveis por tipologia: especificação no issue #47 e
+   tickets #48 a #54.
 
 ## 11. Respostas de 2026-12-03, nomenclatura e perguntas novas
 
@@ -629,19 +630,20 @@ código DGERT) já estão no nome. As diferenças 1, 4 e 5 são decisões a toma
 As decisões estão também no [ADR-0024](../adr/0024-variaveis-de-documento-maxqda.md) e no
 [ADR-0023](../adr/0023-esquema-de-nomes-crl2026.md).
 
-12. ACT sem sufixo mas com documento alterado. *Resposta:* `1ª Convenção A_rever`. Não foi
-    decidido se vale também para CCT e AE.
+12. ACT sem sufixo mas com documento alterado. *Resposta:* `1ª Convenção A_rever`, também
+    para CCT e AE.
 13. Cessação de vigência. *Resposta:* `AV-CES` (Aviso-Cessação).
 14. ACEP no nome. *Resposta:* mantém `EP001-2026`; a variável de código fica vazia.
 15. Variável regional. *Resposta:* será preenchida mais tarde; a definição fica para depois.
+    Nas entidades `SER`, `SetorPublicoEmpresarial` recebe `SPE` (resposta posterior, no
+    mesmo dia).
 16. `IPT`. *Resposta:* reconhece-se pelo título e, nos restantes casos, por marcação manual;
     prevalece sobre o sufixo de alteração.
 17. Nomenclatura. *Resposta:* mantém-se o `crl2026`; tipo, subtipo e número da portaria
-    ficam nos metadados. Casos não previstos, indicados em concreto: deliberação e
-    retificação da mesma versão com nomes da mesma forma (resolvido pelos metadados);
-    ACCG sem regra para a OBRA (issue #45).
+    ficam nos metadados. Deliberação e retificação da mesma versão distinguem-se pelo SEQ.
+    O ACCG não tinha regra para a OBRA (ver pergunta 19).
 18. Sufixos por categoria. *Resposta:* sinalizar se for possível. No índice de 2026 há 30
     pares de siglas com mais de uma OBRA, em 64 documentos (issue #44).
 19. ACCG. *Resposta:* só existiu um, com o nome «Acordo coletivo de carreiras gerais».
-    Proposta de regra no issue #45.
+    Aprovada a 03/12/2026 a OBRA `CG` + número + ano, como `CE057-2025` (issue #45).
 20. TAP. *Resposta:* mantém `P`; o quadro de 2026-12-03 era um exemplo, não doutrina.
