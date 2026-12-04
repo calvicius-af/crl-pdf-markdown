@@ -283,6 +283,16 @@ O segundo renomeia, guarda a tabela de correspondência em
 `0_gestao\catalogo\correspondencia_nomes_crl2026.csv` e atualiza o catálogo e o
 `metadados_sharepoint.xlsx`. Deve correr antes de importar os documentos no MAXQDA.
 
+Quando a nomeação copia documentos, escreve também
+`2_processamento\maxqda\variaveis_maxqda_A_convencoes.xlsx`, com as variáveis de
+documento das convenções para importar no MAXQDA 27 (Variáveis, Importar variáveis de
+documento; folha `Variaveis`). A folha `Revisao` lista o que ficou por resolver e a folha
+`Proveniencia` a origem de cada valor. Para o voltar a gerar sem renomear nada:
+
+```powershell
+.venv\Scripts\python.exe -m crl_markdown maxqda-variables --workspace C:\Dados\RNC_Dados_2026
+```
+
 Para utilizar siglas corrigidas na pasta RNC, acrescente
 `--siglas C:\Dados\RNC_Dados_2026\0_gestao\vocabularios\siglas.csv` ao comando `name`.
 Pode também indicar `--ambitos` para o vocabulário confirmado da equipa.

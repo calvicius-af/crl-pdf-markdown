@@ -38,6 +38,11 @@ def main(argv=None):
     migration.add_argument("--ambitos", type=Path)
     migration.add_argument("--aplicar", action="store_true",
                            help="Renomear; sem esta opção só simula e escreve a tabela proposta")
+    maxqda = commands.add_parser(
+        "maxqda-variables",
+        help="Regenerar os XLSX de variáveis de documento para o MAXQDA, sem renomear")
+    maxqda.add_argument("--workspace", required=True, type=Path)
+    maxqda.add_argument("--registo", type=Path)
     preparation = commands.add_parser(
         "prepare-comparisons",
         help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
@@ -261,6 +266,11 @@ def main(argv=None):
             print(json.dumps(resumo(linhas), ensure_ascii=False, indent=2))
             print(f"Tabela: {args.workspace / (TABELA if args.aplicar else SIMULACAO)}")
             return 1 if any(linha["estado"] == "por_confirmar" for linha in linhas) else 0
+        if args.command == "maxqda-variables":
+            from . import variaveis_maxqda
+            caminhos, resultado = variaveis_maxqda.regenerar(args.workspace, args.registo)
+            print(variaveis_maxqda.texto_resumo(caminhos, resultado))
+            return 0
         if args.command == "collect":
             return collect(args)
         if args.command == "models":

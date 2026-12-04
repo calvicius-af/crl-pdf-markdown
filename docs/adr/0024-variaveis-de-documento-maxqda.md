@@ -1,8 +1,9 @@
 # ADR-0024: Variáveis de documento para o MAXQDA
 
-1. Estado: aceite; implementação por fazer (issue #47).
+1. Estado: aceite; implementação em curso (issue #47). Tipologia A com as variáveis de
+   identificação implementada no issue #48.
 2. Datas das decisões: 26/11/2026, 27/11/2026 e 03/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc6.
+3. Revisto para a versão 0.4.0rc6, com a implementação do issue #48 (04/12/2026).
 
 ## Contexto
 
@@ -40,7 +41,35 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
 11. O âmbito regional será uma variável própria, aplicável ao SPE e ao setor não
     empresarial, preenchida mais tarde; a definição fica para depois (03/12/2026).
 
+## Decisões de implementação (04/12/2026, issue #48)
+
+Propostas na implementação da tipologia A. Ficam em vigor até serem confirmadas ou
+alteradas pela equipa; as marcadas com «piloto» confirmam-se na importação de teste no
+MAXQDA 27 (spec #47, decisão de teste 5).
+
+1. Ficheiro `2_processamento/maxqda/variaveis_maxqda_A_convencoes.xlsx`, junto das
+   restantes saídas automáticas. Folhas `Variaveis` (a primeira, a que se importa),
+   `Revisao` e `Proveniencia`.
+2. Grupo do documento `Convencoes_AAAA`, com o ano de publicação (piloto).
+3. `Num_BTE` e `Ano_pub` como números; `Data_pub` como data do Excel no formato
+   `DD/MM/AAAA`, e não como texto como em 2025, para permitir filtros por intervalo
+   (piloto). `IDDocumento`, `TipoSubTipoDoc` e `CodigoGEPDGERT` como texto.
+4. `Tipo_conv` pelo prefixo do tipo publicado (`CCT` dá `CC`, `AE` dá `AE`, `ACT` dá
+   `AC`); `ACEP` quando o título diz «empregador público» ou a tipologia documental já
+   o reconheceu; `ACC` nos acordos de carreira (decisão 2).
+5. `Doc_base` com o ID da publicação referida em `DocAlteradosPorEste` (`295/2025`).
+   Com várias referências, fica a mais recente e a `Proveniencia` diz quantas havia.
+   Nos ACEP que alteram um acordo publicado no Diário da República não há ID do BTE: a
+   célula fica vazia, sem revisão.
+6. Vão para `Revisao`: documentos sem nome `crl2026` (fora do XLSX), convenções que não
+   são ACEP sem `CodigoGEPDGERT`, códigos múltiplos ou inválidos e referências de
+   `DocAlteradosPorEste` que não são do BTE nem do Diário da República.
+7. Os avisos publicados como `AVISO`, mesmo quando a nomeação os trata como convenção
+   (039/2026), não entram no XLSX A (decisão 8).
+
 ## Consequências
 
 1. O gerador pode avançar com estas regras (especificação no issue #47).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
+3. O XLSX A é escrito no fim da nomeação (`crl-md name --aplicar` e botões da janela) e
+   pode ser regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`.

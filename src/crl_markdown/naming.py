@@ -10,7 +10,7 @@ import tempfile
 from io import StringIO
 from pathlib import Path
 
-from . import ambito, metadados, nomeacao, tipologias
+from . import ambito, metadados, nomeacao, tipologias, variaveis_maxqda
 from .caminhos import longpath
 from .pipeline import atomic_write
 from .recolha import Registo, sha256_ficheiro
@@ -254,6 +254,7 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
                                                      versions.get(entry["chave"], "")))
         if metadata_rows:
             metadados.escrever(Path(root) / metadados.FICHEIRO, metadata_rows)
+            variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas)
         by_key = {result["chave"]: result for result in results}
         for year, (catalog, fields, old) in catalogs.items():
             rows = []

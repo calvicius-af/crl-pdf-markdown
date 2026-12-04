@@ -25,7 +25,7 @@ Atualização de 03/12/2026 (versão 0.4.0rc6):
    janela «Aprovar siglas pendentes…» e diário de decisões `decisoes_siglas.csv`
    sobre a semente do pacote (PR #35, #36).
 3. Trabalho a implementar e propostas por aprovar têm issue próprio. A implementar:
-   XLSX de variáveis de documento para o MAXQDA (spec #47, tickets #48 a #54), regra
+   XLSX de variáveis de documento para o MAXQDA (spec #47, tickets #48 a #54; #48 implementado a 04/12/2026), regra
    do ACCG (#45) e ADR do AppCCT (#42).
    Propostas por aprovar: fases seguintes da comparação (#39) e dos vocabulários (#40)
    e versão portátil (#41).

@@ -1,0 +1,232 @@
+"""XLSX de variáveis de documento para o MAXQDA, tipologia A (issue #48, spec #47)."""
+
+import copy
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+
+import pytest
+from openpyxl import load_workbook
+
+from crl_markdown import nomeacao, variaveis_maxqda
+from crl_markdown.recolha import ler_indice
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+# Nomes crl2026 que a aplicação atribui a estes documentos do índice de 2026
+# (docs/maxqda/tipologia-e-exemplos.md, secção 11.3).
+NOMES = {
+    49: "2026_04_P_C_049_027101_AHETA-SITESE",
+    61: "2026_06_P_C_061_027208_CAP-SETAAB",
+    18: "2026_01_S_C_018_044980_STCP-SMTP",
+    16: "2026_01_P_C_016_017203_BRISA-SETACCOP",
+    34: "2026_03_A_C_034_EP001-2026_JFVILANOVADEMILFONTES-STAL",
+    36: "2026_03_P_C_036_047048_537-2024_TAP-SITAVA",
+    220: "2026_18_P_C_220_047048_136-2026_TAP-SITAVA",
+    38: "2026_03_P_D_038_026262_329-2025_APICCAPS-SIMA",
+    1: "2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB",
+    39: "2026_04_A_C_039_EP053-2016_CMFIGUEIRODOSVINHOS-SINTAP",
+    331: "2026_27_P_X_331_025859_APAT-FETESE",
+    348: "2026_28_P_J_348_046278_PORTUGALIA-SNPVAC",
+}
+
+
+@lru_cache(maxsize=1)
+def _indice():
+    entradas = ler_indice(RAIZ / "docs/BTE_2026_01_10_CRL_b.xlsx")
+    nomeacao.resolver_convencoes_base(entradas)
+    return {nomeacao.sequencial_bte(e): e for e in entradas}
+
+
+def _documentos(*seqs, nomes=NOMES):
+    indice = _indice()
+    return [(copy.deepcopy(indice[s]), nomes.get(s, "")) for s in seqs]
+
+
+def _linha(resultado, nome):
+    return next(r for r in resultado.linhas["A"] if r["Nome do documento"] == nome)
+
+
+def test_convencao_alterada_tem_as_variaveis_do_indice():
+    resultado = variaveis_maxqda.gerar(_documentos(49))
+    linha = _linha(resultado, NOMES[49])
+    assert linha == {
+        "Grupo do documento": "Convencoes_2026",
+        "Nome do documento": "2026_04_P_C_049_027101_AHETA-SITESE",
+        "Num_BTE": 4,
+        "Data_pub": date(2026, 1, 29),
+        "Ano_pub": 2026,
+        "IDDocumento": "49/2026",
+        "TipoSubTipoDoc": "CCT-ALT",
+        "Tipo_conv": "CC",
+        "CodigoGEPDGERT": "27101",
+        "Doc_base": "295/2025",
+    }
+    assert list(linha) == list(variaveis_maxqda.COLUNAS["A"])
+    assert resultado.revisao == []
+
+
+@pytest.mark.parametrize("seq, tipo_conv, tipo, codigo, doc_base", [
+    (61, "CC", "CCT", "27208", "45/2025"),
+    (18, "AE", "AE-ALT", "44980", "250/2023"),
+    (16, "AC", "ACT", "17203", "484/2024"),
+    (34, "ACEP", "ACT", None, None),
+    (36, "AE", "AE-DELI", "47048", "537/2024"),
+    (220, "AE", "AE-ALT-RECT", "47048", "136/2026"),
+])
+def test_exemplos_reais_da_tipologia_a(seq, tipo_conv, tipo, codigo, doc_base):
+    resultado = variaveis_maxqda.gerar(_documentos(seq))
+    linha = _linha(resultado, NOMES[seq])
+    assert linha["Tipo_conv"] == tipo_conv
+    assert linha["TipoSubTipoDoc"] == tipo
+    assert linha["CodigoGEPDGERT"] == codigo
+    assert linha["Doc_base"] == doc_base
+    assert linha["IDDocumento"] == f"{seq}/2026"
+    assert resultado.revisao == []
+
+
+def test_acep_reconhecido_pelo_titulo_mesmo_sem_metadados_da_tipologia():
+    (entrada, nome), = _documentos(34)
+    for campo in ("tipo_acordo_base", "ambito_documental", "regra_tipologia"):
+        entrada.pop(campo, None)
+    linha = _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)
+    assert linha["Tipo_conv"] == "ACEP"
+    assert linha["CodigoGEPDGERT"] is None  # nunca inventar um código DGERT
+
+
+def test_so_as_convencoes_entram_no_xlsx_a():
+    """Adesões, portarias, avisos (mesmo de família convenção) e acórdãos ficam
+    para as tipologias B a E (#53); o 039/2026 não entra no A."""
+    resultado = variaveis_maxqda.gerar(_documentos(49, 38, 1, 335, 39, 331, 348))
+    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
+    assert resultado.revisao == []
+
+
+def test_documento_sem_nome_crl2026_vai_para_revisao():
+    nomes = {**NOMES, 61: "2026_BTE_06_PRI_061_CCT_27208_CAP-SETAAB", 16: ""}
+    resultado = variaveis_maxqda.gerar(_documentos(49, 61, 16, nomes=nomes))
+    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
+    revisao = {r["IDDocumento"]: r for r in resultado.revisao}
+    assert set(revisao) == {"61/2026", "16/2026"}
+    assert revisao["61/2026"]["Variável"] == "Nome do documento"
+    assert revisao["61/2026"]["Nome do documento"] == nomes[61]
+    assert "crl2026" in revisao["61/2026"]["Motivo"]
+    assert "sem nome" in revisao["16/2026"]["Motivo"]
+    assert revisao["16/2026"]["Tipologia"] == "A"
+
+
+def test_convencao_sem_codigo_que_nao_e_acep_vai_para_revisao():
+    (entrada, nome), = _documentos(49)
+    entrada["cod_irct"] = ""
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["CodigoGEPDGERT"] is None
+    assert [(r["Variável"], r["Nome do documento"]) for r in resultado.revisao] == [("CodigoGEPDGERT", nome)]
+
+
+def test_documento_alterado_sem_referencia_do_bte_vai_para_revisao():
+    (entrada, nome), = _documentos(49)
+    entrada["altera"] = "Convenção publicada noutro sítio"
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Doc_base"] is None
+    assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
+
+
+def test_acep_que_altera_acordo_do_diario_da_republica_fica_sem_doc_base_e_sem_revisao():
+    (entrada, nome), = _documentos(34)
+    entrada["altera"] = "Acordo Colectivo de Trabalho n.º 106/2025"  # forma do 268/2026
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Doc_base"] is None
+    assert resultado.revisao == []
+
+
+def test_doc_base_usa_a_referencia_mais_recente():
+    (entrada, nome), = _documentos(49)
+    entrada["altera"] = "CCT.20240611.252/2024; CCT-ALT.20250429.193/2025"
+    linha = _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)
+    assert linha["Doc_base"] == "193/2025"
+
+
+def test_proveniencia_regista_a_origem_de_cada_valor():
+    resultado = variaveis_maxqda.gerar(_documentos(49, 34))
+    origens = {(p["IDDocumento"], p["Variável"]): p["Origem"] for p in resultado.proveniencia}
+    assert origens[("49/2026", "Nome do documento")].startswith("nomeação")
+    assert origens[("49/2026", "IDDocumento")].startswith("índice")
+    assert origens[("49/2026", "Tipo_conv")].startswith("regra")
+    assert origens[("49/2026", "Doc_base")].startswith("índice")
+    assert "título" in origens[("34/2026", "Tipo_conv")]
+    # Sem valor, sem linha de proveniência.
+    assert ("34/2026", "CodigoGEPDGERT") not in origens
+
+
+def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
+    docs = _documentos(49, 34, 16)
+    docs[0][0]["id_dgert"] = "=HYPERLINK(\"x\")"  # texto do índice, nunca fórmula
+    docs[2] = (docs[2][0], "")  # vai para Revisao
+    resultado = variaveis_maxqda.gerar(docs)
+    caminhos = variaveis_maxqda.escrever(tmp_path / "2_processamento/maxqda", resultado)
+    assert [p.name for p in caminhos] == [variaveis_maxqda.FICHEIROS["A"]]
+    livro = load_workbook(caminhos[0])
+    assert livro.sheetnames == ["Variaveis", "Revisao", "Proveniencia"]
+    folha = livro["Variaveis"]
+    assert [c.value for c in folha[1]] == list(variaveis_maxqda.COLUNAS["A"])
+    assert folha.max_row == 3
+    for nome_folha in livro.sheetnames:
+        for linha in livro[nome_folha].iter_rows():
+            for celula in linha:
+                assert celula.data_type != "f"
+                assert celula.value != 0
+                assert celula.value != ""
+    cabecalho = [c.value for c in folha[1]]
+    linhas = [dict(zip(cabecalho, (c.value for c in r))) for r in folha.iter_rows(min_row=2)]
+    acep = next(r for r in linhas if r["IDDocumento"] == "34/2026")
+    assert acep["CodigoGEPDGERT"] is None and acep["Doc_base"] is None
+    assert next(r for r in linhas if r["Nome do documento"] == NOMES[49])["IDDocumento"] == "=HYPERLINK(\"x\")"
+    assert livro["Revisao"].max_row == 2
+
+
+def test_escrita_aceita_caminhos_longos(tmp_path):
+    pasta = tmp_path / ("SharePoint - Centro de Relações Laborais " * 3).strip() / "RNC_Dados_2026" \
+        / ("pasta com nome muito comprido " * 3).strip() / "2_processamento/maxqda"
+    caminhos = variaveis_maxqda.escrever(pasta, variaveis_maxqda.gerar(_documentos(49)))
+    assert len(str(caminhos[0])) > 260
+    assert caminhos[0].is_file()
+
+
+def test_nomeacao_escreve_o_xlsx_e_o_comando_regenera_sem_renomear(tmp_path, capsys):
+    from crl_markdown.cli import main
+    from crl_markdown.naming import execute_records
+    from crl_markdown.recolha import Registo, sha256_ficheiro
+    from crl_markdown.workspace import initialize
+
+    entradas = ler_indice(RAIZ / "docs/BTE_2026_01_10_CRL_b.xlsx")
+    origem = tmp_path / "original.pdf"
+    origem.write_bytes(b"%PDF-1.4\nsynthetic copy fixture, no extraction\n")
+    for entrada in entradas:
+        entrada["descarga"] = {"estado": "descarregado", "caminho": str(origem),
+                               "sha256": sha256_ficheiro(origem)}
+    registo_path = tmp_path / "RNC/0_gestao/catalogo/registo_bte.jsonl"
+    pasta = initialize(tmp_path / "RNC")
+    registo = Registo(registo_path, {e["chave"]: e for e in entradas})
+    tabela = nomeacao.tabela_de_siglas(equipa=pasta / "0_gestao/vocabularios/siglas.csv")
+    execute_records(registo, pasta, tabela, apply=True)
+    xlsx = pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"]
+    livro = load_workbook(xlsx)
+    folha = livro["Variaveis"]
+    nomes = [r[1].value for r in folha.iter_rows(min_row=2)]
+    assert len(nomes) == 280  # tipologia A do índice de 2026 (tipologia-e-exemplos.md, 3)
+    nomes_pdf = {p.stem for p in (pasta / "1_fontes/irct").rglob("*.pdf")}
+    assert set(nomes) <= nomes_pdf  # o nome de cada linha é o do ficheiro
+    assert {r[0].value for r in folha.iter_rows(min_row=2)} == {"Convencoes_2026"}
+    assert NOMES[34] in nomes and NOMES[39] not in nomes
+    revisao_antes = livro["Revisao"].max_row
+
+    xlsx.unlink()
+    registo_antes = registo_path.read_bytes()
+    pdfs_antes = sorted(p.name for p in (pasta / "1_fontes/irct").rglob("*.pdf"))
+    assert main(["maxqda-variables", "--workspace", str(pasta)]) == 0
+    assert "280" in capsys.readouterr().out
+    assert registo_path.read_bytes() == registo_antes
+    assert sorted(p.name for p in (pasta / "1_fontes/irct").rglob("*.pdf")) == pdfs_antes
+    regenerado = load_workbook(xlsx)
+    assert [r[1].value for r in regenerado["Variaveis"].iter_rows(min_row=2)] == nomes
+    assert regenerado["Revisao"].max_row == revisao_antes
