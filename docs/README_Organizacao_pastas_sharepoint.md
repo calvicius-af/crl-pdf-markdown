@@ -56,6 +56,7 @@ RNC_Dados_2026/
 ├── 2_processamento/             saídas automáticas da aplicação
 │   ├── texto/                   ver a nota em 3.1
 │   ├── precodificado/           ver a nota em 3.1
+│   ├── maxqda/                  XLSX de variáveis de documento (ADR-0024)
 │   └── qdpx/                    pacotes QDPX prontos a importar
 ├── 3_analise/                   MAXQDA
 │   ├── master/                  um único .mqda ativo

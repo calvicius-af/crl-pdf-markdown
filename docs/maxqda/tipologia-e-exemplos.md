@@ -1,7 +1,8 @@
 # Variáveis de documento para o MAXQDA: tipologia, regras e exemplos para validação
 
-Estado: decisões registadas no ADR-0024, sem implementação. Data: 2026-11-25, revista a
-2026-11-26 e a 2026-12-03. Revisto para a versão 0.4.0rc6. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
+Estado: decisões registadas no ADR-0024; tipologia A com as variáveis de identificação
+implementada (issue #48), restantes por implementar (#49 a #54). Data: 2026-11-25, revista a
+2026-11-26, a 2026-12-03 e a 2026-12-04. Revisto para a versão 0.4.0rc6. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
 as respostas de 2026-12-03, a comparação de nomenclaturas e as perguntas novas estão na secção 11.
 Complementa [analise-variaveis-documento.md](analise-variaveis-documento.md).
 
@@ -521,7 +522,9 @@ linhas com pendentes. A lista ainda não está pronta para ser o vocabulário at
 4. ~~Responder às perguntas 2 a 7 e 10 da secção 9.~~ Respondidas a 2026-12-03, com as
    perguntas 12 a 20 da secção 11.5; decisões no ADR-0024.
 5. Implementar o gerador do XLSX de variáveis por tipologia: especificação no issue #47 e
-   tickets #48 a #54.
+   tickets #48 a #54. O #48 (tipologia A, variáveis de identificação, folhas `Revisao` e
+   `Proveniencia`, comando `crl-md maxqda-variables`) está implementado; as decisões de
+   implementação estão no ADR-0024.
 
 ## 11. Respostas de 2026-12-03, nomenclatura e perguntas novas
 

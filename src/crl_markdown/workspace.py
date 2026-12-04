@@ -3,6 +3,7 @@
 from importlib.resources import files
 from pathlib import Path
 
+from .caminhos import like, longpath
 from .pipeline import atomic_write
 
 DOCUMENT_FOLDERS = {
@@ -43,7 +44,8 @@ def initialize(root: Path, *, relatar=None):
 
     `relatar`, se indicado, recebe uma frase quando as siglas da pasta foram
     regeradas (semente nova, diário alterado ou siglas.csv de versão anterior)."""
-    root = Path(root)
+    pedido = Path(root)
+    root = longpath(pedido)  # a pasta sincronizada do SharePoint pode ser longa
     for folder in FOLDERS:
         (root / folder).mkdir(parents=True, exist_ok=True)
     resources = files("crl_markdown").joinpath("vocabularios")
@@ -69,4 +71,4 @@ def initialize(root: Path, *, relatar=None):
     aviso = siglas_decisoes.texto_por_resolver(siglas_decisoes.decisoes_por_resolver(root))
     if aviso and relatar:
         relatar(aviso)
-    return root
+    return like(root, pedido)

@@ -70,6 +70,9 @@ FAMILIAS_COM_AMBITO = frozenset({"convencao"})
 # O rótulo editorial AVISO não elimina o documento nem o seu conteúdo.
 FAMILIAS_SO_METADADO = frozenset()
 
+# Estados da nomeação em que o PDF já tem nome atribuído; fonte única para a
+# nomeação, as comparações e as variáveis MAXQDA.
+ESTADOS_COM_NOME = frozenset({"nomeado", "ja_existente", "conflito"})
 ESTADOS_COM_FICHEIRO = {"descarregado", "ja_existente", "inalterado"}
 
 MAX_NOME = 63  # limite de nome de documento do MAXQDA
@@ -654,7 +657,7 @@ def ambito_documento(entrada, vocabulario=None):
     if entrada.get("ambito_documental"):
         return entrada["ambito_documental"], "metadados:" + entrada["regra_tipologia"], None
     titulo = sem_acentos(entrada.get("titulo", "")).lower()
-    if re.search(r"acordo coletivo de [ec]mpregador publico", titulo):
+    if tipologias.RE_ACEP_TITULO.search(titulo):
         return "APU", "titulo_acep", None
     patronais = separar_outorgantes(entrada.get("outorgantes", ""), entrada.get("titulo", ""))[0]
     return mod_ambito.classificar_com_ine(patronais[0] if patronais else "",
@@ -826,14 +829,21 @@ def obra(codigo: str) -> str:
     return codigo
 
 
+def referencias_dgcp(texto) -> list[tuple[int, int]]:
+    """`(seq, ano)` das publicações do BTE referidas num texto do índice
+    (`CCT-ALT.20250429.193/2025` ou `(193/2025)`), da mais recente para a mais
+    antiga, sem repetidos. Partilhado pela nomeação e pelas variáveis MAXQDA."""
+    refs = {(int(a or c), int(b or d)) for a, b, c, d in RE_REF_DGCP.findall(str(texto or ""))}
+    return sorted(refs, key=lambda r: (r[1], r[0]), reverse=True)
+
+
 def versoes_abrangidas(entrada: dict) -> list[tuple[int, int]]:
     """`(seq, ano)` das publicações referidas em DocAlteradosPorEste e em vigor,
     da mais recente para a mais antiga, sem repetidos."""
     for campo in ("altera", "em_vigor"):  # o em vigor só quando a cadeia não refere nada
-        refs = {(int(a or c), int(b or d))
-                for a, b, c, d in RE_REF_DGCP.findall(str(entrada.get(campo) or ""))}
+        refs = referencias_dgcp(entrada.get(campo))
         if refs:
-            return sorted(refs, key=lambda r: (r[1], r[0]), reverse=True)
+            return refs
     return []
 
 
