@@ -45,6 +45,7 @@ def main(argv=None):
     maxqda.add_argument("--registo", type=Path)
     maxqda.add_argument("--siglas", type=Path)
     maxqda.add_argument("--ambitos", type=Path)
+    maxqda.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     preparation = commands.add_parser(
         "prepare-comparisons",
         help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
@@ -272,7 +273,7 @@ def main(argv=None):
             from . import variaveis_maxqda
             initialize(args.workspace)
             caminhos, resultado = variaveis_maxqda.regenerar(args.workspace, args.registo,
-                                                             args.siglas, args.ambitos)
+                                                             args.siglas, args.ambitos, args.esquema)
             print(variaveis_maxqda.texto_resumo(caminhos, resultado))
             return 0
         if args.command == "collect":

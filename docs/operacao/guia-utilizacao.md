@@ -283,11 +283,14 @@ O segundo renomeia, guarda a tabela de correspondência em
 `0_gestao\catalogo\correspondencia_nomes_crl2026.csv` e atualiza o catálogo e o
 `metadados_sharepoint.xlsx`. Deve correr antes de importar os documentos no MAXQDA.
 
-Quando a nomeação copia documentos, escreve também
+No fim de cada nomeação aplicada, escreve também
 `2_processamento\maxqda\variaveis_maxqda_A_convencoes.xlsx`, com as variáveis de
 documento das convenções para importar no MAXQDA 27 (Variáveis, Importar variáveis de
-documento; folha `Variaveis`). A folha `Revisao` lista o que ficou por resolver e a folha
-`Proveniencia` a origem de cada valor. Para o voltar a gerar sem renomear nada:
+documento; folha `Variaveis`). Só entram documentos cujo PDF nomeado existe com esse nome
+e com o conteúdo registado; um nome repetido fica na folha `Revisao`, que lista o que
+ficou por resolver. A folha `Proveniencia` dá a origem de cada valor. Para o voltar a
+gerar sem renomear nada, com as mesmas opções `--registo`, `--siglas`, `--ambitos` e
+`--esquema` usadas na nomeação:
 
 ```powershell
 .venv\Scripts\python.exe -m crl_markdown maxqda-variables --workspace C:\Dados\RNC_Dados_2026
@@ -295,7 +298,9 @@ documento; folha `Variaveis`). A folha `Revisao` lista o que ficou por resolver 
 
 Para utilizar siglas corrigidas na pasta RNC, acrescente
 `--siglas C:\Dados\RNC_Dados_2026\0_gestao\vocabularios\siglas.csv` ao comando `name`.
-Pode também indicar `--ambitos` para o vocabulário confirmado da equipa.
+Pode também indicar `--ambitos` para o vocabulário confirmado da equipa. Se o XLSX
+estiver aberto no Excel, a nomeação fica guardada e a mensagem de erro dá o comando
+`maxqda-variables` já com estas opções; feche o Excel e corra-o tal como aparece.
 
 ## Ler o relatório e agir
 

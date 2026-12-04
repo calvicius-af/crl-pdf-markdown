@@ -75,8 +75,12 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 6. Um documento só entra no XLSX quando a nomeação o verifica sobre todo o registo
    (ver a decisão 8). Os que ela não confirma vão para `Revisao`, fora do XLSX, com o
    motivo da nomeação: sem nome `crl2026`, nome proposto diferente do atribuído, PDF de
-   origem ou de destino em falta ou com SHA-256 diferente do registado, nomes repetidos
-   no lote.
+   origem ou de destino em falta ou com SHA-256 diferente do registado, PDF nomeado
+   guardado com outro nome de ficheiro, nomes repetidos no lote. Ao exportar, o PDF de
+   destino tem de existir já com o nome a importar: o original descarregado não chega,
+   porque o MAXQDA importa o ficheiro nomeado. O nome do ficheiro é o nome do documento
+   no MAXQDA, por isso um nome repetido é sinalizado mesmo com o mesmo conteúdo ou em
+   pastas de família diferentes, e nenhum dos documentos com esse nome entra no XLSX.
 7. Vão também para `Revisao`, sem interromper o lote, os valores de identificação que a
    nomeação rejeitaria: `Num_BTE` fora de 1 a 99; `IDDocumento` que não seja `SEQ/AAAA`
    com SEQ maior do que zero e o ano do registo; `Data_pub` que não seja uma data
@@ -112,7 +116,10 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
    regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. Se o XLSX
    estiver aberto no Excel, a nomeação e o catálogo ficam guardados e a mensagem dá o
-   comando completo, com `--registo` quando a nomeação usou outro registo.
+   comando completo, com a configuração da nomeação que difere da omissão (`--registo`,
+   `--siglas`, `--ambitos`, `--esquema`), para que a regeneração dê o mesmo XLSX. A pasta
+   de nomeados da janela não entra no comando: só conta para documentos ainda sem nome,
+   que nunca entram no XLSX.
 4. A nomeação e a regeneração usam caminhos estendidos na inicialização da pasta, na
    leitura do registo, das siglas, dos âmbitos, da tipologia e do catálogo, na
    verificação dos PDF e na escrita. O caminho guardado no registo fica sem prefixo.

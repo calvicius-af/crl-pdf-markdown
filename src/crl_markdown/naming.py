@@ -108,13 +108,16 @@ def _copy_verified(source, destination, digest):
 
 def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=nomeacao.ESQUEMA_POR_OMISSAO,
                     families=None, workspace=True, accept_warnings=False, named_root=None,
-                    progress_event=None, export_only=False):
+                    progress_event=None, export_only=False, sources=None):
     """Pré-verifica o lote; a simulação não altera identidades nem o registo.
 
     `export_only` corre a mesma verificação de todo o registo, sem copiar nem
     escrever nada além do XLSX de variáveis MAXQDA, e devolve `(caminhos,
     resultado)` do gerador. É a única forma de produzir esse XLSX: a nomeação
-    aplicada e `crl-md maxqda-variables` consultam assim a mesma decisão."""
+    aplicada e `crl-md maxqda-variables` consultam assim a mesma decisão.
+
+    `sources` guarda os ficheiros de onde vieram `table` e `scopes` (`siglas`,
+    `ambitos`), para que o comando de recuperação os repita."""
     if export_only:
         apply, families, progress_event = False, None, None
     if scheme not in nomeacao.ESQUEMAS:
@@ -191,7 +194,12 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
             if assigned and previous.get("caminho"):
                 # Preservar também a localização atribuída; nunca migrar silenciosamente.
                 destination = Path(previous["caminho"])
+                if destination.name != name + ".pdf":
+                    raise ValueError(f"O PDF nomeado ({destination.name}) não tem o nome atribuído {name}.pdf.")
             existing = longpath(destination)  # o destino na pasta sincronizada pode ser longo
+            if export_only and assigned and not existing.is_file():
+                # Exportar é declarar que o PDF com este nome já existe; não há cópia que o reponha.
+                raise FileNotFoundError(f"PDF nomeado em falta: {display(destination)}")
             if existing.exists() and (not existing.is_file() or sha256_ficheiro(existing) != digest):
                 raise ValueError("Já existe outro PDF com este nome; não substituir.")
             result["sha256"] = digest
@@ -203,13 +211,21 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
             plans.append((entry, result, source, destination, digest, scope))
         except (ValueError, OSError) as error:
             result["motivo"] = str(error)
-    destinations = {}
-    for _, result, _, destination, digest, _ in plans:
-        destinations.setdefault(destination, set()).add(digest)
+    # O nome do ficheiro é o nome do documento no MAXQDA: tem de ser único no lote,
+    # mesmo em pastas de família diferentes e mesmo quando o conteúdo é igual.
+    names = {}
+    for entry, _, _, destination, digest, _ in plans:
+        names.setdefault(destination.name.casefold(), []).append((entry["chave"], digest))
     for entry, result, source, destination, digest, scope in track(
             plans, progress_event, stage="applying_names", label="A organizar os PDFs nomeados", unit="PDFs"):
-        if len(destinations[destination]) > 1:
+        holders = names[destination.name.casefold()]
+        if len({digest for _, digest in holders}) > 1:
             result.update(estado="por_confirmar", motivo="Dois PDFs diferentes têm o mesmo nome no lote; reveja o índice.")
+            continue
+        if len(holders) > 1:
+            others = ", ".join(key for key, _ in holders if key != entry["chave"])
+            result.update(estado="por_confirmar",
+                          motivo=f"O mesmo nome foi atribuído a outro documento do registo ({others}); reveja o índice.")
             continue
         if not apply:
             continue
@@ -301,13 +317,29 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
             execute_records(registry, root, table, scopes, scheme=scheme, named_root=named_root,
                             export_only=True)
         except OSError as error:
-            command = f'crl-md maxqda-variables --workspace "{display(root)}"'
-            if Path(registry.caminho) != Path(root) / "0_gestao/catalogo/registo_bte.jsonl":
-                command += f' --registo "{display(registry.caminho)}"'
+            command = _recovery_command(root, registry.caminho, scheme, sources or {})
             raise OSError(
                 f"Nomeação, registo e catálogo guardados, mas o XLSX de variáveis MAXQDA não foi "
                 f"escrito ({error}). Feche o ficheiro no Excel e corra: {command}") from error
     return results
+
+
+def _recovery_command(root, registry_path, scheme, sources):
+    """`crl-md maxqda-variables` com a mesma configuração desta nomeação.
+
+    Cada opção sai quando difere do que o comando usa por omissão, para que a
+    regeneração tome a mesma decisão que a nomeação teria exportado."""
+    root = Path(root)
+    options = (("--registo", registry_path, root / "0_gestao/catalogo/registo_bte.jsonl"),
+               ("--siglas", sources.get("siglas"), root / "0_gestao/vocabularios/siglas.csv"),
+               ("--ambitos", sources.get("ambitos"), root / "0_gestao/vocabularios/empregadores_ambito.csv"))
+    command = f'crl-md maxqda-variables --workspace "{display(root)}"'
+    for option, value, default in options:
+        if value is not None and Path(value) != default:
+            command += f' {option} "{display(value)}"'
+    if scheme != nomeacao.ESQUEMA_POR_OMISSAO:
+        command += f" --esquema {scheme}"
+    return command
 
 
 def _inputs(registry, siglas, scopes_path):
@@ -336,4 +368,5 @@ def name_records(registry, root, siglas, scopes_path=None, *, apply=False, schem
     records, table, scopes = _inputs(registry, siglas, scopes_path)
     return execute_records(records, root, table, scopes, apply=apply,
                            scheme=scheme, families=families, named_root=named_root,
-                           progress_event=progress_event)
+                           progress_event=progress_event,
+                           sources={"siglas": siglas, "ambitos": scopes_path})

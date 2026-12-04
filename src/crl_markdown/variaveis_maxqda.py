@@ -363,14 +363,15 @@ def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, d
 
 
 def regenerar(raiz: Path, registo_path: Path | None = None, siglas: Path | None = None,
-              ambitos: Path | None = None) -> tuple[list[Path], Resultado]:
+              ambitos: Path | None = None, esquema: str | None = None) -> tuple[list[Path], Resultado]:
     """Volta a gerar os XLSX sem renomear nem copiar, com a verificação da nomeação."""
     from .naming import export_maxqda
 
     raiz = Path(raiz)
     return export_maxqda(registo_path or raiz / "0_gestao/catalogo/registo_bte.jsonl", raiz,
                          siglas or raiz / "0_gestao/vocabularios/siglas.csv",
-                         ambitos or raiz / "0_gestao/vocabularios/empregadores_ambito.csv")
+                         ambitos or raiz / "0_gestao/vocabularios/empregadores_ambito.csv",
+                         scheme=esquema or nomeacao.ESQUEMA_POR_OMISSAO)
 
 
 def texto_resumo(caminhos: list[Path], resultado: Resultado) -> str:
