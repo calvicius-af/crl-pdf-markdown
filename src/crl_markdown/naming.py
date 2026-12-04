@@ -11,7 +11,7 @@ from io import StringIO
 from pathlib import Path
 
 from . import ambito, metadados, nomeacao, tipologias, variaveis_maxqda
-from .caminhos import longpath
+from .caminhos import display, longpath
 from .pipeline import atomic_write
 from .recolha import Registo, sha256_ficheiro
 
@@ -184,7 +184,8 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
             if assigned and previous.get("caminho"):
                 # Preservar também a localização atribuída; nunca migrar silenciosamente.
                 destination = Path(previous["caminho"])
-            if destination.exists() and (not destination.is_file() or sha256_ficheiro(destination) != digest):
+            existing = longpath(destination)  # o destino na pasta sincronizada pode ser longo
+            if existing.exists() and (not existing.is_file() or sha256_ficheiro(existing) != digest):
                 raise ValueError("Já existe outro PDF com este nome; não substituir.")
             result["sha256"] = digest
             blocking = nomeacao.avisos_bloqueantes(warnings)
@@ -206,9 +207,10 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
         if not apply:
             continue
         try:
-            existing = destination.exists()
+            target = longpath(destination)
+            existing = target.exists()
             if existing:
-                if not destination.is_file() or sha256_ficheiro(destination) != digest:
+                if not target.is_file() or sha256_ficheiro(target) != digest:
                     raise ValueError("Já existe outro PDF com este nome; não substituir.")
             else:
                 _copy_verified(source, destination, digest)
@@ -285,12 +287,16 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
     if workspace and apply:
         # Depois do catálogo: um XLSX aberto no Excel não deixa o catálogo por escrever.
         # Também com o lote todo pendente: a folha Revisao diz porquê.
+        conflicts = {r["chave"]: r["motivo"] for r in results if r["estado"] == "por_confirmar" and r["motivo"]}
         try:
-            variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas)
+            variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas, conflicts)
         except OSError as error:
+            command = f'crl-md maxqda-variables --workspace "{display(root)}"'
+            if Path(registry.caminho) != Path(root) / "0_gestao/catalogo/registo_bte.jsonl":
+                command += f' --registo "{display(registry.caminho)}"'
             raise OSError(
                 f"Nomeação, registo e catálogo guardados, mas o XLSX de variáveis MAXQDA não foi "
-                f"escrito ({error}). Feche o ficheiro no Excel e corra crl-md maxqda-variables.") from error
+                f"escrito ({error}). Feche o ficheiro no Excel e corra: {command}") from error
     return results
 
 

@@ -325,39 +325,57 @@ def nome_atribuido(entrada: dict) -> str:
     return atribuido.get("nome") or atribuido.get("doc_id") or ""
 
 
-def _pdfs_na_pasta(raiz: Path) -> set[str]:
-    """Nomes (sem extensão) dos PDF em `1_fontes/irct`, para conferir o registo."""
+def _pdfs_na_pasta(raiz: Path) -> dict[str, list[Path]]:
+    """Os PDF de `1_fontes/irct` por nome (sem extensão), para conferir o registo."""
     pasta = longpath(Path(raiz) / "1_fontes/irct")
-    if not pasta.is_dir():
-        return set()
-    return {p.stem for p in pasta.rglob("*") if p.suffix.lower() == ".pdf" and p.is_file()}
+    pdfs: dict[str, list[Path]] = {}
+    if pasta.is_dir():
+        for p in pasta.rglob("*"):
+            if p.suffix.lower() == ".pdf" and p.is_file():
+                pdfs.setdefault(p.stem, []).append(p)
+    return pdfs
 
 
-def _motivo_ficheiro(entrada: dict, nome: str, pdfs: set[str]) -> str:
-    """Vazio quando o PDF com este nome existe; senão, o motivo para `Revisao`.
+def _motivo_ficheiro(entrada: dict, nome: str, pdfs: dict[str, list[Path]]) -> str:
+    """Vazio quando o PDF com este nome existe e tem o conteúdo registado; senão,
+    o motivo para `Revisao`.
 
-    Procura-se primeiro o caminho guardado e depois o nome em `1_fontes/irct`,
-    porque a pasta sincronizada pode ter outro caminho noutra estação."""
-    if not nome or nome in pdfs:
+    Procura-se o caminho guardado e o nome em `1_fontes/irct`, porque a pasta
+    sincronizada pode ter outro caminho noutra estação. Com SHA-256 registado na
+    nomeação, um dos candidatos tem de o ter: um PDF substituído não conta."""
+    if not nome:
         return ""
-    caminho = Path((entrada.get("nomeacao") or {}).get("caminho") or "")
+    from .recolha import sha256_ficheiro
+
+    atribuido = entrada.get("nomeacao") or {}
+    caminho = Path(atribuido.get("caminho") or "")
+    candidatos = list(pdfs.get(nome, []))
     if caminho.stem == nome and caminho.suffix.lower() == ".pdf" and longpath(caminho).is_file():
-        return ""
-    return "PDF com este nome não encontrado; confirme o ficheiro antes de importar"
+        candidatos.insert(0, longpath(caminho))
+    if not candidatos:
+        return "PDF com este nome não encontrado; confirme o ficheiro antes de importar"
+    registado = atribuido.get("sha256")
+    if registado and not any(sha256_ficheiro(c) == registado for c in candidatos):
+        return "PDF com este nome tem conteúdo diferente do registado na nomeação; confirme o ficheiro"
+    return ""
 
 
-def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, dict]) -> tuple[list[Path], Resultado]:
+def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, dict],
+                   conflitos: dict[str, str] | None = None) -> tuple[list[Path], Resultado]:
     """Gera e escreve os XLSX em `2_processamento/maxqda/` da pasta de trabalho.
 
     `preparadas` são as entradas com as convenções de base resolvidas, por chave;
-    `registo` são as entradas do registo, com o nome atribuído."""
+    `registo` são as entradas do registo, com o nome atribuído; `conflitos`, por
+    chave, os motivos com que a nomeação deixou por confirmar um nome já atribuído."""
     pdfs = _pdfs_na_pasta(raiz)
     documentos = []
     for chave, entrada in registo.items():
         if chave not in preparadas:
             continue
         nome = nome_atribuido(entrada)
-        documentos.append((preparadas[chave], nome, _motivo_ficheiro(entrada, nome, pdfs)))
+        motivo = (conflitos or {}).get(chave) if nome else ""
+        motivo = f"nomeação por confirmar: {motivo}" if motivo else _motivo_ficheiro(entrada, nome, pdfs)
+        documentos.append((preparadas[chave], nome, motivo))
     resultado = gerar(documentos)
     return escrever(Path(raiz) / PASTA, resultado), resultado
 

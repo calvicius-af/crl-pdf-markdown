@@ -572,3 +572,75 @@ def test_nomeacao_usa_caminho_longo_na_inicializacao_e_no_pdf_de_origem(tmp_path
     monkeypatch.setattr(naming, "longpath", registar(naming.longpath))
     naming.execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
     assert "origem.pdf" in pedidos
+
+
+# ------------------------------------------------ sexta revisão do PR 55 (04/12/2026)
+
+
+def test_pdf_com_conteudo_diferente_do_registado_vai_para_revisao(tmp_path):
+    from crl_markdown.naming import execute_records
+    from crl_markdown.recolha import Registo, sha256_ficheiro
+
+    pasta = _pasta_nomeada(tmp_path)
+    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
+    for entrada in registo.entradas.values():
+        pdf = Path(entrada["nomeacao"]["caminho"])
+        entrada["nomeacao"]["sha256"] = sha256_ficheiro(pdf)
+        entrada["descarga"] = {"estado": "descarregado", "caminho": str(pdf), "sha256": sha256_ficheiro(pdf)}
+    registo.guardar()
+    (pasta / "1_fontes/irct/convencoes" / (NOMES[49] + ".pdf")).write_bytes(b"%PDF-1.4\noutro\n")
+    # Regeneração: o hash do PDF não é o registado.
+    _, resultado = variaveis_maxqda.regenerar(pasta)
+    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[61]]
+    assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == [("49/2026", "Nome do documento")]
+    assert "conteúdo" in resultado.revisao[0]["Motivo"]
+    # Exportação automática: o conflito da nomeação vai para Revisao, com o motivo dela.
+    resultados = execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
+    conflito = next(r for r in resultados if r["chave"].endswith("00340036"))
+    assert conflito["estado"] == "por_confirmar"
+    livro = load_workbook(pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"])
+    assert [r[1].value for r in livro["Variaveis"].iter_rows(min_row=2)] == [NOMES[61]]
+    revisao = [[c.value for c in r] for r in livro["Revisao"].iter_rows(min_row=2)]
+    assert [(r[3], r[4]) for r in revisao] == [("49/2026", "Nome do documento")]
+
+
+def test_nomeacao_usa_caminho_longo_no_destino(tmp_path, monkeypatch):
+    from crl_markdown import naming
+    from crl_markdown.recolha import Registo, sha256_ficheiro
+    from crl_markdown.workspace import initialize
+
+    pasta = initialize(tmp_path / "RNC")
+    origem = tmp_path / "origem.pdf"
+    origem.write_bytes(b"%PDF-1.4\n")
+    (entrada, _), = _documentos(49)
+    entrada["descarga"] = {"estado": "descarregado", "caminho": str(origem), "sha256": sha256_ficheiro(origem)}
+    registo = Registo(pasta / "0_gestao/catalogo/registo_bte.jsonl", {entrada["chave"]: entrada})
+    destinos = []
+    original = naming.longpath
+
+    def registar(caminho):
+        if Path(caminho).name == NOMES[49] + ".pdf":
+            destinos.append(caminho)
+        return original(caminho)
+
+    monkeypatch.setattr(naming, "longpath", registar)
+    naming.execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
+    # Planeamento (existência e hash) e aplicação, antes da cópia.
+    assert len(destinos) >= 2
+    assert registo.entradas[entrada["chave"]]["nomeacao"]["caminho"] == str(
+        pasta / "1_fontes/irct/convencoes" / (NOMES[49] + ".pdf"))
+
+
+def test_mensagem_de_xlsx_bloqueado_traz_o_comando_completo(tmp_path, monkeypatch):
+    from crl_markdown.naming import execute_records
+    from crl_markdown.recolha import Registo
+
+    pasta = _pasta_nomeada(tmp_path)
+    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
+    outro = tmp_path / "outro_registo.jsonl"
+    registo.caminho = outro
+    monkeypatch.setattr(variaveis_maxqda, "escrever",
+                        lambda *_a, **_k: (_ for _ in ()).throw(PermissionError("aberto no Excel")))
+    with pytest.raises(OSError) as erro:
+        execute_records(registo, pasta, {}, apply=True)
+    assert f'crl-md maxqda-variables --workspace "{pasta}" --registo "{outro}"' in str(erro.value)

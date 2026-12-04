@@ -74,8 +74,10 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    terminado (`11/20210`), ou em documento que não é ACEP, vai para `Revisao`.
 6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
    encontra, ambos fora do XLSX. Conta como encontrado um ficheiro `.pdf` com o nome
-   atribuído, no caminho guardado ou em `1_fontes/irct`; outro ficheiro, outra extensão
-   ou uma pasta não contam. Vão também, sem interromper o lote, os valores que a
+   atribuído, no caminho guardado ou em `1_fontes/irct`, com o SHA-256 registado na
+   nomeação quando existe; outro ficheiro, outra extensão, uma pasta ou um PDF com
+   conteúdo diferente não contam. Um nome que a nomeação deixou `por_confirmar` (por
+   exemplo, por conflito de conteúdo) vai para `Revisao` com o motivo da nomeação. Vão também, sem interromper o lote, os valores que a
    nomeação também rejeitaria: `Num_BTE` fora de 1 a 99; `IDDocumento` que não seja
    `SEQ/AAAA` com SEQ maior do que zero e o ano do registo; `Data_pub` que não seja uma
    data completa (`AAAA-MM-DD` ou `DD/MM/AAAA`, com hora opcional) ou uma data nativa,
@@ -93,12 +95,14 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
    da janela), depois do registo, do catálogo e dos metadados, mesmo quando o lote fica
    todo pendente, e nunca numa simulação. Se o XLSX estiver aberto no Excel, a nomeação
-   e o catálogo ficam guardados e a mensagem pede para fechar o ficheiro e correr
-   `crl-md maxqda-variables`. Pode ser
+   e o catálogo ficam guardados e a mensagem pede para fechar o ficheiro e dá o comando
+   completo (`crl-md maxqda-variables --workspace PASTA`, com `--registo` quando a
+   nomeação usou outro registo). Pode ser
    regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. A nomeação e
    a regeneração usam caminhos estendidos na inicialização da pasta, na leitura do
    registo, das siglas, dos âmbitos, da tipologia e do catálogo, na verificação do PDF
-   de origem e na escrita.
+   de origem e do destino (existência e SHA-256) e na escrita. O caminho guardado no
+   registo fica sem o prefixo estendido.
 4. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
    uma só definição em `nomeacao.py`, partilhada pela nomeação, pelas comparações e pelo
    gerador.
