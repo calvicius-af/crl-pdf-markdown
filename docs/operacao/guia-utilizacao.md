@@ -1,5 +1,7 @@
 # Preparar os documentos e resolver problemas
 
+Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026).
+
 ## Utilização normal
 
 1. Abra o lançador CRL instalado. Clique em **Criar / usar pasta RNC…** e escolha
@@ -68,9 +70,14 @@ de correções, que conserva o original e cria uma publicação auditada separad
    Markdown na aplicação predefinida do sistema, o relatório do documento,
    **Aprovar todos os documentos sem alertas desta lista** (aprovação em lote,
    em nome de quem revê, que não altera decisões já registadas),
-   **Reler páginas com OCR**, o histórico de ocorrências e a troca de cópias
-   de revisão com outra pessoa. O OCR relê só as páginas indicadas e confirma
-   antes a pasta de modelos.
+   **Reler páginas com OCR**, **Rodar páginas e reextrair (tabela deitada)**, o
+   histórico de ocorrências e a troca de cópias de revisão com outra pessoa. O
+   OCR relê só as páginas indicadas e confirma antes a pasta de modelos. O OCR
+   troca o texto, mas não endireita uma tabela impressa deitada (90 graus): para
+   essa, use **Rodar páginas e reextrair**. A janela sugere o sentido pela direção
+   do texto da página; o OCR é opcional e só serve se o texto do PDF estiver mal.
+   No fim, as duas opções dizem se o Markdown mudou. Se ficou igual, experimente o
+   outro sentido ou corrija a tabela à mão (ADR-0025).
 7. Os avisos que descrevem só a forma da saída (células unidas, tabelas com
    mais de oito colunas e itens de lista sem marcador) ficam registados como
    informação e não pedem revisão.

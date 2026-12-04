@@ -146,6 +146,7 @@ class ReviewWindow:
                               ('Relatório deste documento', self.open_evidence),
                               ('Aprovar todos os documentos sem alertas desta lista…', self.approve_clean),
                               ('Reler páginas com OCR…', self.ocr_pages),
+                              ('Rodar páginas e reextrair (tabela deitada)…', self.rotate_pages),
                               ('Histórico de ocorrências…', self.open_history),
                               (None, None),
                               ('Preparar cópia para outra pessoa…', self.export_copy),
@@ -721,28 +722,74 @@ class ReviewWindow:
         self.task(lambda: audit_revision(revision, resolutions=resolutions), lambda _result: self.refresh())
 
     def ocr_pages(self):
+        self.reextract_dialog(rotate=False)
+
+    def rotate_pages(self):
+        self.reextract_dialog(rotate=True)
+
+    def reextract_dialog(self, *, rotate):
+        """OCR dirigido ou rotação: o OCR troca o texto, a rotação endireita a página para o layout."""
         if not self.current or self.busy:
             return
-        from .page_ocr import parse_pages, reextract_pages
+        from .page_ocr import parse_pages, reextract_pages, suggest_rotation
+        title = 'Rodar páginas e reextrair' if rotate else 'OCR local nas páginas selecionadas'
         if not self.reviewer.get().strip():
             messagebox.showinfo('Responsável', 'Indique o responsável pela nova extração.', parent=self.window)
             return
         if self.current[2].get('revision'):
             messagebox.showinfo('Correção ativa', 'Existe uma edição humana ativa. Para a conservar, '
-                'o OCR deve ser ensaiado numa reauditoria separada do original.', parent=self.window)
+                'a nova extração deve ser ensaiada numa reauditoria separada do original.', parent=self.window)
             return
         dialog = tk.Toplevel(self.window)
-        dialog.title('OCR local nas páginas selecionadas')
+        dialog.title(title)
         frame = ttk.Frame(dialog, padding=14)
         frame.pack(fill='both', expand=True)
+        if rotate:
+            ttk.Label(frame, wraplength=460, justify='left', text=(
+                'Para tabelas impressas deitadas. A página é lida já direita, numa cópia temporária '
+                'do PDF; o PDF original não muda.')).pack(anchor='w', pady=(0, 8))
+        else:
+            ttk.Label(frame, wraplength=460, justify='left', text=(
+                'O OCR substitui o texto das páginas. Não endireita tabelas deitadas: '
+                'para essas, use «Rodar páginas e reextrair».')).pack(anchor='w', pady=(0, 8))
         ttk.Label(frame, text='Páginas a reler (exemplo: 2,5-7)').pack(anchor='w')
         pages = tk.StringVar(value=self.page.get())
         ttk.Entry(frame, textvariable=pages, width=60).pack(fill='x', pady=6)
+        angles = {'90 graus, sentido horário': 90, '270 graus (90 no sentido anti-horário)': 270,
+                  '180 graus': 180}
+        angle = tk.StringVar(value=next(iter(angles)))
+        use_ocr = tk.BooleanVar(value=not rotate)
+        if rotate:
+            ttk.Label(frame, text='Rodar a página').pack(anchor='w')
+            ttk.Combobox(frame, textvariable=angle, values=list(angles), state='readonly',
+                         width=40).pack(anchor='w', pady=6)
+            hint = tk.StringVar()
+            ttk.Label(frame, textvariable=hint, wraplength=460).pack(anchor='w')
+
+            def suggest(_event=None):
+                try:
+                    from .review_sources import resolve_source
+                    document = next(d for d in self.documents if d['relative_source'] == self.selected.get())
+                    first = parse_pages(pages.get(), self.current[2]['pages'])[0]
+                    value = suggest_rotation(resolve_source(self.output, document), first)
+                except Exception:
+                    hint.set('')
+                    return
+                label = next((k for k, v in angles.items() if v == value), None)
+                if label:
+                    angle.set(label)
+                    hint.set(f'Sugestão pela direção do texto da página {first}: {label}.')
+                else:
+                    hint.set(f'O texto da página {first} parece direito; confirme no PDF.')
+            suggest()
+            pages.trace_add('write', lambda *_: suggest())
+            ttk.Checkbutton(frame, text='Também com OCR (só se o texto do PDF estiver mal)',
+                            variable=use_ocr).pack(anchor='w', pady=6)
         models = tk.StringVar(value=self.current[2].get('options', {}).get('models') or '')
-        ttk.Label(frame, text='Pasta de modelos locais com OCR').pack(anchor='w')
+        ttk.Label(frame, text='Pasta de modelos locais').pack(anchor='w')
         ttk.Entry(frame, textvariable=models, width=60).pack(fill='x', pady=6)
         def choose():
-            path = filedialog.askdirectory(parent=dialog, title='Modelos locais com OCR')
+            path = filedialog.askdirectory(parent=dialog, title='Modelos locais')
             if path:
                 models.set(path)
         ttk.Button(frame, text='Escolher modelos…', command=choose).pack(anchor='w')
@@ -750,15 +797,31 @@ class ReviewWindow:
             try:
                 selected = parse_pages(pages.get(), self.current[2]['pages'])
                 if not models.get().strip():
-                    raise ValueError('Selecione a pasta de modelos OCR.')
+                    raise ValueError('Selecione a pasta de modelos.')
             except ValueError as error:
-                messagebox.showerror('OCR dirigido', str(error), parent=dialog)
+                messagebox.showerror(title, str(error), parent=dialog)
                 return
             folder, relative, reviewer, model_folder = self.output, self.selected.get(), self.reviewer.get(), Path(models.get())
+            rotation, ocr = (angles[angle.get()] if rotate else 0), use_ocr.get()
             dialog.destroy()
-            self.task(lambda: reextract_pages(folder, relative, reviewer, model_folder, selected),
-                      lambda _result: self.refresh())
-        ttk.Button(frame, text='Executar OCR sem rede', command=start).pack(pady=10)
+
+            def finished(result):
+                self.refresh()
+                _publication, report = result
+                listed = ', '.join(map(str, selected))
+                if report.get('markdown_changed'):
+                    text = (f'Páginas {listed} reextraídas. O Markdown mudou e esta é agora a versão ativa '
+                            'nesta conferência. Confira-a com «Abrir Markdown» ou «Corrigir». A pasta de '
+                            'saída só muda na próxima entrega.')
+                else:
+                    text = (f'Páginas {listed} reextraídas, mas o Markdown ficou igual ao anterior. '
+                            + ('Experimente o outro sentido de rotação ou corrija a tabela à mão.' if rotation
+                               else 'Se a tabela está deitada, use «Rodar páginas e reextrair».'))
+                messagebox.showinfo(title, text, parent=self.window)
+            self.task(lambda: reextract_pages(folder, relative, reviewer, model_folder, selected,
+                                              rotation=rotation, ocr=ocr), finished)
+        ttk.Button(frame, text='Rodar e reextrair sem rede' if rotate else 'Executar OCR sem rede',
+                   command=start).pack(pady=10)
 
     def approve_clean(self):
         """Aprovação em lote, com o nome de quem revê, só para documentos sem alertas."""
