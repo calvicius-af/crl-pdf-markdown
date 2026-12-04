@@ -657,7 +657,7 @@ def ambito_documento(entrada, vocabulario=None):
     if entrada.get("ambito_documental"):
         return entrada["ambito_documental"], "metadados:" + entrada["regra_tipologia"], None
     titulo = sem_acentos(entrada.get("titulo", "")).lower()
-    if re.search(r"acordo coletivo de [ec]mpregador publico", titulo):
+    if tipologias.RE_ACEP_TITULO.search(titulo):
         return "APU", "titulo_acep", None
     patronais = separar_outorgantes(entrada.get("outorgantes", ""), entrada.get("titulo", ""))[0]
     return mod_ambito.classificar_com_ine(patronais[0] if patronais else "",

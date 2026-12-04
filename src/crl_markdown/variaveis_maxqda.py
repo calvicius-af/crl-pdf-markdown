@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from . import nomeacao
+from . import nomeacao, tipologias
 from .caminhos import like, longpath
 from .recolha import sem_acentos
 
@@ -38,7 +38,8 @@ COLUNAS_PROVENIENCIA = ("Tipologia", "Grupo do documento", "Nome do documento", 
 # Tipo publicado no índice (primeiro segmento) → Tipo_conv da folha `Listas`.
 TIPO_CONV_CONVENCOES = {"CCT": "CC", "AE": "AE", "ACT": "AC", "ACEP": "ACEP", "ACCE": "ACC",
                         "ACC": "ACC"}
-RE_EMPREGADOR_PUBLICO = re.compile(r"empregador publico")
+RE_ID_DOCUMENTO = re.compile(r"\s*(\d+)\s*/\s*(\d{4})\s*")
+ANOS_VALIDOS = range(1900, 2101)
 # Acordos da Administração Pública: publicados no Diário da República, sem ID do BTE.
 RE_REF_DR = re.compile(r"Di[áa]rio da Rep[úu]blica|Acordo Colec?tivo de Trabalho n\.?\s*º", re.IGNORECASE)
 
@@ -84,7 +85,7 @@ def _data(entrada: dict) -> tuple[date | None, str]:
     if m and partes is None:
         partes = (int(m[3]), int(m[2]), int(m[1]))
     try:
-        if partes:
+        if partes and partes[0] in ANOS_VALIDOS:
             return date(*partes), ""
     except ValueError:
         pass
@@ -96,18 +97,29 @@ def _ano(entrada: dict) -> tuple[int | None, str]:
     publicada = _data(entrada)[0]
     if publicada:
         return publicada.year, "índice (ano da data do BTE)"
-    try:
-        ano = int(entrada.get("ano")) or None
-    except (TypeError, ValueError):
-        ano = None
-    return ano, "índice (ano do registo, sem data do BTE)" if ano else ""
+    ano = _positivo(entrada.get("ano"))
+    if ano not in ANOS_VALIDOS:
+        return None, ""
+    return ano, "índice (ano do registo, sem data do BTE)"
 
 
-def _inteiro(valor) -> int | None:
+def _positivo(valor) -> int | None:
+    """Inteiro maior do que zero, ou `None`."""
+    if isinstance(valor, bool):
+        return None
     try:
-        return int(valor) or None
+        numero = int(str(valor).strip()) if not isinstance(valor, int) else valor
     except (TypeError, ValueError):
         return None
+    return numero if numero > 0 else None
+
+
+def _id_documento(valor) -> str | None:
+    """`49/2026`: SEQ maior do que zero e ano plausível, como na nomeação."""
+    m = RE_ID_DOCUMENTO.fullmatch(str(valor or ""))
+    if not m or int(m[1]) == 0 or int(m[2]) not in ANOS_VALIDOS:
+        return None
+    return f"{int(m[1])}/{m[2]}"
 
 
 def _texto(valor) -> str | None:
@@ -115,17 +127,29 @@ def _texto(valor) -> str | None:
     return texto or None
 
 
-def _e_acep(entrada: dict) -> bool:
+def _regra_acep(entrada: dict) -> str:
+    """A regra que reconheceu o ACEP; vazio se não for ACEP.
+
+    Vale a regra que a tipologia documental aplicou; sem ela, a mesma expressão
+    do título que a tipologia usa (`tipologias.RE_ACEP_TITULO`)."""
     if entrada.get("tipo_acordo_base") == "ACEP":
-        return True
-    return bool(RE_EMPREGADOR_PUBLICO.search(sem_acentos(entrada.get("titulo") or "").lower()))
+        regra = entrada.get("regra_tipologia") or "tipo_acordo_base"
+        return f"regra: tipologia documental ({regra})"
+    if tipologias.RE_ACEP_TITULO.search(sem_acentos(entrada.get("titulo") or "").lower()):
+        return "regra: acordo coletivo de empregador público no título"
+    return ""
+
+
+def _e_acep(entrada: dict) -> bool:
+    return bool(_regra_acep(entrada))
 
 
 def _tipo_conv(entrada: dict) -> tuple[str | None, str]:
     """Tabela 3.1 de `tipologia-e-exemplos.md`: prefixo do tipo, ACEP pelo título."""
     prefixo = nomeacao.tipo_normalizado(entrada.get("tipo")).split("-")[0]
-    if prefixo in {"ACT", "ACEP"} and _e_acep(entrada):
-        return "ACEP", "regra: «empregador público» no título"
+    regra_acep = _regra_acep(entrada)
+    if prefixo in {"ACT", "ACEP"} and regra_acep:
+        return "ACEP", regra_acep
     if entrada.get("tipo_acordo_base") == "ACCE":
         return "ACC", "regra: acordo coletivo de carreira"
     valor = TIPO_CONV_CONVENCOES.get(prefixo)
@@ -172,8 +196,8 @@ def _linha_a(entrada: dict, nome: str, grupo: str):
     doc_base, origem_doc, motivo_doc = _doc_base(entrada)
     data_pub, motivo_data = _data(entrada)
     ano_pub, origem_ano = _ano(entrada)
-    num_bte = _inteiro(entrada.get("num_bte"))
-    ident = _texto(entrada.get("id_dgert"))
+    num_bte = _positivo(entrada.get("num_bte"))
+    ident = _id_documento(entrada.get("id_dgert"))
     valores = {
         "Grupo do documento": (grupo, "regra: tipologia A e ano de publicação"),
         "Nome do documento": (nome, "nomeação (nome crl2026 atribuído)"),
@@ -187,10 +211,10 @@ def _linha_a(entrada: dict, nome: str, grupo: str):
         "Doc_base": (doc_base, origem_doc),
     }
     revisao = [(variavel, motivo) for variavel, motivo in (
-        ("Num_BTE", "" if num_bte else "índice sem número do BTE válido"),
+        ("Num_BTE", "" if num_bte else f"número do BTE vazio ou inválido no índice ({entrada.get('num_bte')})"),
         ("Data_pub", motivo_data),
-        ("Ano_pub", "" if ano_pub else "sem data do BTE nem ano no índice"),
-        ("IDDocumento", "" if ident else "índice sem IDDocumento"),
+        ("Ano_pub", "" if ano_pub else f"sem data do BTE válida nem ano válido no índice ({entrada.get('ano')})"),
+        ("IDDocumento", "" if ident else f"IDDocumento vazio ou inválido no índice ({entrada.get('id_dgert')})"),
         ("Tipo_conv", "" if tipo_conv else "tipo publicado sem correspondência na tabela 3.1"),
         ("CodigoGEPDGERT", motivo_codigo), ("Doc_base", motivo_doc)) if motivo]
     return valores, revisao
@@ -288,7 +312,9 @@ def nome_atribuido(entrada: dict) -> str:
 def _pdfs_na_pasta(raiz: Path) -> set[str]:
     """Nomes (sem extensão) dos PDF em `1_fontes/irct`, para conferir o registo."""
     pasta = longpath(Path(raiz) / "1_fontes/irct")
-    return {p.stem for p in pasta.rglob("*.pdf")} if pasta.is_dir() else set()
+    if not pasta.is_dir():
+        return set()
+    return {p.stem for p in pasta.rglob("*") if p.suffix.lower() == ".pdf" and p.is_file()}
 
 
 def _motivo_ficheiro(entrada: dict, nome: str, pdfs: set[str]) -> str:
@@ -298,8 +324,8 @@ def _motivo_ficheiro(entrada: dict, nome: str, pdfs: set[str]) -> str:
     porque a pasta sincronizada pode ter outro caminho noutra estação."""
     if not nome or nome in pdfs:
         return ""
-    caminho = (entrada.get("nomeacao") or {}).get("caminho")
-    if caminho and longpath(Path(caminho)).is_file():
+    caminho = Path((entrada.get("nomeacao") or {}).get("caminho") or "")
+    if caminho.stem == nome and caminho.suffix.lower() == ".pdf" and longpath(caminho).is_file():
         return ""
     return "PDF com este nome não encontrado; confirme o ficheiro antes de importar"
 

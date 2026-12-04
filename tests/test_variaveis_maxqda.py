@@ -153,15 +153,15 @@ def test_proveniencia_regista_a_origem_de_cada_valor():
     assert origens[("49/2026", "IDDocumento")].startswith("índice")
     assert origens[("49/2026", "Tipo_conv")].startswith("regra")
     assert origens[("49/2026", "Doc_base")].startswith("índice")
-    assert "título" in origens[("34/2026", "Tipo_conv")]
+    assert "titulo_empregador_publico" in origens[("34/2026", "Tipo_conv")]
     # Sem valor, sem linha de proveniência.
     assert ("34/2026", "CodigoGEPDGERT") not in origens
 
 
 def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
     docs = _documentos(49, 34, 16)
-    docs[0][0]["id_dgert"] = "=HYPERLINK(\"x\")"  # texto do índice, nunca fórmula
-    docs[2] = (docs[2][0], "")  # vai para Revisao
+    docs[0][0]["tipo"] = "=CCT-ALT"  # texto do índice, nunca fórmula
+    docs[2] = (docs[2][0], "=HYPERLINK(\"x\")")  # nome que não é crl2026: vai para Revisao
     resultado = variaveis_maxqda.gerar(docs)
     caminhos = variaveis_maxqda.escrever(tmp_path / "2_processamento/maxqda", resultado)
     assert [p.name for p in caminhos] == [variaveis_maxqda.FICHEIROS["A"]]
@@ -180,8 +180,9 @@ def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
     linhas = [dict(zip(cabecalho, (c.value for c in r))) for r in folha.iter_rows(min_row=2)]
     acep = next(r for r in linhas if r["IDDocumento"] == "34/2026")
     assert acep["CodigoGEPDGERT"] is None and acep["Doc_base"] is None
-    assert next(r for r in linhas if r["Nome do documento"] == NOMES[49])["IDDocumento"] == "=HYPERLINK(\"x\")"
+    assert next(r for r in linhas if r["Nome do documento"] == NOMES[49])["TipoSubTipoDoc"] == "=CCT-ALT"
     assert livro["Revisao"].max_row == 2
+    assert livro["Revisao"]["C2"].value == "=HYPERLINK(\"x\")"
 
 
 def test_escrita_aceita_caminhos_longos(tmp_path):
@@ -341,3 +342,62 @@ def test_nomeacao_com_lote_todo_pendente_escreve_revisao_e_simulacao_nao_escreve
     livro = load_workbook(xlsx)
     assert livro["Variaveis"].max_row == 1
     assert livro["Revisao"].max_row == 3
+
+
+# ------------------------------------------- segunda revisão do PR 55 (04/12/2026)
+
+
+@pytest.mark.parametrize("alvo", ["outro.pdf", "nome.txt", "pasta"])
+def test_caminho_registado_tem_de_ser_o_pdf_com_o_nome(tmp_path, alvo):
+    from crl_markdown.recolha import Registo
+
+    pasta = _pasta_nomeada(tmp_path)
+    registo_path = pasta / "0_gestao/catalogo/registo_bte.jsonl"
+    registo = Registo.carregar(registo_path)
+    entrada = next(e for e in registo.entradas.values() if e["id_dgert"] == "61/2026")
+    pdf = Path(entrada["nomeacao"]["caminho"])
+    pdf.unlink()
+    if alvo == "outro.pdf":
+        falso = pdf.with_name("outro.pdf")
+        falso.write_bytes(b"%PDF-1.4\n")
+    elif alvo == "nome.txt":
+        falso = pdf.with_suffix(".txt")
+        falso.write_bytes(b"texto")
+    else:
+        falso = pdf  # pasta com o nome esperado terminado em .pdf
+        falso.mkdir()
+    entrada["nomeacao"]["caminho"] = str(falso)
+    registo.guardar()
+    _, resultado = variaveis_maxqda.regenerar(pasta)
+    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
+    assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == \
+        [("61/2026", "Nome do documento")]
+
+
+@pytest.mark.parametrize("campo, valor, variavel", [
+    ("num_bte", -4, "Num_BTE"), ("num_bte", "4a", "Num_BTE"),
+    ("ano", -2026, "Ano_pub"), ("id_dgert", "inválido", "IDDocumento"),
+    ("id_dgert", "0/2026", "IDDocumento"), ("data_bte", "0026-01-29", "Data_pub"),
+])
+def test_identificacao_invalida_vai_para_revisao(campo, valor, variavel):
+    (entrada, nome), = _documentos(49)
+    entrada[campo] = valor
+    if campo == "ano":
+        entrada["data_bte"] = ""  # sem data, o ano vem do registo
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)[variavel] is None
+    assert any(r["Variável"] == variavel and str(valor) in r["Motivo"] for r in resultado.revisao)
+
+
+def test_proveniencia_do_acep_diz_a_regra_de_tipologia_aplicada():
+    entrada = next(e for e in _indice().values() if e["id_dgert"] == "130/2026")
+    assert "cmpregador" in entrada["titulo"]  # gralha real do índice
+    resultado = variaveis_maxqda.gerar([(copy.deepcopy(entrada), "2026_11_A_C_130_EP017-2026_JF-STAL")])
+    origem = next(p["Origem"] for p in resultado.proveniencia if p["Variável"] == "Tipo_conv")
+    assert resultado.linhas["A"][0]["Tipo_conv"] == "ACEP"
+    assert "titulo_empregador_publico" in origem and "«empregador público»" not in origem
+    # Sem metadados da tipologia, a mesma regra do título, com a mesma tolerância.
+    for campo in ("tipo_acordo_base", "regra_tipologia", "ambito_documental"):
+        entrada = {**entrada, campo: ""}
+    resultado = variaveis_maxqda.gerar([(entrada, "2026_11_A_C_130_EP017-2026_JF-STAL")])
+    assert resultado.linhas["A"][0]["Tipo_conv"] == "ACEP"

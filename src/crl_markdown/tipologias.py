@@ -14,6 +14,8 @@ RE_ACORDO = re.compile(
     r"acordo\s+colec?tivo\s+(?:de\s+trabalho\s+)?n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
 RE_BTE = re.compile(
     r"^\s*([A-Z][A-Z-]*)\.\s*(\d{8}|\d{2}/\d{2}/\d{4})\.(\d+)/(\d{4})\s*$")
+# ACEP pelo título, tolerando a gralha «cmpregador» que ocorre no índice (130/2026).
+RE_ACEP_TITULO = re.compile(r"acordo coletivo de [ec]mpregador publico")
 RE_AVISO = re.compile(r"^aviso\s+n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
 
 
@@ -91,7 +93,7 @@ def classificar(entrada, regras=None):
             result["operacao_documental"] = "alteracao"
         elif "-DELI" in tipo:
             result["operacao_documental"] = "deliberacao_comissao_paritaria"
-    elif tipo.startswith("ACT") and re.search(r"acordo coletivo de [ec]mpregador publico", titulo):
+    elif tipo.startswith("ACT") and RE_ACEP_TITULO.search(titulo):
         result.update(ambito_documental="APU", tipo_acordo_base="ACEP",
                       regra_tipologia="titulo_empregador_publico")
     elif tipo.startswith("ACT") and re.search(r"carreira(?:s)? especia(?:l|is)", titulo):

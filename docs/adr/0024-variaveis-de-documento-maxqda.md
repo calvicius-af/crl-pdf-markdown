@@ -55,17 +55,20 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    `DD/MM/AAAA`, e não como texto como em 2025, para permitir filtros por intervalo
    (piloto). `IDDocumento`, `TipoSubTipoDoc` e `CodigoGEPDGERT` como texto.
 4. `Tipo_conv` pelo prefixo do tipo publicado (`CCT` dá `CC`, `AE` dá `AE`, `ACT` dá
-   `AC`); `ACEP` quando o título diz «empregador público» ou a tipologia documental já
-   o reconheceu; `ACC` nos acordos de carreira (decisão 2).
+   `AC`); `ACEP` quando a tipologia documental já o reconheceu ou, sem ela, pela mesma
+   expressão do título que a tipologia usa (tolera a gralha «cmpregador» do 130/2026);
+   `ACC` nos acordos de carreira (decisão 2). A `Proveniencia` regista a regra aplicada.
 5. `Doc_base` com o ID da publicação referida em `DocAlteradosPorEste` (`295/2025`),
    lido com o mesmo parser da nomeação (`CCT.193/2025` e `(193/2025)`). Com várias
    referências, fica a mais recente e a `Proveniencia` diz quantas havia.
    Nos ACEP que alteram um acordo publicado no Diário da República não há ID do BTE: a
    célula fica vazia, sem revisão.
 6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
-   encontra (procurado pelo caminho guardado e pelo nome em `1_fontes/irct`), ambos fora
-   do XLSX; `Num_BTE`, `Data_pub`, `Ano_pub` e `IDDocumento` vazios ou inválidos, sem
-   interromper o lote; convenções que não são ACEP sem `CodigoGEPDGERT`; códigos
+   encontra, ambos fora do XLSX. Conta como encontrado um ficheiro `.pdf` com o nome
+   atribuído, no caminho guardado ou em `1_fontes/irct`; outro ficheiro, outra extensão
+   ou uma pasta não contam. Vão também `Num_BTE` e `IDDocumento` vazios ou inválidos
+   (número maior do que zero; `SEQ/AAAA` com SEQ maior do que zero), e `Data_pub` e
+   `Ano_pub` fora de 1900 a 2100, sem interromper o lote; convenções que não são ACEP sem `CodigoGEPDGERT`; códigos
    múltiplos ou inválidos; referências de `DocAlteradosPorEste` que não são do BTE nem
    do Diário da República. Sem data válida, `Ano_pub` vem do ano do registo, e a
    `Proveniencia` di-lo.
