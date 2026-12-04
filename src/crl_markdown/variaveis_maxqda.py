@@ -49,8 +49,9 @@ REGRA_ACEP_LARGA = "regra: «empregador público» no título"
 NUMEROS_BTE = range(1, 100)  # os mesmos limites da nomeação
 RE_ID_DOCUMENTO = re.compile(r"\s*(\d+)\s*/\s*(\d{4})\s*")
 ANOS_VALIDOS = range(1900, 2101)
-# Acordos da Administração Pública: publicados no Diário da República, sem ID do BTE.
-RE_REF_DR = re.compile(r"Di[áa]rio da Rep[úu]blica|Acordo Colec?tivo de Trabalho n\.?\s*º", re.IGNORECASE)
+# Acordo da Administração Pública publicado no Diário da República, sem ID do BTE:
+# só conta a referência completa ao acordo (`Acordo Coletivo de Trabalho n.º 11/2021`).
+RE_REF_ACORDO_DR = re.compile(r"Acordo Colec?tivo de Trabalho n\.?\s*º\s*\d+/\d{4}", re.IGNORECASE)
 
 
 @dataclass
@@ -134,39 +135,44 @@ def _texto(valor) -> str | None:
     return texto or None
 
 
-def _regra_acep(entrada: dict) -> str:
-    """A regra que reconheceu o ACEP; vazio se não for ACEP.
+MOTIVO_ACEP_TITULO = ("ACEP só pelo título; a tipologia documental não o reconheceu. "
+                      "Confirme o tipo e o âmbito do nome crl2026")
 
-    Vale a regra que a tipologia documental aplicou; sem ela, a mesma expressão
-    do título que a tipologia usa (`tipologias.RE_ACEP_TITULO`)."""
+
+def _acep(entrada: dict) -> tuple[bool, str, str]:
+    """`(é ACEP, origem, motivo de revisão)`.
+
+    Sem revisão só quando a tipologia documental o reconheceu (é a mesma
+    classificação que deu o âmbito do nome). Pelo título, por qualquer das duas
+    expressões, é ACEP mas vai sempre para `Revisao`: o âmbito do nome pode não
+    ser `A`, por exemplo com uma regra de tipologia da equipa."""
     if entrada.get("tipo_acordo_base") == "ACEP":
         regra = entrada.get("regra_tipologia") or "tipo_acordo_base"
-        return f"regra: tipologia documental ({regra})"
+        return True, f"regra: tipologia documental ({regra})", ""
     titulo = sem_acentos(entrada.get("titulo") or "").lower()
     if tipologias.RE_ACEP_TITULO.search(titulo):
-        return "regra: acordo coletivo de empregador público no título"
+        return True, "regra: acordo coletivo de empregador público no título", MOTIVO_ACEP_TITULO
     if RE_EMPREGADOR_PUBLICO.search(titulo):
-        return REGRA_ACEP_LARGA
-    return ""
+        return True, REGRA_ACEP_LARGA, MOTIVO_ACEP_TITULO
+    return False, "", ""
 
 
-def _e_acep(entrada: dict) -> bool:
-    return bool(_regra_acep(entrada))
-
-
-def _tipo_conv(entrada: dict) -> tuple[str | None, str]:
-    """Tabela 3.1 de `tipologia-e-exemplos.md`: prefixo do tipo, ACEP pelo título."""
+def _tipo_conv(entrada: dict) -> tuple[str | None, str, str]:
+    """`(valor, origem, motivo de revisão)` pela tabela 3.1 de `tipologia-e-exemplos.md`:
+    prefixo do tipo publicado, ACEP pelo título."""
     prefixo = nomeacao.tipo_normalizado(entrada.get("tipo")).split("-")[0]
-    regra_acep = _regra_acep(entrada)
-    if prefixo in {"ACT", "ACEP"} and regra_acep:
-        return "ACEP", regra_acep
+    e_acep, origem, motivo = _acep(entrada)
+    if prefixo in {"ACT", "ACEP"} and e_acep:
+        return "ACEP", origem, motivo
     if entrada.get("tipo_acordo_base") == "ACCE":
-        return "ACC", "regra: acordo coletivo de carreira"
+        return "ACC", "regra: acordo coletivo de carreira", ""
     valor = TIPO_CONV_CONVENCOES.get(prefixo)
-    return valor, f"regra: prefixo {prefixo} do tipo publicado"
+    if not valor:
+        return None, "", "tipo publicado sem correspondência na tabela 3.1"
+    return valor, f"regra: prefixo {prefixo} do tipo publicado", ""
 
 
-def _codigo(entrada: dict) -> tuple[str | None, str, str]:
+def _codigo(entrada: dict, tipo_conv: str | None) -> tuple[str | None, str, str]:
     """`(valor, origem, motivo de revisão)` do código DGERT da convenção de base."""
     if entrada.get("cod_irct_base"):
         bruto, origem = entrada["cod_irct_base"], "índice (convenção de base, " + (
@@ -177,13 +183,13 @@ def _codigo(entrada: dict) -> tuple[str | None, str, str]:
     if len(codigos) == 1 and re.fullmatch(r"\d+", codigos[0]) and int(codigos[0]):
         return codigos[0], origem, ""
     if not codigos:
-        if _e_acep(entrada):
+        if tipo_conv == "ACEP":
             return None, "", ""  # ACEP sem código DGERT: vazio (ADR-0024, decisão 9)
         return None, "", "índice sem CodigoGEPDGERT numa convenção que não é ACEP"
     return None, "", f"código DGERT ambíguo ou inválido no índice ({bruto})"
 
 
-def _doc_base(entrada: dict) -> tuple[str | None, str, str]:
+def _doc_base(entrada: dict, tipo_conv: str | None) -> tuple[str | None, str, str]:
     """`(valor, origem, motivo de revisão)` do ID da publicação alterada ou retificada."""
     altera = str(entrada.get("altera") or "").strip()
     if not altera:
@@ -195,18 +201,15 @@ def _doc_base(entrada: dict) -> tuple[str | None, str, str]:
         if len(refs) > 1:
             origem += f", a mais recente de {len(refs)} referências"
         return f"{seq}/{ano}", origem, ""
-    if RE_REF_DR.search(altera):
-        return None, "", ""  # documento alterado publicado no Diário da República, sem ID do BTE
+    if tipo_conv == "ACEP" and RE_REF_ACORDO_DR.search(altera):
+        return None, "", ""  # ACEP que altera um acordo publicado no Diário da República
     return None, "", f"DocAlteradosPorEste sem referência do BTE ({altera})"
 
 
 def _linha_a(entrada: dict, nome: str, grupo: str):
-    tipo_conv, origem_tipo = _tipo_conv(entrada)
-    motivo_tipo = ("ACEP só pelo título; a tipologia documental não o reconheceu. "
-                   "Confirme o tipo e o âmbito do nome crl2026"
-                   if origem_tipo == REGRA_ACEP_LARGA else "")
-    codigo, origem_codigo, motivo_codigo = _codigo(entrada)
-    doc_base, origem_doc, motivo_doc = _doc_base(entrada)
+    tipo_conv, origem_tipo, motivo_tipo = _tipo_conv(entrada)
+    codigo, origem_codigo, motivo_codigo = _codigo(entrada, tipo_conv)
+    doc_base, origem_doc, motivo_doc = _doc_base(entrada, tipo_conv)
     data_pub, motivo_data = _data(entrada)
     ano_pub, origem_ano = _ano(entrada)
     num_bte = _positivo(entrada.get("num_bte"))
@@ -231,7 +234,6 @@ def _linha_a(entrada: dict, nome: str, grupo: str):
         ("IDDocumento", "" if ident else
          f"IDDocumento vazio, inválido ou de outro ano no índice ({entrada.get('id_dgert')})"),
         ("Tipo_conv", motivo_tipo),
-        ("Tipo_conv", "" if tipo_conv else "tipo publicado sem correspondência na tabela 3.1"),
         ("CodigoGEPDGERT", motivo_codigo), ("Doc_base", motivo_doc)) if motivo]
     return valores, revisao
 

@@ -35,7 +35,7 @@ def _catalogs(registry, root):
     """Validar todos os catálogos antes de copiar um PDF ou alterar o registo."""
     catalogs = {}
     for year in sorted({entry["ano"] for entry in registry.entradas.values()}):
-        path = Path(root) / f"0_gestao/catalogo/catalogo_irct_{year}.csv"
+        path = longpath(Path(root) / f"0_gestao/catalogo/catalogo_irct_{year}.csv")
         rows, fields = {}, []
         if path.exists():
             with path.open(encoding="utf-8-sig", newline="") as handle:
@@ -117,6 +117,7 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
     catalogs = _catalogs(registry, root) if workspace else {}
     entries = copy.deepcopy(list(registry.entradas.values()))
     rules_path = Path(root) / "0_gestao/vocabularios/tipologias_documentais.json"
+    rules_path = longpath(rules_path)
     rules = tipologias.carregar(rules_path) if workspace and rules_path.is_file() else None
     nomeacao.resolver_convencoes_base(entries, rules)
     prepared = {entry["chave"]: entry for entry in entries}
@@ -289,14 +290,16 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
 
 def name_records(registry, root, siglas, scopes_path=None, *, apply=False, scheme=nomeacao.ESQUEMA_POR_OMISSAO,
                  families=None, named_root=None, progress_event=None):
-    records = Registo.carregar(Path(registry))
+    # Caminhos estendidos também na leitura: a pasta sincronizada do SharePoint é
+    # longa e a nomeação tem de chegar à escrita do XLSX de variáveis.
+    records = Registo.carregar(longpath(Path(registry)))
     if not records.entradas:
         raise ValueError("Registo vazio ou inexistente. Faça primeiro a recolha a partir dos índices.")
     scopes = None
     if scopes_path is not None:
-        with Path(scopes_path).open(encoding="utf-8-sig", newline="") as handle:
+        with longpath(Path(scopes_path)).open(encoding="utf-8-sig", newline="") as handle:
             scopes = {key(row["nome"]): row["ambito"] for row in csv.DictReader(handle, delimiter=";")}
-    table = nomeacao.tabela_de_siglas(equipa=siglas)
+    table = nomeacao.tabela_de_siglas(equipa=longpath(Path(siglas)))
     return execute_records(records, root, table, scopes, apply=apply,
                            scheme=scheme, families=families, named_root=named_root,
                            progress_event=progress_event)

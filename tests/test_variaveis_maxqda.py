@@ -444,3 +444,68 @@ def test_formatos_de_data_aceites(valor):
     (entrada, nome), = _documentos(49)
     entrada["data_bte"] = valor
     assert _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)["Data_pub"] == date(2026, 1, 29)
+
+
+# --------------------------------------------- quarta revisão do PR 55 (04/12/2026)
+
+
+def test_acep_so_pelo_titulo_vai_sempre_para_revisao_mesmo_com_regra_personalizada():
+    (entrada, nome), = _documentos(34)
+    # Uma regra de tipologia da equipa manteve o âmbito privado: sem tipo_acordo_base.
+    entrada.update(tipo_acordo_base="", ambito_documental="", regra_tipologia="regra_da_equipa")
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Tipo_conv"] == "ACEP"
+    assert [r["Variável"] for r in resultado.revisao] == ["Tipo_conv"]
+
+
+def test_acep_reconhecido_pela_tipologia_nao_pede_revisao():
+    resultado = variaveis_maxqda.gerar(_documentos(34))
+    assert _linha(resultado, NOMES[34])["Tipo_conv"] == "ACEP" and resultado.revisao == []
+
+
+def test_cct_com_empregador_publico_no_titulo_continua_a_precisar_de_codigo():
+    (entrada, nome), = _documentos(49)
+    entrada["titulo"] += " (empregador público)"
+    entrada["cod_irct"] = ""
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Tipo_conv"] == "CC"
+    assert [r["Variável"] for r in resultado.revisao] == ["CodigoGEPDGERT"]
+
+
+@pytest.mark.parametrize("altera", ["Diário da República", "Acordo Coletivo de Trabalho n.º 11/2021"])
+def test_referencia_ao_diario_da_republica_so_dispensa_doc_base_num_acep(altera):
+    (entrada, nome), = _documentos(49)
+    entrada["altera"] = altera
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Doc_base"] is None
+    assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
+
+
+def test_acep_com_referencia_incompleta_ao_diario_da_republica_vai_para_revisao():
+    (entrada, nome), = _documentos(34)
+    entrada["altera"] = "Diário da República"
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
+
+
+def test_nomeacao_le_registo_e_vocabularios_com_caminho_longo(tmp_path, monkeypatch):
+    from crl_markdown import naming
+    from crl_markdown.recolha import Registo
+    from crl_markdown.workspace import initialize
+
+    pasta = initialize(tmp_path / "RNC")
+    registo_path = pasta / "0_gestao/catalogo/registo_bte.jsonl"
+    Registo(registo_path, {e["chave"]: e for e, _ in _documentos(49)}).guardar()
+    pedidos = []
+    original = naming.longpath
+
+    def registar(caminho):
+        pedidos.append(Path(caminho).name)
+        return original(caminho)
+
+    monkeypatch.setattr(naming, "longpath", registar)
+    naming.name_records(registo_path, pasta, pasta / "0_gestao/vocabularios/siglas.csv",
+                        pasta / "0_gestao/vocabularios/empregadores_ambito.csv", apply=True)
+    assert {"registo_bte.jsonl", "siglas.csv", "empregadores_ambito.csv",
+            "tipologias_documentais.json", "catalogo_irct_2026.csv"} <= set(pedidos)
+    assert (pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"]).is_file()

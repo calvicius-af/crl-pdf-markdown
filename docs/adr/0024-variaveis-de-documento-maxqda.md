@@ -58,14 +58,19 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    `AC`); `ACEP` quando a tipologia documental já o reconheceu ou, sem ela, quando o
    título diz «empregador público» em qualquer ponto (história 7; tolera a gralha
    «cmpregador» do 130/2026); `ACC` nos acordos de carreira (decisão 2). A
-   `Proveniencia` regista a regra aplicada. Um ACEP reconhecido só pelo título, e não
-   pela tipologia documental, vai também para `Revisao`, porque o âmbito do nome
-   `crl2026` pode não ser `A`.
+   `Proveniencia` regista a regra aplicada. Um ACEP reconhecido só pelo título, por
+   qualquer das expressões, e não pela tipologia documental (por exemplo com uma regra
+   de tipologia da equipa), vai também para `Revisao`, porque o âmbito do nome
+   `crl2026` pode não ser `A`. As exceções de código e de `Doc_base` dos ACEP seguem o
+   `Tipo_conv` exportado: um CCT com «empregador público» no título continua `CC` e
+   precisa de código.
 5. `Doc_base` com o ID da publicação referida em `DocAlteradosPorEste` (`295/2025`),
    lido com o mesmo parser da nomeação (`CCT.193/2025` e `(193/2025)`). Com várias
    referências, fica a mais recente e a `Proveniencia` diz quantas havia.
    Nos ACEP que alteram um acordo publicado no Diário da República não há ID do BTE: a
-   célula fica vazia, sem revisão.
+   célula fica vazia, sem revisão, só quando a referência identifica o acordo
+   (`Acordo Coletivo de Trabalho n.º 11/2021`). Uma referência incompleta, ou em
+   documento que não é ACEP, vai para `Revisao`.
 6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
    encontra, ambos fora do XLSX. Conta como encontrado um ficheiro `.pdf` com o nome
    atribuído, no caminho guardado ou em `1_fontes/irct`; outro ficheiro, outra extensão
@@ -86,8 +91,9 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
 3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
    da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
-   regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`, que lê o
-   registo e os vocabulários com caminhos estendidos, como a escrita.
+   regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. A nomeação e
+   a regeneração leem o registo, as siglas, os âmbitos, a tipologia e o catálogo com
+   caminhos estendidos, como a escrita.
 4. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
    uma só definição em `nomeacao.py`, partilhada pela nomeação, pelas comparações e pelo
    gerador.
