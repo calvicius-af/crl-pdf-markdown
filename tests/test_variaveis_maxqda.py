@@ -1,7 +1,7 @@
 """XLSX de variáveis de documento para o MAXQDA, tipologia A (issue #48, spec #47)."""
 
 import copy
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -401,3 +401,46 @@ def test_proveniencia_do_acep_diz_a_regra_de_tipologia_aplicada():
         entrada = {**entrada, campo: ""}
     resultado = variaveis_maxqda.gerar([(entrada, "2026_11_A_C_130_EP017-2026_JF-STAL")])
     assert resultado.linhas["A"][0]["Tipo_conv"] == "ACEP"
+
+
+# -------------------------------------------- terceira revisão do PR 55 (04/12/2026)
+
+
+def test_empregador_publico_em_qualquer_ponto_do_titulo_da_acep_e_pede_revisao():
+    (entrada, nome), = _documentos(16)
+    entrada["titulo"] = "Acordo coletivo de trabalho entre o empregador público Município de X e o STAL"
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Tipo_conv"] == "ACEP"
+    origem = next(p["Origem"] for p in resultado.proveniencia if p["Variável"] == "Tipo_conv")
+    assert "«empregador público» no título" in origem
+    # A nomeação não o reconheceu como ACEP: o âmbito do nome tem de ser confirmado.
+    assert [r["Variável"] for r in resultado.revisao] == ["Tipo_conv"]
+
+
+@pytest.mark.parametrize("campo, valor, variavel", [
+    ("id_dgert", "49/2025", "IDDocumento"), ("num_bte", 100, "Num_BTE"),
+])
+def test_identificacao_com_os_criterios_da_nomeacao(campo, valor, variavel):
+    (entrada, nome), = _documentos(49)
+    entrada[campo] = valor
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)[variavel] is None
+    assert any(r["Variável"] == variavel and str(valor) in r["Motivo"] for r in resultado.revisao)
+
+
+@pytest.mark.parametrize("valor", ["2026-01-290", "29/01/20260", "2026-01-29x", date(2101, 1, 1),
+                                   datetime(1899, 12, 31)])
+def test_data_valida_da_mesma_forma_em_qualquer_formato(valor):
+    (entrada, nome), = _documentos(49)
+    entrada["data_bte"] = valor
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Data_pub"] is None
+    assert "Data_pub" in {r["Variável"] for r in resultado.revisao}
+
+
+@pytest.mark.parametrize("valor", ["2026-01-29 00:00:00", "2026-01-29T00:00:00", "29/01/2026",
+                                   date(2026, 1, 29), datetime(2026, 1, 29, 0, 0)])
+def test_formatos_de_data_aceites(valor):
+    (entrada, nome), = _documentos(49)
+    entrada["data_bte"] = valor
+    assert _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)["Data_pub"] == date(2026, 1, 29)

@@ -38,6 +38,15 @@ COLUNAS_PROVENIENCIA = ("Tipologia", "Grupo do documento", "Nome do documento", 
 # Tipo publicado no índice (primeiro segmento) → Tipo_conv da folha `Listas`.
 TIPO_CONV_CONVENCOES = {"CCT": "CC", "AE": "AE", "ACT": "AC", "ACEP": "ACEP", "ACCE": "ACC",
                         "ACC": "ACC"}
+# A data inteira, com hora opcional: `2026-01-290` não é `2026-01-29`.
+_HORA = r"(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?"
+RE_DATA_ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})" + _HORA)
+RE_DATA_PT = re.compile(r"(\d{2})/(\d{2})/(\d{4})" + _HORA)
+# História 7: «empregador público» em qualquer ponto do título (com a gralha
+# «cmpregador» do 130/2026). Mais larga do que a regra da tipologia documental.
+RE_EMPREGADOR_PUBLICO = re.compile(r"[ec]mpregador publico")
+REGRA_ACEP_LARGA = "regra: «empregador público» no título"
+NUMEROS_BTE = range(1, 100)  # os mesmos limites da nomeação
 RE_ID_DOCUMENTO = re.compile(r"\s*(\d+)\s*/\s*(\d{4})\s*")
 ANOS_VALIDOS = range(1900, 2101)
 # Acordos da Administração Pública: publicados no Diário da República, sem ID do BTE.
@@ -70,26 +79,24 @@ def _grupo(tip: str, entrada: dict) -> str:
 def _data(entrada: dict) -> tuple[date | None, str]:
     """`(data, motivo de revisão)`; uma data inválida não interrompe o lote."""
     valor = entrada.get("data_bte")
-    if isinstance(valor, datetime):
-        return valor.date(), ""
-    if isinstance(valor, date):
-        return valor, ""
-    texto = str(valor or "").strip()
-    if not texto:
-        return None, "índice sem data do BTE"
-    partes = None
-    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", texto)
-    if m:
-        partes = (int(m[1]), int(m[2]), int(m[3]))
-    m = m or re.match(r"(\d{2})/(\d{2})/(\d{4})", texto)
-    if m and partes is None:
-        partes = (int(m[3]), int(m[2]), int(m[1]))
-    try:
-        if partes and partes[0] in ANOS_VALIDOS:
-            return date(*partes), ""
-    except ValueError:
-        pass
-    return None, f"data do BTE inválida no índice ({texto})"
+    if isinstance(valor, date):  # datetime também é date
+        publicada = valor.date() if isinstance(valor, datetime) else valor
+    else:
+        texto = str(valor or "").strip()
+        if not texto:
+            return None, "índice sem data do BTE"
+        publicada = None
+        m = RE_DATA_ISO.fullmatch(texto)
+        partes = (m[1], m[2], m[3]) if m else None
+        m = RE_DATA_PT.fullmatch(texto)
+        partes = partes or ((m[3], m[2], m[1]) if m else None)
+        try:
+            publicada = date(*map(int, partes)) if partes else None
+        except ValueError:
+            publicada = None
+    if publicada is None or publicada.year not in ANOS_VALIDOS:
+        return None, f"data do BTE inválida no índice ({valor})"
+    return publicada, ""
 
 
 def _ano(entrada: dict) -> tuple[int | None, str]:
@@ -114,10 +121,10 @@ def _positivo(valor) -> int | None:
     return numero if numero > 0 else None
 
 
-def _id_documento(valor) -> str | None:
-    """`49/2026`: SEQ maior do que zero e ano plausível, como na nomeação."""
+def _id_documento(valor, ano) -> str | None:
+    """`49/2026`: SEQ maior do que zero e o ano do registo, como na nomeação."""
     m = RE_ID_DOCUMENTO.fullmatch(str(valor or ""))
-    if not m or int(m[1]) == 0 or int(m[2]) not in ANOS_VALIDOS:
+    if not m or int(m[1]) == 0 or int(m[2]) not in ANOS_VALIDOS or (ano and int(m[2]) != ano):
         return None
     return f"{int(m[1])}/{m[2]}"
 
@@ -135,8 +142,11 @@ def _regra_acep(entrada: dict) -> str:
     if entrada.get("tipo_acordo_base") == "ACEP":
         regra = entrada.get("regra_tipologia") or "tipo_acordo_base"
         return f"regra: tipologia documental ({regra})"
-    if tipologias.RE_ACEP_TITULO.search(sem_acentos(entrada.get("titulo") or "").lower()):
+    titulo = sem_acentos(entrada.get("titulo") or "").lower()
+    if tipologias.RE_ACEP_TITULO.search(titulo):
         return "regra: acordo coletivo de empregador público no título"
+    if RE_EMPREGADOR_PUBLICO.search(titulo):
+        return REGRA_ACEP_LARGA
     return ""
 
 
@@ -192,12 +202,16 @@ def _doc_base(entrada: dict) -> tuple[str | None, str, str]:
 
 def _linha_a(entrada: dict, nome: str, grupo: str):
     tipo_conv, origem_tipo = _tipo_conv(entrada)
+    motivo_tipo = ("ACEP só pelo título; a tipologia documental não o reconheceu. "
+                   "Confirme o tipo e o âmbito do nome crl2026"
+                   if origem_tipo == REGRA_ACEP_LARGA else "")
     codigo, origem_codigo, motivo_codigo = _codigo(entrada)
     doc_base, origem_doc, motivo_doc = _doc_base(entrada)
     data_pub, motivo_data = _data(entrada)
     ano_pub, origem_ano = _ano(entrada)
     num_bte = _positivo(entrada.get("num_bte"))
-    ident = _id_documento(entrada.get("id_dgert"))
+    num_bte = num_bte if num_bte in NUMEROS_BTE else None
+    ident = _id_documento(entrada.get("id_dgert"), _positivo(entrada.get("ano")) or ano_pub)
     valores = {
         "Grupo do documento": (grupo, "regra: tipologia A e ano de publicação"),
         "Nome do documento": (nome, "nomeação (nome crl2026 atribuído)"),
@@ -211,10 +225,12 @@ def _linha_a(entrada: dict, nome: str, grupo: str):
         "Doc_base": (doc_base, origem_doc),
     }
     revisao = [(variavel, motivo) for variavel, motivo in (
-        ("Num_BTE", "" if num_bte else f"número do BTE vazio ou inválido no índice ({entrada.get('num_bte')})"),
+        ("Num_BTE", "" if num_bte else f"número do BTE vazio ou fora de 1 a 99 no índice ({entrada.get('num_bte')})"),
         ("Data_pub", motivo_data),
         ("Ano_pub", "" if ano_pub else f"sem data do BTE válida nem ano válido no índice ({entrada.get('ano')})"),
-        ("IDDocumento", "" if ident else f"IDDocumento vazio ou inválido no índice ({entrada.get('id_dgert')})"),
+        ("IDDocumento", "" if ident else
+         f"IDDocumento vazio, inválido ou de outro ano no índice ({entrada.get('id_dgert')})"),
+        ("Tipo_conv", motivo_tipo),
         ("Tipo_conv", "" if tipo_conv else "tipo publicado sem correspondência na tabela 3.1"),
         ("CodigoGEPDGERT", motivo_codigo), ("Doc_base", motivo_doc)) if motivo]
     return valores, revisao
