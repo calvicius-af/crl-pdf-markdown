@@ -230,3 +230,114 @@ def test_nomeacao_escreve_o_xlsx_e_o_comando_regenera_sem_renomear(tmp_path, cap
     regenerado = load_workbook(xlsx)
     assert [r[1].value for r in regenerado["Variaveis"].iter_rows(min_row=2)] == nomes
     assert regenerado["Revisao"].max_row == revisao_antes
+
+
+# ------------------------------------------------- revisão do PR 55 (04/12/2026)
+
+
+def test_doc_base_le_as_referencias_como_a_nomeacao():
+    (entrada, nome), = _documentos(49)
+    entrada["altera"] = "CCT.21/2024; CCT (295/2025)"
+    linha = _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)
+    assert linha["Doc_base"] == "295/2025"
+    assert nomeacao.referencias_dgcp(entrada["altera"]) == [(295, 2025), (21, 2024)]
+
+
+def test_estados_com_nome_tem_uma_so_fonte():
+    from crl_markdown import comparacoes, naming
+    assert naming.ASSIGNED is nomeacao.ESTADOS_COM_NOME
+    assert comparacoes.NOMEADOS is nomeacao.ESTADOS_COM_NOME
+
+
+@pytest.mark.parametrize("campo, variavel", [
+    ("num_bte", "Num_BTE"), ("data_bte", "Data_pub"), ("id_dgert", "IDDocumento"),
+])
+def test_identificacao_por_resolver_vai_para_revisao(campo, variavel):
+    (entrada, nome), = _documentos(49)
+    entrada[campo] = ""
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)[variavel] is None
+    assert variavel in {r["Variável"] for r in resultado.revisao}
+
+
+def test_data_invalida_vai_para_revisao_sem_parar_o_lote():
+    docs = _documentos(49, 61)
+    docs[0][0]["data_bte"] = "2026-02-30 00:00:00"
+    resultado = variaveis_maxqda.gerar(docs)
+    assert len(resultado.linhas["A"]) == 2
+    assert _linha(resultado, NOMES[49])["Data_pub"] is None
+    assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == [("49/2026", "Data_pub")]
+
+
+def test_ano_pub_sem_data_vem_do_ano_e_a_proveniencia_diz_isso():
+    (entrada, nome), = _documentos(49)
+    entrada["data_bte"] = ""
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert _linha(resultado, nome)["Ano_pub"] == 2026
+    origem = next(p["Origem"] for p in resultado.proveniencia if p["Variável"] == "Ano_pub")
+    assert origem == "índice (ano do registo, sem data do BTE)"
+
+
+def _pasta_nomeada(tmp_path, seqs=(49, 61)):
+    from crl_markdown.recolha import Registo
+    from crl_markdown.workspace import initialize
+
+    pasta = initialize(tmp_path / "RNC")
+    entradas = {}
+    for entrada, nome in _documentos(*seqs):
+        pdf = pasta / "1_fontes/irct/convencoes" / (nome + ".pdf")
+        pdf.parent.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(b"%PDF-1.4\n")
+        entrada["nomeacao"] = {"estado": "nomeado", "nome": nome, "caminho": str(pdf)}
+        entradas[entrada["chave"]] = entrada
+    Registo(pasta / "0_gestao/catalogo/registo_bte.jsonl", entradas).guardar()
+    return pasta
+
+
+def test_regeneracao_manda_para_revisao_o_nome_sem_pdf(tmp_path):
+    pasta = _pasta_nomeada(tmp_path)
+    (pasta / "1_fontes/irct/convencoes" / (NOMES[61] + ".pdf")).unlink()
+    _, resultado = variaveis_maxqda.regenerar(pasta)
+    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
+    assert [(r["Nome do documento"], r["Variável"]) for r in resultado.revisao] == \
+        [(NOMES[61], "Nome do documento")]
+    assert "PDF" in resultado.revisao[0]["Motivo"]
+
+
+def test_pdf_encontrado_pelo_nome_quando_a_pasta_mudou_de_sitio(tmp_path):
+    pasta = _pasta_nomeada(tmp_path)
+    movida = pasta.rename(tmp_path / "RNC_sincronizada")
+    _, resultado = variaveis_maxqda.regenerar(movida)
+    assert len(resultado.linhas["A"]) == 2 and resultado.revisao == []
+
+
+def test_regeneracao_le_registo_e_vocabulario_com_caminho_longo(tmp_path, monkeypatch):
+    pasta = _pasta_nomeada(tmp_path)
+    pedidos = []
+    original = variaveis_maxqda.longpath
+
+    def registar(caminho):
+        pedidos.append(Path(caminho).name)
+        return original(caminho)
+
+    monkeypatch.setattr(variaveis_maxqda, "longpath", registar)
+    variaveis_maxqda.regenerar(pasta)
+    assert {"registo_bte.jsonl", "tipologias_documentais.json", "irct"} <= set(pedidos)
+
+
+def test_nomeacao_com_lote_todo_pendente_escreve_revisao_e_simulacao_nao_escreve(tmp_path):
+    from crl_markdown.naming import execute_records
+    from crl_markdown.recolha import Registo
+    from crl_markdown.workspace import initialize
+
+    pasta = initialize(tmp_path / "RNC")
+    entradas = {e["chave"]: e for e, _ in _documentos(49, 61)}  # sem PDF: ficam pendentes
+    registo = Registo(pasta / "0_gestao/catalogo/registo_bte.jsonl", entradas)
+    xlsx = pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"]
+    execute_records(registo, pasta, {}, apply=False)
+    assert not xlsx.exists()
+    resultados = execute_records(registo, pasta, {}, apply=True)
+    assert {r["estado"] for r in resultados} == {"por_confirmar"}
+    livro = load_workbook(xlsx)
+    assert livro["Variaveis"].max_row == 1
+    assert livro["Revisao"].max_row == 3

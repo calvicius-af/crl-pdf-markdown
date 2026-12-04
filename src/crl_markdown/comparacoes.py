@@ -22,13 +22,14 @@ from io import StringIO
 from pathlib import Path
 
 from . import diacronia
+from .nomeacao import ESTADOS_COM_NOME
 from .pipeline import atomic_write
 from .recolha import Registo, sha256_ficheiro
 
 PASTA = "3_analise/comparacoes"
 PENDENTES = "pendentes.csv"
 SUFIXO_EXCEL = "_comparacao.xlsx"
-NOMEADOS = {"nomeado", "ja_existente", "conflito"}
+NOMEADOS = ESTADOS_COM_NOME
 CAMPOS_PENDENTES = (
     "pasta", "estado", "versao_anterior_indice", "aviso_indice", "ficheiros_anteriores",
     "comparacao", "num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo", "observacoes",

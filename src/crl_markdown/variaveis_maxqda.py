@@ -39,7 +39,6 @@ COLUNAS_PROVENIENCIA = ("Tipologia", "Grupo do documento", "Nome do documento", 
 TIPO_CONV_CONVENCOES = {"CCT": "CC", "AE": "AE", "ACT": "AC", "ACEP": "ACEP", "ACCE": "ACC",
                         "ACC": "ACC"}
 RE_EMPREGADOR_PUBLICO = re.compile(r"empregador publico")
-RE_REF_DGCP = re.compile(r"\.(\d+)/(\d{4})\b")
 # Acordos da Administração Pública: publicados no Diário da República, sem ID do BTE.
 RE_REF_DR = re.compile(r"Di[áa]rio da Rep[úu]blica|Acordo Colec?tivo de Trabalho n\.?\s*º", re.IGNORECASE)
 
@@ -64,33 +63,44 @@ def tipologia(entrada: dict) -> str:
 
 
 def _grupo(tip: str, entrada: dict) -> str:
-    return f"{GRUPOS[tip]}_{_ano(entrada) or ''}".rstrip("_")
+    return f"{GRUPOS[tip]}_{_ano(entrada)[0] or ''}".rstrip("_")
 
 
-def _data(entrada: dict) -> date | None:
+def _data(entrada: dict) -> tuple[date | None, str]:
+    """`(data, motivo de revisão)`; uma data inválida não interrompe o lote."""
     valor = entrada.get("data_bte")
     if isinstance(valor, datetime):
-        return valor.date()
+        return valor.date(), ""
     if isinstance(valor, date):
-        return valor
+        return valor, ""
     texto = str(valor or "").strip()
+    if not texto:
+        return None, "índice sem data do BTE"
+    partes = None
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", texto)
     if m:
-        return date(int(m[1]), int(m[2]), int(m[3]))
-    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", texto)
-    if m:
-        return date(int(m[3]), int(m[2]), int(m[1]))
-    return None
-
-
-def _ano(entrada: dict) -> int | None:
-    publicada = _data(entrada)
-    if publicada:
-        return publicada.year
+        partes = (int(m[1]), int(m[2]), int(m[3]))
+    m = m or re.match(r"(\d{2})/(\d{2})/(\d{4})", texto)
+    if m and partes is None:
+        partes = (int(m[3]), int(m[2]), int(m[1]))
     try:
-        return int(entrada.get("ano")) or None
+        if partes:
+            return date(*partes), ""
+    except ValueError:
+        pass
+    return None, f"data do BTE inválida no índice ({texto})"
+
+
+def _ano(entrada: dict) -> tuple[int | None, str]:
+    """`(ano, origem)`: o ano da data do BTE ou, sem data válida, o ano do índice."""
+    publicada = _data(entrada)[0]
+    if publicada:
+        return publicada.year, "índice (ano da data do BTE)"
+    try:
+        ano = int(entrada.get("ano")) or None
     except (TypeError, ValueError):
-        return None
+        ano = None
+    return ano, "índice (ano do registo, sem data do BTE)" if ano else ""
 
 
 def _inteiro(valor) -> int | None:
@@ -144,8 +154,7 @@ def _doc_base(entrada: dict) -> tuple[str | None, str, str]:
     altera = str(entrada.get("altera") or "").strip()
     if not altera:
         return None, "", ""
-    refs = sorted({(int(seq), int(ano)) for seq, ano in RE_REF_DGCP.findall(altera)},
-                  key=lambda r: (r[1], r[0]), reverse=True)
+    refs = nomeacao.referencias_dgcp(altera)  # a mesma leitura da nomeação
     if refs:
         seq, ano = refs[0]
         origem = "índice (DocAlteradosPorEste)"
@@ -161,31 +170,40 @@ def _linha_a(entrada: dict, nome: str, grupo: str):
     tipo_conv, origem_tipo = _tipo_conv(entrada)
     codigo, origem_codigo, motivo_codigo = _codigo(entrada)
     doc_base, origem_doc, motivo_doc = _doc_base(entrada)
+    data_pub, motivo_data = _data(entrada)
+    ano_pub, origem_ano = _ano(entrada)
+    num_bte = _inteiro(entrada.get("num_bte"))
+    ident = _texto(entrada.get("id_dgert"))
     valores = {
         "Grupo do documento": (grupo, "regra: tipologia A e ano de publicação"),
         "Nome do documento": (nome, "nomeação (nome crl2026 atribuído)"),
-        "Num_BTE": (_inteiro(entrada.get("num_bte")), "índice (número do BTE)"),
-        "Data_pub": (_data(entrada), "índice (data do BTE)"),
-        "Ano_pub": (_ano(entrada), "índice (ano da data do BTE)"),
-        "IDDocumento": (_texto(entrada.get("id_dgert")), "índice (IDDocumento)"),
+        "Num_BTE": (num_bte, "índice (número do BTE)"),
+        "Data_pub": (data_pub, "índice (data do BTE)"),
+        "Ano_pub": (ano_pub, origem_ano),
+        "IDDocumento": (ident, "índice (IDDocumento)"),
         "TipoSubTipoDoc": (_texto(entrada.get("tipo")), "índice (TipoSubTipoDoc)"),
         "Tipo_conv": (tipo_conv, origem_tipo),
         "CodigoGEPDGERT": (codigo, origem_codigo),
         "Doc_base": (doc_base, origem_doc),
     }
     revisao = [(variavel, motivo) for variavel, motivo in (
+        ("Num_BTE", "" if num_bte else "índice sem número do BTE válido"),
+        ("Data_pub", motivo_data),
+        ("Ano_pub", "" if ano_pub else "sem data do BTE nem ano no índice"),
+        ("IDDocumento", "" if ident else "índice sem IDDocumento"),
         ("Tipo_conv", "" if tipo_conv else "tipo publicado sem correspondência na tabela 3.1"),
         ("CodigoGEPDGERT", motivo_codigo), ("Doc_base", motivo_doc)) if motivo]
     return valores, revisao
 
 
 def gerar(documentos) -> Resultado:
-    """Linhas por tipologia a partir de pares `(entrada preparada, nome atribuído)`.
+    """Linhas por tipologia a partir de `(entrada preparada, nome atribuído)`, com um
+    terceiro elemento opcional: o motivo para mandar o documento para `Revisao`.
 
     Um documento sem nome `crl2026` fica fora do XLSX e vai para `Revisao`: o
     MAXQDA só associa as variáveis quando o nome coincide com o do ficheiro."""
     resultado = Resultado(linhas={tip: [] for tip in COLUNAS})
-    for entrada, nome in documentos:
+    for entrada, nome, *motivo_nome in documentos:
         tip = tipologia(entrada)
         if not tip:
             continue
@@ -193,9 +211,12 @@ def gerar(documentos) -> Resultado:
         ident = _texto(entrada.get("id_dgert"))
         base = {"Tipologia": tip, "Grupo do documento": grupo, "Nome do documento": nome or None,
                 "IDDocumento": ident}
-        if nomeacao.esquema_do_nome(nome) != "crl2026":
-            motivo = ("sem nome atribuído na nomeação" if not nome
-                      else "nome atribuído noutro esquema; renomeie para crl2026 (crl-md migrate-names)")
+        motivo = next((m for m in motivo_nome if m), "")
+        if not nome:
+            motivo = motivo or "sem nome atribuído na nomeação"
+        elif nomeacao.esquema_do_nome(nome) != "crl2026":
+            motivo = "nome atribuído noutro esquema; renomeie para crl2026 (crl-md migrate-names)"
+        if motivo:
             resultado.revisao.append({**base, "Variável": "Nome do documento", "Motivo": motivo})
             continue
         valores, revisao = _linha_a(entrada, nome, grupo)
@@ -256,15 +277,31 @@ def escrever(pasta: Path, resultado: Resultado) -> list[Path]:
     return caminhos
 
 
-ESTADOS_COM_NOME = {"nomeado", "ja_existente", "conflito"}  # os mesmos da nomeação
-
-
 def nome_atribuido(entrada: dict) -> str:
     """O nome que o ficheiro já tem; vazio se a nomeação ainda não o atribuiu."""
     atribuido = entrada.get("nomeacao") or {}
-    if atribuido.get("estado") not in ESTADOS_COM_NOME:
+    if atribuido.get("estado") not in nomeacao.ESTADOS_COM_NOME:
         return ""
     return atribuido.get("nome") or atribuido.get("doc_id") or ""
+
+
+def _pdfs_na_pasta(raiz: Path) -> set[str]:
+    """Nomes (sem extensão) dos PDF em `1_fontes/irct`, para conferir o registo."""
+    pasta = longpath(Path(raiz) / "1_fontes/irct")
+    return {p.stem for p in pasta.rglob("*.pdf")} if pasta.is_dir() else set()
+
+
+def _motivo_ficheiro(entrada: dict, nome: str, pdfs: set[str]) -> str:
+    """Vazio quando o PDF com este nome existe; senão, o motivo para `Revisao`.
+
+    Procura-se primeiro o caminho guardado e depois o nome em `1_fontes/irct`,
+    porque a pasta sincronizada pode ter outro caminho noutra estação."""
+    if not nome or nome in pdfs:
+        return ""
+    caminho = (entrada.get("nomeacao") or {}).get("caminho")
+    if caminho and longpath(Path(caminho)).is_file():
+        return ""
+    return "PDF com este nome não encontrado; confirme o ficheiro antes de importar"
 
 
 def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, dict]) -> tuple[list[Path], Resultado]:
@@ -272,8 +309,13 @@ def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, d
 
     `preparadas` são as entradas com as convenções de base resolvidas, por chave;
     `registo` são as entradas do registo, com o nome atribuído."""
-    documentos = [(preparadas[chave], nome_atribuido(entrada))
-                  for chave, entrada in registo.items() if chave in preparadas]
+    pdfs = _pdfs_na_pasta(raiz)
+    documentos = []
+    for chave, entrada in registo.items():
+        if chave not in preparadas:
+            continue
+        nome = nome_atribuido(entrada)
+        documentos.append((preparadas[chave], nome, _motivo_ficheiro(entrada, nome, pdfs)))
     resultado = gerar(documentos)
     return escrever(Path(raiz) / PASTA, resultado), resultado
 
@@ -286,11 +328,11 @@ def regenerar(raiz: Path, registo_path: Path | None = None) -> tuple[list[Path],
     from .recolha import Registo
 
     raiz = Path(raiz)
-    registo = Registo.carregar(Path(registo_path or raiz / "0_gestao/catalogo/registo_bte.jsonl"))
+    registo = Registo.carregar(longpath(Path(registo_path or raiz / "0_gestao/catalogo/registo_bte.jsonl")))
     if not registo.entradas:
         raise ValueError("Registo vazio ou inexistente. Faça primeiro a recolha e a nomeação.")
     entradas = copy.deepcopy(list(registo.entradas.values()))
-    regras_path = raiz / "0_gestao/vocabularios/tipologias_documentais.json"
+    regras_path = longpath(raiz / "0_gestao/vocabularios/tipologias_documentais.json")
     regras = tipologias.carregar(regras_path) if regras_path.is_file() else None
     nomeacao.resolver_convencoes_base(entradas, regras)
     return gerar_na_pasta(raiz, {e["chave"]: e for e in entradas}, registo.entradas)

@@ -17,7 +17,7 @@ from .recolha import Registo, sha256_ficheiro
 
 key = nomeacao.chave_entidade
 load_siglas = nomeacao.carregar_siglas
-ASSIGNED = {"nomeado", "ja_existente", "conflito"}
+ASSIGNED = nomeacao.ESTADOS_COM_NOME
 
 
 def make_name(entry, table, scopes, *, scheme=nomeacao.ESQUEMA_POR_OMISSAO):
@@ -254,6 +254,8 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
                                                      versions.get(entry["chave"], "")))
         if metadata_rows:
             metadados.escrever(Path(root) / metadados.FICHEIRO, metadata_rows)
+        if apply:
+            # Também com o lote todo pendente: a folha Revisao diz porquê.
             variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas)
         by_key = {result["chave"]: result for result in results}
         for year, (catalog, fields, old) in catalogs.items():

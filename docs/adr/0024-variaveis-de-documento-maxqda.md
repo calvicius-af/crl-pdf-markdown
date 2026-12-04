@@ -57,13 +57,18 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 4. `Tipo_conv` pelo prefixo do tipo publicado (`CCT` dá `CC`, `AE` dá `AE`, `ACT` dá
    `AC`); `ACEP` quando o título diz «empregador público» ou a tipologia documental já
    o reconheceu; `ACC` nos acordos de carreira (decisão 2).
-5. `Doc_base` com o ID da publicação referida em `DocAlteradosPorEste` (`295/2025`).
-   Com várias referências, fica a mais recente e a `Proveniencia` diz quantas havia.
+5. `Doc_base` com o ID da publicação referida em `DocAlteradosPorEste` (`295/2025`),
+   lido com o mesmo parser da nomeação (`CCT.193/2025` e `(193/2025)`). Com várias
+   referências, fica a mais recente e a `Proveniencia` diz quantas havia.
    Nos ACEP que alteram um acordo publicado no Diário da República não há ID do BTE: a
    célula fica vazia, sem revisão.
-6. Vão para `Revisao`: documentos sem nome `crl2026` (fora do XLSX), convenções que não
-   são ACEP sem `CodigoGEPDGERT`, códigos múltiplos ou inválidos e referências de
-   `DocAlteradosPorEste` que não são do BTE nem do Diário da República.
+6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
+   encontra (procurado pelo caminho guardado e pelo nome em `1_fontes/irct`), ambos fora
+   do XLSX; `Num_BTE`, `Data_pub`, `Ano_pub` e `IDDocumento` vazios ou inválidos, sem
+   interromper o lote; convenções que não são ACEP sem `CodigoGEPDGERT`; códigos
+   múltiplos ou inválidos; referências de `DocAlteradosPorEste` que não são do BTE nem
+   do Diário da República. Sem data válida, `Ano_pub` vem do ano do registo, e a
+   `Proveniencia` di-lo.
 7. Os avisos publicados como `AVISO`, mesmo quando a nomeação os trata como convenção
    (039/2026), não entram no XLSX A (decisão 8).
 
@@ -71,5 +76,10 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 
 1. O gerador pode avançar com estas regras (especificação no issue #47).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
-3. O XLSX A é escrito no fim da nomeação (`crl-md name --aplicar` e botões da janela) e
-   pode ser regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`.
+3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
+   da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
+   regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`, que lê o
+   registo e os vocabulários com caminhos estendidos, como a escrita.
+4. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
+   uma só definição em `nomeacao.py`, partilhada pela nomeação, pelas comparações e pelo
+   gerador.
