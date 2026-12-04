@@ -43,6 +43,8 @@ def main(argv=None):
         help="Regenerar os XLSX de variáveis de documento para o MAXQDA, sem renomear")
     maxqda.add_argument("--workspace", required=True, type=Path)
     maxqda.add_argument("--registo", type=Path)
+    maxqda.add_argument("--siglas", type=Path)
+    maxqda.add_argument("--ambitos", type=Path)
     preparation = commands.add_parser(
         "prepare-comparisons",
         help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
@@ -268,7 +270,9 @@ def main(argv=None):
             return 1 if any(linha["estado"] == "por_confirmar" for linha in linhas) else 0
         if args.command == "maxqda-variables":
             from . import variaveis_maxqda
-            caminhos, resultado = variaveis_maxqda.regenerar(args.workspace, args.registo)
+            initialize(args.workspace)
+            caminhos, resultado = variaveis_maxqda.regenerar(args.workspace, args.registo,
+                                                             args.siglas, args.ambitos)
             print(variaveis_maxqda.texto_resumo(caminhos, resultado))
             return 0
         if args.command == "collect":

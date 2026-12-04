@@ -32,20 +32,18 @@ NOMES = {
 
 
 @lru_cache(maxsize=1)
+
 def _indice():
     entradas = ler_indice(RAIZ / "docs/BTE_2026_01_10_CRL_b.xlsx")
     nomeacao.resolver_convencoes_base(entradas)
     return {nomeacao.sequencial_bte(e): e for e in entradas}
 
-
 def _documentos(*seqs, nomes=NOMES):
     indice = _indice()
     return [(copy.deepcopy(indice[s]), nomes.get(s, "")) for s in seqs]
 
-
 def _linha(resultado, nome):
     return next(r for r in resultado.linhas["A"] if r["Nome do documento"] == nome)
-
 
 def test_convencao_alterada_tem_as_variaveis_do_indice():
     resultado = variaveis_maxqda.gerar(_documentos(49))
@@ -74,6 +72,7 @@ def test_convencao_alterada_tem_as_variaveis_do_indice():
     (36, "AE", "AE-DELI", "47048", "537/2024"),
     (220, "AE", "AE-ALT-RECT", "47048", "136/2026"),
 ])
+
 def test_exemplos_reais_da_tipologia_a(seq, tipo_conv, tipo, codigo, doc_base):
     resultado = variaveis_maxqda.gerar(_documentos(seq))
     linha = _linha(resultado, NOMES[seq])
@@ -84,7 +83,6 @@ def test_exemplos_reais_da_tipologia_a(seq, tipo_conv, tipo, codigo, doc_base):
     assert linha["IDDocumento"] == f"{seq}/2026"
     assert resultado.revisao == []
 
-
 def test_acep_reconhecido_pelo_titulo_mesmo_sem_metadados_da_tipologia():
     (entrada, nome), = _documentos(34)
     for campo in ("tipo_acordo_base", "ambito_documental", "regra_tipologia"):
@@ -93,14 +91,12 @@ def test_acep_reconhecido_pelo_titulo_mesmo_sem_metadados_da_tipologia():
     assert linha["Tipo_conv"] == "ACEP"
     assert linha["CodigoGEPDGERT"] is None  # nunca inventar um código DGERT
 
-
 def test_so_as_convencoes_entram_no_xlsx_a():
     """Adesões, portarias, avisos (mesmo de família convenção) e acórdãos ficam
     para as tipologias B a E (#53); o 039/2026 não entra no A."""
     resultado = variaveis_maxqda.gerar(_documentos(49, 38, 1, 335, 39, 331, 348))
     assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
     assert resultado.revisao == []
-
 
 def test_documento_sem_nome_crl2026_vai_para_revisao():
     nomes = {**NOMES, 61: "2026_BTE_06_PRI_061_CCT_27208_CAP-SETAAB", 16: ""}
@@ -114,14 +110,12 @@ def test_documento_sem_nome_crl2026_vai_para_revisao():
     assert "sem nome" in revisao["16/2026"]["Motivo"]
     assert revisao["16/2026"]["Tipologia"] == "A"
 
-
 def test_convencao_sem_codigo_que_nao_e_acep_vai_para_revisao():
     (entrada, nome), = _documentos(49)
     entrada["cod_irct"] = ""
     resultado = variaveis_maxqda.gerar([(entrada, nome)])
     assert _linha(resultado, nome)["CodigoGEPDGERT"] is None
     assert [(r["Variável"], r["Nome do documento"]) for r in resultado.revisao] == [("CodigoGEPDGERT", nome)]
-
 
 def test_documento_alterado_sem_referencia_do_bte_vai_para_revisao():
     (entrada, nome), = _documentos(49)
@@ -130,7 +124,6 @@ def test_documento_alterado_sem_referencia_do_bte_vai_para_revisao():
     assert _linha(resultado, nome)["Doc_base"] is None
     assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
 
-
 def test_acep_que_altera_acordo_do_diario_da_republica_fica_sem_doc_base_e_sem_revisao():
     (entrada, nome), = _documentos(34)
     entrada["altera"] = "Acordo Colectivo de Trabalho n.º 106/2025"  # forma do 268/2026
@@ -138,13 +131,11 @@ def test_acep_que_altera_acordo_do_diario_da_republica_fica_sem_doc_base_e_sem_r
     assert _linha(resultado, nome)["Doc_base"] is None
     assert resultado.revisao == []
 
-
 def test_doc_base_usa_a_referencia_mais_recente():
     (entrada, nome), = _documentos(49)
     entrada["altera"] = "CCT.20240611.252/2024; CCT-ALT.20250429.193/2025"
     linha = _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)
     assert linha["Doc_base"] == "193/2025"
-
 
 def test_proveniencia_regista_a_origem_de_cada_valor():
     resultado = variaveis_maxqda.gerar(_documentos(49, 34))
@@ -156,7 +147,6 @@ def test_proveniencia_regista_a_origem_de_cada_valor():
     assert "titulo_empregador_publico" in origens[("34/2026", "Tipo_conv")]
     # Sem valor, sem linha de proveniência.
     assert ("34/2026", "CodigoGEPDGERT") not in origens
-
 
 def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
     docs = _documentos(49, 34, 16)
@@ -184,14 +174,12 @@ def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
     assert livro["Revisao"].max_row == 2
     assert livro["Revisao"]["C2"].value == "=HYPERLINK(\"x\")"
 
-
 def test_escrita_aceita_caminhos_longos(tmp_path):
     pasta = tmp_path / ("SharePoint - Centro de Relações Laborais " * 3).strip() / "RNC_Dados_2026" \
         / ("pasta com nome muito comprido " * 3).strip() / "2_processamento/maxqda"
     caminhos = variaveis_maxqda.escrever(pasta, variaveis_maxqda.gerar(_documentos(49)))
     assert len(str(caminhos[0])) > 260
     assert caminhos[0].is_file()
-
 
 def test_nomeacao_escreve_o_xlsx_e_o_comando_regenera_sem_renomear(tmp_path, capsys):
     from crl_markdown.cli import main
@@ -232,17 +220,12 @@ def test_nomeacao_escreve_o_xlsx_e_o_comando_regenera_sem_renomear(tmp_path, cap
     assert [r[1].value for r in regenerado["Variaveis"].iter_rows(min_row=2)] == nomes
     assert regenerado["Revisao"].max_row == revisao_antes
 
-
-# ------------------------------------------------- revisão do PR 55 (04/12/2026)
-
-
 def test_doc_base_le_as_referencias_como_a_nomeacao():
     (entrada, nome), = _documentos(49)
     entrada["altera"] = "CCT.21/2024; CCT (295/2025)"
     linha = _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)
     assert linha["Doc_base"] == "295/2025"
     assert nomeacao.referencias_dgcp(entrada["altera"]) == [(295, 2025), (21, 2024)]
-
 
 def test_estados_com_nome_tem_uma_so_fonte():
     from crl_markdown import comparacoes, naming
@@ -253,13 +236,13 @@ def test_estados_com_nome_tem_uma_so_fonte():
 @pytest.mark.parametrize("campo, variavel", [
     ("num_bte", "Num_BTE"), ("data_bte", "Data_pub"), ("id_dgert", "IDDocumento"),
 ])
+
 def test_identificacao_por_resolver_vai_para_revisao(campo, variavel):
     (entrada, nome), = _documentos(49)
     entrada[campo] = ""
     resultado = variaveis_maxqda.gerar([(entrada, nome)])
     assert _linha(resultado, nome)[variavel] is None
     assert variavel in {r["Variável"] for r in resultado.revisao}
-
 
 def test_data_invalida_vai_para_revisao_sem_parar_o_lote():
     docs = _documentos(49, 61)
@@ -269,7 +252,6 @@ def test_data_invalida_vai_para_revisao_sem_parar_o_lote():
     assert _linha(resultado, NOMES[49])["Data_pub"] is None
     assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == [("49/2026", "Data_pub")]
 
-
 def test_ano_pub_sem_data_vem_do_ano_e_a_proveniencia_diz_isso():
     (entrada, nome), = _documentos(49)
     entrada["data_bte"] = ""
@@ -277,54 +259,6 @@ def test_ano_pub_sem_data_vem_do_ano_e_a_proveniencia_diz_isso():
     assert _linha(resultado, nome)["Ano_pub"] == 2026
     origem = next(p["Origem"] for p in resultado.proveniencia if p["Variável"] == "Ano_pub")
     assert origem == "índice (ano do registo, sem data do BTE)"
-
-
-def _pasta_nomeada(tmp_path, seqs=(49, 61)):
-    from crl_markdown.recolha import Registo
-    from crl_markdown.workspace import initialize
-
-    pasta = initialize(tmp_path / "RNC")
-    entradas = {}
-    for entrada, nome in _documentos(*seqs):
-        pdf = pasta / "1_fontes/irct/convencoes" / (nome + ".pdf")
-        pdf.parent.mkdir(parents=True, exist_ok=True)
-        pdf.write_bytes(b"%PDF-1.4\n")
-        entrada["nomeacao"] = {"estado": "nomeado", "nome": nome, "caminho": str(pdf)}
-        entradas[entrada["chave"]] = entrada
-    Registo(pasta / "0_gestao/catalogo/registo_bte.jsonl", entradas).guardar()
-    return pasta
-
-
-def test_regeneracao_manda_para_revisao_o_nome_sem_pdf(tmp_path):
-    pasta = _pasta_nomeada(tmp_path)
-    (pasta / "1_fontes/irct/convencoes" / (NOMES[61] + ".pdf")).unlink()
-    _, resultado = variaveis_maxqda.regenerar(pasta)
-    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
-    assert [(r["Nome do documento"], r["Variável"]) for r in resultado.revisao] == \
-        [(NOMES[61], "Nome do documento")]
-    assert "PDF" in resultado.revisao[0]["Motivo"]
-
-
-def test_pdf_encontrado_pelo_nome_quando_a_pasta_mudou_de_sitio(tmp_path):
-    pasta = _pasta_nomeada(tmp_path)
-    movida = pasta.rename(tmp_path / "RNC_sincronizada")
-    _, resultado = variaveis_maxqda.regenerar(movida)
-    assert len(resultado.linhas["A"]) == 2 and resultado.revisao == []
-
-
-def test_regeneracao_le_registo_e_vocabulario_com_caminho_longo(tmp_path, monkeypatch):
-    pasta = _pasta_nomeada(tmp_path)
-    pedidos = []
-    original = variaveis_maxqda.longpath
-
-    def registar(caminho):
-        pedidos.append(Path(caminho).name)
-        return original(caminho)
-
-    monkeypatch.setattr(variaveis_maxqda, "longpath", registar)
-    variaveis_maxqda.regenerar(pasta)
-    assert {"registo_bte.jsonl", "tipologias_documentais.json", "irct"} <= set(pedidos)
-
 
 def test_nomeacao_com_lote_todo_pendente_escreve_revisao_e_simulacao_nao_escreve(tmp_path):
     from crl_markdown.naming import execute_records
@@ -344,36 +278,6 @@ def test_nomeacao_com_lote_todo_pendente_escreve_revisao_e_simulacao_nao_escreve
     assert livro["Revisao"].max_row == 3
 
 
-# ------------------------------------------- segunda revisão do PR 55 (04/12/2026)
-
-
-@pytest.mark.parametrize("alvo", ["outro.pdf", "nome.txt", "pasta"])
-def test_caminho_registado_tem_de_ser_o_pdf_com_o_nome(tmp_path, alvo):
-    from crl_markdown.recolha import Registo
-
-    pasta = _pasta_nomeada(tmp_path)
-    registo_path = pasta / "0_gestao/catalogo/registo_bte.jsonl"
-    registo = Registo.carregar(registo_path)
-    entrada = next(e for e in registo.entradas.values() if e["id_dgert"] == "61/2026")
-    pdf = Path(entrada["nomeacao"]["caminho"])
-    pdf.unlink()
-    if alvo == "outro.pdf":
-        falso = pdf.with_name("outro.pdf")
-        falso.write_bytes(b"%PDF-1.4\n")
-    elif alvo == "nome.txt":
-        falso = pdf.with_suffix(".txt")
-        falso.write_bytes(b"texto")
-    else:
-        falso = pdf  # pasta com o nome esperado terminado em .pdf
-        falso.mkdir()
-    entrada["nomeacao"]["caminho"] = str(falso)
-    registo.guardar()
-    _, resultado = variaveis_maxqda.regenerar(pasta)
-    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
-    assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == \
-        [("61/2026", "Nome do documento")]
-
-
 @pytest.mark.parametrize("campo, valor, variavel", [
     ("num_bte", -4, "Num_BTE"), ("num_bte", "4a", "Num_BTE"),
     ("ano", -2026, "Ano_pub"), ("id_dgert", "inválido", "IDDocumento"),
@@ -388,7 +292,6 @@ def test_identificacao_invalida_vai_para_revisao(campo, valor, variavel):
     assert _linha(resultado, nome)[variavel] is None
     assert any(r["Variável"] == variavel and str(valor) in r["Motivo"] for r in resultado.revisao)
 
-
 def test_proveniencia_do_acep_diz_a_regra_de_tipologia_aplicada():
     entrada = next(e for e in _indice().values() if e["id_dgert"] == "130/2026")
     assert "cmpregador" in entrada["titulo"]  # gralha real do índice
@@ -401,10 +304,6 @@ def test_proveniencia_do_acep_diz_a_regra_de_tipologia_aplicada():
         entrada = {**entrada, campo: ""}
     resultado = variaveis_maxqda.gerar([(entrada, "2026_11_A_C_130_EP017-2026_JF-STAL")])
     assert resultado.linhas["A"][0]["Tipo_conv"] == "ACEP"
-
-
-# -------------------------------------------- terceira revisão do PR 55 (04/12/2026)
-
 
 def test_empregador_publico_em_qualquer_ponto_do_titulo_da_acep_e_pede_revisao():
     (entrada, nome), = _documentos(16)
@@ -420,6 +319,7 @@ def test_empregador_publico_em_qualquer_ponto_do_titulo_da_acep_e_pede_revisao()
 @pytest.mark.parametrize("campo, valor, variavel", [
     ("id_dgert", "49/2025", "IDDocumento"), ("num_bte", 100, "Num_BTE"),
 ])
+
 def test_identificacao_com_os_criterios_da_nomeacao(campo, valor, variavel):
     (entrada, nome), = _documentos(49)
     entrada[campo] = valor
@@ -430,6 +330,7 @@ def test_identificacao_com_os_criterios_da_nomeacao(campo, valor, variavel):
 
 @pytest.mark.parametrize("valor", ["2026-01-290", "29/01/20260", "2026-01-29x", date(2101, 1, 1),
                                    datetime(1899, 12, 31)])
+
 def test_data_valida_da_mesma_forma_em_qualquer_formato(valor):
     (entrada, nome), = _documentos(49)
     entrada["data_bte"] = valor
@@ -440,14 +341,11 @@ def test_data_valida_da_mesma_forma_em_qualquer_formato(valor):
 
 @pytest.mark.parametrize("valor", ["2026-01-29 00:00:00", "2026-01-29T00:00:00", "29/01/2026",
                                    date(2026, 1, 29), datetime(2026, 1, 29, 0, 0)])
+
 def test_formatos_de_data_aceites(valor):
     (entrada, nome), = _documentos(49)
     entrada["data_bte"] = valor
     assert _linha(variaveis_maxqda.gerar([(entrada, nome)]), nome)["Data_pub"] == date(2026, 1, 29)
-
-
-# --------------------------------------------- quarta revisão do PR 55 (04/12/2026)
-
 
 def test_acep_so_pelo_titulo_vai_sempre_para_revisao_mesmo_com_regra_personalizada():
     (entrada, nome), = _documentos(34)
@@ -457,11 +355,9 @@ def test_acep_so_pelo_titulo_vai_sempre_para_revisao_mesmo_com_regra_personaliza
     assert _linha(resultado, nome)["Tipo_conv"] == "ACEP"
     assert [r["Variável"] for r in resultado.revisao] == ["Tipo_conv"]
 
-
 def test_acep_reconhecido_pela_tipologia_nao_pede_revisao():
     resultado = variaveis_maxqda.gerar(_documentos(34))
     assert _linha(resultado, NOMES[34])["Tipo_conv"] == "ACEP" and resultado.revisao == []
-
 
 def test_cct_com_empregador_publico_no_titulo_continua_a_precisar_de_codigo():
     (entrada, nome), = _documentos(49)
@@ -471,8 +367,8 @@ def test_cct_com_empregador_publico_no_titulo_continua_a_precisar_de_codigo():
     assert _linha(resultado, nome)["Tipo_conv"] == "CC"
     assert [r["Variável"] for r in resultado.revisao] == ["CodigoGEPDGERT"]
 
-
 @pytest.mark.parametrize("altera", ["Diário da República", "Acordo Coletivo de Trabalho n.º 11/2021"])
+
 def test_referencia_ao_diario_da_republica_so_dispensa_doc_base_num_acep(altera):
     (entrada, nome), = _documentos(49)
     entrada["altera"] = altera
@@ -480,13 +376,11 @@ def test_referencia_ao_diario_da_republica_so_dispensa_doc_base_num_acep(altera)
     assert _linha(resultado, nome)["Doc_base"] is None
     assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
 
-
 def test_acep_com_referencia_incompleta_ao_diario_da_republica_vai_para_revisao():
     (entrada, nome), = _documentos(34)
     entrada["altera"] = "Diário da República"
     resultado = variaveis_maxqda.gerar([(entrada, nome)])
     assert [r["Variável"] for r in resultado.revisao] == ["Doc_base"]
-
 
 def test_nomeacao_le_registo_e_vocabularios_com_caminho_longo(tmp_path, monkeypatch):
     from crl_markdown import naming
@@ -510,10 +404,6 @@ def test_nomeacao_le_registo_e_vocabularios_com_caminho_longo(tmp_path, monkeypa
             "tipologias_documentais.json", "catalogo_irct_2026.csv"} <= set(pedidos)
     assert (pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"]).is_file()
 
-
-# ---------------------------------------------- quinta revisão do PR 55 (04/12/2026)
-
-
 @pytest.mark.parametrize("altera, revisao", [
     ("Acordo Coletivo de Trabalho n.° 11/2021", []),  # sinal de grau, como a tipologia aceita
     ("Acordo Coletivo de Trabalho n.º 11/2021 - Diário da República", []),
@@ -527,27 +417,6 @@ def test_referencia_dr_do_acep_lida_como_na_tipologia(altera, revisao):
     resultado = variaveis_maxqda.gerar([(entrada, nome)])
     assert [r["Variável"] for r in resultado.revisao] == revisao
     assert bool(tipologias.RE_ACORDO.search(tipologias.normalizar(altera))) is (not revisao)
-
-
-def test_xlsx_bloqueado_nao_impede_o_catalogo(tmp_path, monkeypatch):
-    from crl_markdown.naming import execute_records
-
-    pasta = _pasta_nomeada(tmp_path)
-    from crl_markdown.recolha import Registo, sha256_ficheiro
-    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
-    for entrada in registo.entradas.values():  # PDF recolhidos, ainda por nomear
-        pdf = Path(entrada.pop("nomeacao")["caminho"])
-        entrada["descarga"] = {"estado": "descarregado", "caminho": str(pdf), "sha256": sha256_ficheiro(pdf)}
-
-    def bloqueado(*_args, **_kwargs):
-        raise PermissionError("ficheiro aberto no Excel")
-
-    monkeypatch.setattr(variaveis_maxqda, "escrever", bloqueado)
-    with pytest.raises(OSError, match="maxqda-variables"):
-        execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
-    assert (pasta / "0_gestao/catalogo/catalogo_irct_2026.csv").is_file()
-    assert (pasta / "0_gestao/catalogo/metadados_sharepoint.xlsx").is_file()
-
 
 def test_nomeacao_usa_caminho_longo_na_inicializacao_e_no_pdf_de_origem(tmp_path, monkeypatch):
     from crl_markdown import naming, workspace
@@ -572,37 +441,6 @@ def test_nomeacao_usa_caminho_longo_na_inicializacao_e_no_pdf_de_origem(tmp_path
     monkeypatch.setattr(naming, "longpath", registar(naming.longpath))
     naming.execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
     assert "origem.pdf" in pedidos
-
-
-# ------------------------------------------------ sexta revisão do PR 55 (04/12/2026)
-
-
-def test_pdf_com_conteudo_diferente_do_registado_vai_para_revisao(tmp_path):
-    from crl_markdown.naming import execute_records
-    from crl_markdown.recolha import Registo, sha256_ficheiro
-
-    pasta = _pasta_nomeada(tmp_path)
-    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
-    for entrada in registo.entradas.values():
-        pdf = Path(entrada["nomeacao"]["caminho"])
-        entrada["nomeacao"]["sha256"] = sha256_ficheiro(pdf)
-        entrada["descarga"] = {"estado": "descarregado", "caminho": str(pdf), "sha256": sha256_ficheiro(pdf)}
-    registo.guardar()
-    (pasta / "1_fontes/irct/convencoes" / (NOMES[49] + ".pdf")).write_bytes(b"%PDF-1.4\noutro\n")
-    # Regeneração: o hash do PDF não é o registado.
-    _, resultado = variaveis_maxqda.regenerar(pasta)
-    assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[61]]
-    assert [(r["IDDocumento"], r["Variável"]) for r in resultado.revisao] == [("49/2026", "Nome do documento")]
-    assert "conteúdo" in resultado.revisao[0]["Motivo"]
-    # Exportação automática: o conflito da nomeação vai para Revisao, com o motivo dela.
-    resultados = execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
-    conflito = next(r for r in resultados if r["chave"].endswith("00340036"))
-    assert conflito["estado"] == "por_confirmar"
-    livro = load_workbook(pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"])
-    assert [r[1].value for r in livro["Variaveis"].iter_rows(min_row=2)] == [NOMES[61]]
-    revisao = [[c.value for c in r] for r in livro["Revisao"].iter_rows(min_row=2)]
-    assert [(r[3], r[4]) for r in revisao] == [("49/2026", "Nome do documento")]
-
 
 def test_nomeacao_usa_caminho_longo_no_destino(tmp_path, monkeypatch):
     from crl_markdown import naming
@@ -629,18 +467,3 @@ def test_nomeacao_usa_caminho_longo_no_destino(tmp_path, monkeypatch):
     assert len(destinos) >= 2
     assert registo.entradas[entrada["chave"]]["nomeacao"]["caminho"] == str(
         pasta / "1_fontes/irct/convencoes" / (NOMES[49] + ".pdf"))
-
-
-def test_mensagem_de_xlsx_bloqueado_traz_o_comando_completo(tmp_path, monkeypatch):
-    from crl_markdown.naming import execute_records
-    from crl_markdown.recolha import Registo
-
-    pasta = _pasta_nomeada(tmp_path)
-    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
-    outro = tmp_path / "outro_registo.jsonl"
-    registo.caminho = outro
-    monkeypatch.setattr(variaveis_maxqda, "escrever",
-                        lambda *_a, **_k: (_ for _ in ()).throw(PermissionError("aberto no Excel")))
-    with pytest.raises(OSError) as erro:
-        execute_records(registo, pasta, {}, apply=True)
-    assert f'crl-md maxqda-variables --workspace "{pasta}" --registo "{outro}"' in str(erro.value)

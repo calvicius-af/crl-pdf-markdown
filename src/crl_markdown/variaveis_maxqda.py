@@ -325,77 +325,52 @@ def nome_atribuido(entrada: dict) -> str:
     return atribuido.get("nome") or atribuido.get("doc_id") or ""
 
 
-def _pdfs_na_pasta(raiz: Path) -> dict[str, list[Path]]:
-    """Os PDF de `1_fontes/irct` por nome (sem extensão), para conferir o registo."""
-    pasta = longpath(Path(raiz) / "1_fontes/irct")
-    pdfs: dict[str, list[Path]] = {}
-    if pasta.is_dir():
-        for p in pasta.rglob("*"):
-            if p.suffix.lower() == ".pdf" and p.is_file():
-                pdfs.setdefault(p.stem, []).append(p)
-    return pdfs
+ESTADOS_EXPORTAVEIS = frozenset({"nomeado", "ja_existente"})
 
 
-def _motivo_ficheiro(entrada: dict, nome: str, pdfs: dict[str, list[Path]]) -> str:
-    """Vazio quando o PDF com este nome existe e tem o conteúdo registado; senão,
-    o motivo para `Revisao`.
+def _motivo_nomeacao(nome: str, verificacao: dict | None) -> str:
+    """Motivo para `Revisao` a partir da verificação da nomeação; vazio se exportável.
 
-    Procura-se o caminho guardado e o nome em `1_fontes/irct`, porque a pasta
-    sincronizada pode ter outro caminho noutra estação. Com SHA-256 registado na
-    nomeação, um dos candidatos tem de o ter: um PDF substituído não conta."""
-    if not nome:
+    A decisão é da nomeação (nome proposto igual ao atribuído, PDF de origem e de
+    destino com o SHA-256 registado, nomes únicos no lote). O gerador não a repete."""
+    if verificacao is None:
+        return "documento fora da verificação da nomeação"
+    if nome and verificacao["estado"] in ESTADOS_EXPORTAVEIS:
         return ""
-    from .recolha import sha256_ficheiro
-
-    atribuido = entrada.get("nomeacao") or {}
-    caminho = Path(atribuido.get("caminho") or "")
-    candidatos = list(pdfs.get(nome, []))
-    if caminho.stem == nome and caminho.suffix.lower() == ".pdf" and longpath(caminho).is_file():
-        candidatos.insert(0, longpath(caminho))
-    if not candidatos:
-        return "PDF com este nome não encontrado; confirme o ficheiro antes de importar"
-    registado = atribuido.get("sha256")
-    if registado and not any(sha256_ficheiro(c) == registado for c in candidatos):
-        return "PDF com este nome tem conteúdo diferente do registado na nomeação; confirme o ficheiro"
-    return ""
+    if not nome:
+        return "sem nome atribuído na nomeação" + (
+            f": {verificacao['motivo']}" if verificacao.get("motivo") else "")
+    return f"nomeação {verificacao['estado']}: {verificacao.get('motivo') or 'sem motivo indicado'}"
 
 
 def gerar_na_pasta(raiz: Path, preparadas: dict[str, dict], registo: dict[str, dict],
-                   conflitos: dict[str, str] | None = None) -> tuple[list[Path], Resultado]:
+                   verificacao: list[dict]) -> tuple[list[Path], Resultado]:
     """Gera e escreve os XLSX em `2_processamento/maxqda/` da pasta de trabalho.
 
-    `preparadas` são as entradas com as convenções de base resolvidas, por chave;
-    `registo` são as entradas do registo, com o nome atribuído; `conflitos`, por
-    chave, os motivos com que a nomeação deixou por confirmar um nome já atribuído."""
-    pdfs = _pdfs_na_pasta(raiz)
+    Chamado só por `naming.execute_records(export_only=True)`. `preparadas` são as
+    entradas com as convenções de base resolvidas, por chave; `registo` as entradas
+    do registo, com o nome atribuído; `verificacao` os resultados da verificação da
+    nomeação sobre todo o registo."""
+    por_chave = {r["chave"]: r for r in verificacao}
     documentos = []
     for chave, entrada in registo.items():
         if chave not in preparadas:
             continue
         nome = nome_atribuido(entrada)
-        motivo = (conflitos or {}).get(chave) if nome else ""
-        motivo = f"nomeação por confirmar: {motivo}" if motivo else _motivo_ficheiro(entrada, nome, pdfs)
-        documentos.append((preparadas[chave], nome, motivo))
+        documentos.append((preparadas[chave], nome, _motivo_nomeacao(nome, por_chave.get(chave))))
     resultado = gerar(documentos)
     return escrever(Path(raiz) / PASTA, resultado), resultado
 
 
-def regenerar(raiz: Path, registo_path: Path | None = None) -> tuple[list[Path], Resultado]:
-    """Volta a gerar os XLSX a partir do registo, sem renomear nem copiar ficheiros."""
-    import copy
-
-    from . import tipologias
-    from .recolha import Registo
+def regenerar(raiz: Path, registo_path: Path | None = None, siglas: Path | None = None,
+              ambitos: Path | None = None) -> tuple[list[Path], Resultado]:
+    """Volta a gerar os XLSX sem renomear nem copiar, com a verificação da nomeação."""
+    from .naming import export_maxqda
 
     raiz = Path(raiz)
-    registo = Registo.carregar(longpath(Path(registo_path or raiz / "0_gestao/catalogo/registo_bte.jsonl")))
-    if not registo.entradas:
-        raise ValueError("Registo vazio ou inexistente. Faça primeiro a recolha e a nomeação.")
-    entradas = copy.deepcopy(list(registo.entradas.values()))
-    regras_path = longpath(raiz / "0_gestao/vocabularios/tipologias_documentais.json")
-    regras = tipologias.carregar(regras_path) if regras_path.is_file() else None
-    nomeacao.resolver_convencoes_base(entradas, regras)
-    return gerar_na_pasta(raiz, {e["chave"]: e for e in entradas}, registo.entradas)
+    return export_maxqda(registo_path or raiz / "0_gestao/catalogo/registo_bte.jsonl", raiz,
+                         siglas or raiz / "0_gestao/vocabularios/siglas.csv",
+                         ambitos or raiz / "0_gestao/vocabularios/empregadores_ambito.csv")
 
 
 def texto_resumo(caminhos: list[Path], resultado: Resultado) -> str:

@@ -72,37 +72,50 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    (`Acordo Coletivo de Trabalho n.º 11/2021`), lida com o mesmo parser da tipologia
    documental (`tipologias.RE_ACORDO`). Uma referência incompleta, com o ano mal
    terminado (`11/20210`), ou em documento que não é ACEP, vai para `Revisao`.
-6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
-   encontra, ambos fora do XLSX. Conta como encontrado um ficheiro `.pdf` com o nome
-   atribuído, no caminho guardado ou em `1_fontes/irct`, com o SHA-256 registado na
-   nomeação quando existe; outro ficheiro, outra extensão, uma pasta ou um PDF com
-   conteúdo diferente não contam. Um nome que a nomeação deixou `por_confirmar` (por
-   exemplo, por conflito de conteúdo) vai para `Revisao` com o motivo da nomeação. Vão também, sem interromper o lote, os valores que a
-   nomeação também rejeitaria: `Num_BTE` fora de 1 a 99; `IDDocumento` que não seja
-   `SEQ/AAAA` com SEQ maior do que zero e o ano do registo; `Data_pub` que não seja uma
-   data completa (`AAAA-MM-DD` ou `DD/MM/AAAA`, com hora opcional) ou uma data nativa,
-   e datas ou `Ano_pub` fora de 1900 a 2100, qualquer que seja o formato; convenções que não são ACEP sem `CodigoGEPDGERT`; códigos
-   múltiplos ou inválidos; referências de `DocAlteradosPorEste` que não são do BTE nem
-   do Diário da República. Sem data válida, `Ano_pub` vem do ano do registo, e a
-   `Proveniencia` di-lo.
-7. Os avisos publicados como `AVISO`, mesmo quando a nomeação os trata como convenção
+6. Um documento só entra no XLSX quando a nomeação o verifica sobre todo o registo
+   (ver a decisão 8). Os que ela não confirma vão para `Revisao`, fora do XLSX, com o
+   motivo da nomeação: sem nome `crl2026`, nome proposto diferente do atribuído, PDF de
+   origem ou de destino em falta ou com SHA-256 diferente do registado, nomes repetidos
+   no lote.
+7. Vão também para `Revisao`, sem interromper o lote, os valores de identificação que a
+   nomeação rejeitaria: `Num_BTE` fora de 1 a 99; `IDDocumento` que não seja `SEQ/AAAA`
+   com SEQ maior do que zero e o ano do registo; `Data_pub` que não seja uma data
+   completa (`AAAA-MM-DD` ou `DD/MM/AAAA`, hora opcional) ou uma data nativa; datas e
+   `Ano_pub` fora de 1900 a 2100. E ainda: convenções que não são ACEP sem
+   `CodigoGEPDGERT`; códigos múltiplos ou inválidos; referências de
+   `DocAlteradosPorEste` que não são do BTE nem de um acordo do Diário da República. Sem
+   data válida, `Ano_pub` vem do ano do registo, e a `Proveniencia` di-lo.
+8. Os avisos publicados como `AVISO`, mesmo quando a nomeação os trata como convenção
    (039/2026), não entram no XLSX A (decisão 8).
+
+9. **Uma só decisão de exportação (04/12/2026).** O XLSX só é produzido por
+   `naming.execute_records(export_only=True)`, que corre a verificação da nomeação sobre
+   todo o registo sem copiar nem escrever mais nada. A nomeação aplicada chama-a no fim,
+   depois do registo, do catálogo e dos metadados; `crl-md maxqda-variables` chama-a com
+   as mesmas siglas e âmbitos. O gerador não volta a verificar ficheiros.
+
+   *Contexto.* Nas revisões do PR 55 apareceram, uma a uma, divergências entre a
+   exportação automática e a regeneração (PDF em falta, PDF substituído, caminho para
+   outro ficheiro, ID alterado no registo, PDF ilegível de outra tipologia). A causa
+   comum era haver duas decisões: a da nomeação, que ficava só no relatório da
+   execução, e uma verificação parcial repetida no gerador. Com uma só decisão, cada
+   caso passa a ser tratado pela regra que a nomeação já aplica.
+
+   *Consequência.* Uma pasta de trabalho noutro caminho, com PDF e registo com caminhos
+   antigos, falha na nomeação e no XLSX da mesma maneira.
 
 ## Consequências
 
 1. O gerador pode avançar com estas regras (especificação no issue #47).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
 3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
-   da janela), depois do registo, do catálogo e dos metadados, mesmo quando o lote fica
-   todo pendente, e nunca numa simulação. Se o XLSX estiver aberto no Excel, a nomeação
-   e o catálogo ficam guardados e a mensagem pede para fechar o ficheiro e dá o comando
-   completo (`crl-md maxqda-variables --workspace PASTA`, com `--registo` quando a
-   nomeação usou outro registo). Pode ser
-   regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. A nomeação e
-   a regeneração usam caminhos estendidos na inicialização da pasta, na leitura do
-   registo, das siglas, dos âmbitos, da tipologia e do catálogo, na verificação do PDF
-   de origem e do destino (existência e SHA-256) e na escrita. O caminho guardado no
-   registo fica sem o prefixo estendido.
-4. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
+   da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
+   regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. Se o XLSX
+   estiver aberto no Excel, a nomeação e o catálogo ficam guardados e a mensagem dá o
+   comando completo, com `--registo` quando a nomeação usou outro registo.
+4. A nomeação e a regeneração usam caminhos estendidos na inicialização da pasta, na
+   leitura do registo, das siglas, dos âmbitos, da tipologia e do catálogo, na
+   verificação dos PDF e na escrita. O caminho guardado no registo fica sem prefixo.
+5. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
    uma só definição em `nomeacao.py`, partilhada pela nomeação, pelas comparações e pelo
    gerador.
