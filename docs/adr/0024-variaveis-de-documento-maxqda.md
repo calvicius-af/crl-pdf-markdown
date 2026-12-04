@@ -69,8 +69,9 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    referências, fica a mais recente e a `Proveniencia` diz quantas havia.
    Nos ACEP que alteram um acordo publicado no Diário da República não há ID do BTE: a
    célula fica vazia, sem revisão, só quando a referência identifica o acordo
-   (`Acordo Coletivo de Trabalho n.º 11/2021`). Uma referência incompleta, ou em
-   documento que não é ACEP, vai para `Revisao`.
+   (`Acordo Coletivo de Trabalho n.º 11/2021`), lida com o mesmo parser da tipologia
+   documental (`tipologias.RE_ACORDO`). Uma referência incompleta, com o ano mal
+   terminado (`11/20210`), ou em documento que não é ACEP, vai para `Revisao`.
 6. Vão para `Revisao`: documentos sem nome `crl2026` ou cujo PDF com esse nome não se
    encontra, ambos fora do XLSX. Conta como encontrado um ficheiro `.pdf` com o nome
    atribuído, no caminho guardado ou em `1_fontes/irct`; outro ficheiro, outra extensão
@@ -90,10 +91,14 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 1. O gerador pode avançar com estas regras (especificação no issue #47).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
 3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
-   da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
+   da janela), depois do registo, do catálogo e dos metadados, mesmo quando o lote fica
+   todo pendente, e nunca numa simulação. Se o XLSX estiver aberto no Excel, a nomeação
+   e o catálogo ficam guardados e a mensagem pede para fechar o ficheiro e correr
+   `crl-md maxqda-variables`. Pode ser
    regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. A nomeação e
-   a regeneração leem o registo, as siglas, os âmbitos, a tipologia e o catálogo com
-   caminhos estendidos, como a escrita.
+   a regeneração usam caminhos estendidos na inicialização da pasta, na leitura do
+   registo, das siglas, dos âmbitos, da tipologia e do catálogo, na verificação do PDF
+   de origem e na escrita.
 4. Os estados em que um PDF tem nome atribuído e a leitura das referências do BTE têm
    uma só definição em `nomeacao.py`, partilhada pela nomeação, pelas comparações e pelo
    gerador.

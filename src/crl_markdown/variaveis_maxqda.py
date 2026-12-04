@@ -49,9 +49,6 @@ REGRA_ACEP_LARGA = "regra: «empregador público» no título"
 NUMEROS_BTE = range(1, 100)  # os mesmos limites da nomeação
 RE_ID_DOCUMENTO = re.compile(r"\s*(\d+)\s*/\s*(\d{4})\s*")
 ANOS_VALIDOS = range(1900, 2101)
-# Acordo da Administração Pública publicado no Diário da República, sem ID do BTE:
-# só conta a referência completa ao acordo (`Acordo Coletivo de Trabalho n.º 11/2021`).
-RE_REF_ACORDO_DR = re.compile(r"Acordo Colec?tivo de Trabalho n\.?\s*º\s*\d+/\d{4}", re.IGNORECASE)
 
 
 @dataclass
@@ -201,7 +198,8 @@ def _doc_base(entrada: dict, tipo_conv: str | None) -> tuple[str | None, str, st
         if len(refs) > 1:
             origem += f", a mais recente de {len(refs)} referências"
         return f"{seq}/{ano}", origem, ""
-    if tipo_conv == "ACEP" and RE_REF_ACORDO_DR.search(altera):
+    # Só conta a referência completa ao acordo, lida como na tipologia documental.
+    if tipo_conv == "ACEP" and tipologias.RE_ACORDO.search(tipologias.normalizar(altera)):
         return None, "", ""  # ACEP que altera um acordo publicado no Diário da República
     return None, "", f"DocAlteradosPorEste sem referência do BTE ({altera})"
 

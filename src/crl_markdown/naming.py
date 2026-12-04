@@ -164,10 +164,10 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
                     if not workspace:
                         result["estado"] = "conflito"
                     raise ValueError(f"Nome já atribuído {old_name} difere da proposta; preserve o nome e reveja o conflito.")
-            source = Path((entry.get("descarga") or {}).get("caminho") or "")
+            source = longpath(Path((entry.get("descarga") or {}).get("caminho") or ""))
             digest = (entry.get("descarga") or {}).get("sha256")
             if not source.is_file() and assigned:
-                source = Path(previous.get("caminho") or "")
+                source = longpath(Path(previous.get("caminho") or ""))
             if not source.is_file():
                 raise FileNotFoundError("PDF ainda não recolhido: " + entry.get("ficheiro", ""))
             if not digest or sha256_ficheiro(source) != digest:
@@ -255,9 +255,6 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
                                                      versions.get(entry["chave"], "")))
         if metadata_rows:
             metadados.escrever(Path(root) / metadados.FICHEIRO, metadata_rows)
-        if apply:
-            # Também com o lote todo pendente: a folha Revisao diz porquê.
-            variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas)
         by_key = {result["chave"]: result for result in results}
         for year, (catalog, fields, old) in catalogs.items():
             rows = []
@@ -285,6 +282,15 @@ def execute_records(registry, root, table, scopes=None, *, apply=False, scheme=n
             rows.extend(old.values())
             if rows:
                 atomic_write(catalog, _csv(rows, fields))
+    if workspace and apply:
+        # Depois do catálogo: um XLSX aberto no Excel não deixa o catálogo por escrever.
+        # Também com o lote todo pendente: a folha Revisao diz porquê.
+        try:
+            variaveis_maxqda.gerar_na_pasta(root, prepared, registry.entradas)
+        except OSError as error:
+            raise OSError(
+                f"Nomeação, registo e catálogo guardados, mas o XLSX de variáveis MAXQDA não foi "
+                f"escrito ({error}). Feche o ficheiro no Excel e corra crl-md maxqda-variables.") from error
     return results
 
 

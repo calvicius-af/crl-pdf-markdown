@@ -10,8 +10,10 @@ RECURSO = Path(__file__).with_name("vocabularios") / "tipologias_documentais.jso
 CAMPOS = ("familia", "familia_origem", "tipo_documental", "ambito_documental", "regra_tipologia",
           "tipologia_versao", "tipo_acordo_base", "referencia_acordo_base", "texto_consolidado",
           "operacao_documental", "processo_irct", "relacoes_documentais")
+# Referência a um acordo publicado no Diário da República (`n.º 11/2021`); o ano
+# termina aí (`11/20210` não é referência). Partilhado com as variáveis MAXQDA.
 RE_ACORDO = re.compile(
-    r"acordo\s+colec?tivo\s+(?:de\s+trabalho\s+)?n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
+    r"acordo\s+colec?tivo\s+(?:de\s+trabalho\s+)?n\.?\s*[º°o]?\s*(\d+)/(\d{4})(?!\d)", re.I)
 RE_BTE = re.compile(
     r"^\s*([A-Z][A-Z-]*)\.\s*(\d{8}|\d{2}/\d{2}/\d{4})\.(\d+)/(\d{4})\s*$")
 # ACEP pelo título, tolerando a gralha «cmpregador» que ocorre no índice (130/2026).

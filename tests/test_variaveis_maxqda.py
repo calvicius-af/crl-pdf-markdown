@@ -509,3 +509,66 @@ def test_nomeacao_le_registo_e_vocabularios_com_caminho_longo(tmp_path, monkeypa
     assert {"registo_bte.jsonl", "siglas.csv", "empregadores_ambito.csv",
             "tipologias_documentais.json", "catalogo_irct_2026.csv"} <= set(pedidos)
     assert (pasta / variaveis_maxqda.PASTA / variaveis_maxqda.FICHEIROS["A"]).is_file()
+
+
+# ---------------------------------------------- quinta revisão do PR 55 (04/12/2026)
+
+
+@pytest.mark.parametrize("altera, revisao", [
+    ("Acordo Coletivo de Trabalho n.° 11/2021", []),  # sinal de grau, como a tipologia aceita
+    ("Acordo Coletivo de Trabalho n.º 11/2021 - Diário da República", []),
+    ("Acordo Coletivo de Trabalho n.º 11/20210", ["Doc_base"]),  # ano com cinco dígitos
+])
+def test_referencia_dr_do_acep_lida_como_na_tipologia(altera, revisao):
+    from crl_markdown import tipologias
+
+    (entrada, nome), = _documentos(34)
+    entrada["altera"] = altera
+    resultado = variaveis_maxqda.gerar([(entrada, nome)])
+    assert [r["Variável"] for r in resultado.revisao] == revisao
+    assert bool(tipologias.RE_ACORDO.search(tipologias.normalizar(altera))) is (not revisao)
+
+
+def test_xlsx_bloqueado_nao_impede_o_catalogo(tmp_path, monkeypatch):
+    from crl_markdown.naming import execute_records
+
+    pasta = _pasta_nomeada(tmp_path)
+    from crl_markdown.recolha import Registo, sha256_ficheiro
+    registo = Registo.carregar(pasta / "0_gestao/catalogo/registo_bte.jsonl")
+    for entrada in registo.entradas.values():  # PDF recolhidos, ainda por nomear
+        pdf = Path(entrada.pop("nomeacao")["caminho"])
+        entrada["descarga"] = {"estado": "descarregado", "caminho": str(pdf), "sha256": sha256_ficheiro(pdf)}
+
+    def bloqueado(*_args, **_kwargs):
+        raise PermissionError("ficheiro aberto no Excel")
+
+    monkeypatch.setattr(variaveis_maxqda, "escrever", bloqueado)
+    with pytest.raises(OSError, match="maxqda-variables"):
+        execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
+    assert (pasta / "0_gestao/catalogo/catalogo_irct_2026.csv").is_file()
+    assert (pasta / "0_gestao/catalogo/metadados_sharepoint.xlsx").is_file()
+
+
+def test_nomeacao_usa_caminho_longo_na_inicializacao_e_no_pdf_de_origem(tmp_path, monkeypatch):
+    from crl_markdown import naming, workspace
+    from crl_markdown.recolha import Registo, sha256_ficheiro
+
+    pedidos = []
+
+    def registar(original):
+        def chamar(caminho):
+            pedidos.append(Path(caminho).name)
+            return original(caminho)
+        return chamar
+
+    monkeypatch.setattr(workspace, "longpath", registar(workspace.longpath))
+    pasta = workspace.initialize(tmp_path / "RNC")
+    assert pasta == tmp_path / "RNC" and "RNC" in pedidos
+    origem = tmp_path / "origem.pdf"
+    origem.write_bytes(b"%PDF-1.4\n")
+    (entrada, _), = _documentos(49)
+    entrada["descarga"] = {"estado": "descarregado", "caminho": str(origem), "sha256": sha256_ficheiro(origem)}
+    registo = Registo(pasta / "0_gestao/catalogo/registo_bte.jsonl", {entrada["chave"]: entrada})
+    monkeypatch.setattr(naming, "longpath", registar(naming.longpath))
+    naming.execute_records(registo, pasta, {}, apply=True, accept_warnings=True)
+    assert "origem.pdf" in pedidos
