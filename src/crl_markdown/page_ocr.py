@@ -15,7 +15,6 @@ from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import uuid4
 
 from .cache import CachedConverter
 from .caminhos import display, like, longpath
@@ -225,7 +224,15 @@ def reextract_pages(output, relative_source, reviewer, models, pages, *, progres
     texto correta pode não mudar nada).
     """
     from .report import write_reports
-    from .revisions import _identity, _record, create_revision, current_pointer
+    from .revisions import (
+        _identity,
+        _record,
+        copy_extraction,
+        create_revision,
+        current_pointer,
+        new_publication,
+        publication_files,
+    )
     from .validation import _verified
 
     if not pages or any(isinstance(p, bool) or not isinstance(p, int) or p < 1 for p in pages):
@@ -248,16 +255,17 @@ def reextract_pages(output, relative_source, reviewer, models, pages, *, progres
             raise ValueError('Há uma correção humana ativa. Reaplicar OCR exige preservar e reconciliar '
                              'essa edição; use uma nova reauditoria do original para este ensaio.')
         previous_markdown = report.get('markdown_sha256')
-        publication = revision / 'publicacoes' / uuid4().hex[:12]
+        publication = new_publication(revision)
+        published, audit = publication_files(publication)
         options = PageOCROptions(ocr=ocr, models=Path(models), offline=True,
                                  selected_pages=tuple(sorted(set(pages))), cache_directory=str(revision / 'cache'),
                                  rotation=rotation)
-        relative_md = Path(relative_source).with_suffix('.md')
         from .review_sources import resolve_source
         source = resolve_source(output, document)
         reports = run(source, publication, options,
                       converter_factory=make_page_ocr_converter, progress=progress,
-                      entries_override=[(source, relative_md)], relative_sources=[relative_source])
+                      entries_override=[(source, published.relative_to(publication))],
+                      relative_sources=[relative_source], publication=True)
         updated = reports[0]
         if updated.get('state') == 'falhou':
             raise RuntimeError(updated['error'])
@@ -272,26 +280,25 @@ def reextract_pages(output, relative_source, reviewer, models, pages, *, progres
                                  'corrija esta tabela à mão.')
         cache = revision / 'cache_ocr'
         cache.mkdir()
-        audit = publication / '_auditoria/documentos' / relative_md.parent
         meta['extraction_cache'] = 'cache_ocr'
         meta['ocr_pages'] = list(options.selected_pages) if ocr else []
         meta['reextracted_pages'] = list(options.selected_pages)
         meta['rotation'] = rotation
         meta['generated_headings'] = updated['generated_headings']
         atomic_write(revision / 'revision.json', json.dumps(meta, ensure_ascii=False, indent=2) + '\n')
-        shutil.copy2(publication / relative_md, revision / 'correcao.md')
+        shutil.copy2(published, revision / 'correcao.md')
         updated['revision'] = meta
         updated['draft_sha256'] = _sha256(revision / 'correcao.md')
-        saved_report = audit / (relative_md.stem + '.qualidade.json')
+        saved_report = audit / (published.stem + '.qualidade.json')
         atomic_write(saved_report, json.dumps(updated, ensure_ascii=False, indent=2) + '\n')
-        for suffix in ('.docling.json', '.docling.md', '.qualidade.json'):
-            shutil.copy2(audit / (relative_md.stem + suffix), cache / (relative_md.stem + suffix))
+        copy_extraction(audit, cache, published.stem)
         manifest = json.loads((publication / '_auditoria/manifest.json').read_text(encoding='utf-8'))
         manifest['documents'] = [updated]
         write_reports(manifest, publication, atomic_write)
-        pointer = {'revision_id': revision.name, 'publication': str(publication.relative_to(output)),
+        pointer = {'revision_id': revision.name, 'relative_source': relative_source,
+                   'publication': str(publication.relative_to(output)),
                    'quality_status': updated['quality_status'],
-                   'identity': _identity(publication / relative_md, saved_report, updated)}
+                   'identity': _identity(published, saved_report, updated)}
         atomic_write(current_pointer(output, relative_source), json.dumps(pointer, ensure_ascii=False, indent=2) + '\n')
         from .occurrences import record_version
         record_version(output, relative_source, updated, origin='page_rotation' if rotation else 'page_ocr')

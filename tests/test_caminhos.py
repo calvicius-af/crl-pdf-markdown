@@ -49,7 +49,7 @@ def test_correction_works_in_output_folder_deeper_than_windows_limit(damaged_out
     os.makedirs(target.parent, exist_ok=True)
     os.replace(longpath(damaged_output), target)
     revision = create_revision(target, 'source.pdf', 'Revisor de ensaio')
-    assert len(str(revision / 'cache' / 'source.docling.json')) > 260
+    assert len(str(revision / 'cache' / 'doc.docling.json')) > 260
     draft = revision / 'correcao.md'
     draft.write_text(draft.read_text(encoding='utf-8').replace('125,00', '-125,00'), encoding='utf-8')
     _, report = audit_revision(revision)

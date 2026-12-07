@@ -40,8 +40,8 @@ def current_inventory(output):
         publication = (output / data['publication']).resolve()
         if not publication.is_relative_to((output / '_auditoria/correcoes').resolve()):
             raise ValueError('Publicação ativa fora da pasta de correções.')
-        relative = Path(document['relative_source'])
-        path = publication / '_auditoria/documentos' / relative.parent / (relative.stem + '.qualidade.json')
+        from .revisions import publication_files
+        path = publication_files(publication)[1] / 'doc.qualidade.json'
         if _sha256(path) != data['identity']['report_sha256']:
             raise ValueError('O relatório da versão ativa perdeu integridade.')
         report = json.loads(path.read_text(encoding='utf-8'))
@@ -191,7 +191,7 @@ class ReviewWindow:
                 'reviewer': self.reviewer.get(), 'notes': text,
                 'integral': self.integral.get(), 'at_utc': datetime.now(timezone.utc).isoformat(),
                 'kind': 'rascunho_notas_nao_e_aprovacao'}
-        target = self.output / '_auditoria/notas' / _key(self.shown_document) / (uuid4().hex + '.json')
+        target = self.output / '_auditoria/notas' / _key(self.shown_document) / (uuid4().hex[:12] + '.json')
         try:
             from .locking import exclusive
             with exclusive(self.output / '_auditoria/.operacao.lock'):

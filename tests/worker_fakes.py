@@ -54,3 +54,15 @@ def tenta_rede(_options):
     import socket
     socket.create_connection(("127.0.0.1", 9))
     raise AssertionError("O processo offline deixou usar a rede")
+
+
+def releitura_da_cache(options):
+    """OCR dirigido de ensaio: devolve a extração guardada na cache da correção."""
+    from docling_core.types.doc import DoclingDocument
+
+    def convert(_path):
+        [base] = list(Path(options.cache_directory).glob("*.docling.json"))
+        document = DoclingDocument.load_from_json(base)
+        return SimpleNamespace(status=SimpleNamespace(value="success"), document=document)
+
+    return SimpleNamespace(convert=convert, docling_version="ensaio")

@@ -422,11 +422,18 @@ def write_reports(manifest, output: Path, write):
             summary['completeness'] = {k: v for k, v in summary['completeness'].items()
                                        if k in {'veredicto', 'cobertura', 'ordem', 'excesso', 'erro',
                                                 'reference_independent', 'palavras_pdf', 'palavras_texto'}}
-        if record.get('relative_source'):
+        if manifest.get('publication'):
+            summary['detail_report'] = '_auditoria/documentos/doc.qualidade.json'
+        elif record.get('relative_source'):
             relative = Path(record['relative_source']).with_suffix('.qualidade.json')
             summary['detail_report'] = (Path('_auditoria/documentos') / relative).as_posix()
         compact['documents'].append(summary)
-    for folder in (output / "_auditoria" / "corridas" / manifest["run_id"], output / "_auditoria"):
+    # Uma publicação de correção tem uma só corrida: sem cópia em `corridas/`,
+    # que só aprofundaria os caminhos (ADR-0026).
+    folders = [output / "_auditoria"]
+    if not manifest.get('publication'):
+        folders.insert(0, output / "_auditoria" / "corridas" / manifest["run_id"])
+    for folder in folders:
         write(folder / "diagnostico.md", diagnostic(manifest, folder, detailed=False))
         details = diagnostic(manifest, folder) if manifest['status'] != 'em_curso' else (
             '# Evidências da corrida em curso\n\n'

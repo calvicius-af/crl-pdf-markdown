@@ -11,7 +11,7 @@ from uuid import uuid4
 from .caminhos import display, like, longpath
 from .locking import exclusive
 from .models import _sha256
-from .pipeline import Options, atomic_write, convert_pdf, previous_report
+from .pipeline import PUBLICATION_NAME, Options, atomic_write, convert_pdf, previous_report
 from .quality import cells, parser
 
 
@@ -67,6 +67,23 @@ def table_signature(markdown):
     return hashlib.sha256(json.dumps(tables, ensure_ascii=False).encode()).hexdigest()
 
 
+def new_publication(revision):
+    """Pasta de uma nova publicação da correção, com nome curto (ADR-0026)."""
+    return Path(revision) / ('pub-' + uuid4().hex[:8])
+
+
+def publication_files(publication):
+    """Markdown e pasta de auditoria de uma publicação, com o nome fixo `doc`."""
+    publication = Path(publication)
+    return publication / (PUBLICATION_NAME + '.md'), publication / '_auditoria/documentos'
+
+
+def copy_extraction(audit, cache, stem):
+    """Copiar a extração verificada para a cache da correção, com o nome fixo."""
+    for suffix in ('.docling.json', '.docling.md', '.qualidade.json'):
+        shutil.copy2(Path(audit) / (stem + suffix), Path(cache) / (PUBLICATION_NAME + suffix))
+
+
 def current_pointer(output, relative):
     from .validation import _key
     return Path(output) / '_auditoria/versoes' / (_key(relative) + '.json')
@@ -82,12 +99,8 @@ def active_version(output, document):
     allowed = (output / '_auditoria/correcoes').resolve()
     if not base.is_relative_to(allowed):
         raise ValueError('Versão de correção fora da pasta permitida.')
-    relative = Path(document['relative_source']).with_suffix('.md')
-    if relative.is_absolute() or '..' in relative.parts:
-        raise ValueError('Caminho relativo de correção inválido.')
-    target = base / relative
-    audit = base / '_auditoria/documentos' / relative.parent
-    report_path = audit / (relative.stem + '.qualidade.json')
+    target, audit = publication_files(base)
+    report_path = audit / (PUBLICATION_NAME + '.qualidade.json')
     from .review_sources import resolve_source
     report = previous_report(resolve_source(output, document), target, audit)
     if (report is None or report['source_sha256'] != document['source_sha256']
@@ -106,14 +119,12 @@ def create_revision(output, relative_source, reviewer):
     with exclusive(output / '_auditoria/.operacao.lock'):
         document = _record(output, relative_source)
         target, report_path, report = _verified(output, document)
-        revision = output / '_auditoria/correcoes' / _key(relative_source) / uuid4().hex[:12]
+        revision = output / '_auditoria/correcoes' / _key(relative_source) / uuid4().hex[:8]
         revision.mkdir(parents=True)
         cache = revision / 'cache'
         cache.mkdir()
-        for suffix in ('.docling.json', '.docling.md'):
-            shutil.copy2(report_path.with_name(Path(relative_source).stem + suffix),
-                         cache / (Path(relative_source).stem + suffix))
-        shutil.copy2(report_path, cache / report_path.name)
+        # A base pode ser a extração original ou uma publicação (nome `doc`).
+        copy_extraction(report_path.parent, cache, report_path.name.removesuffix('.qualidade.json'))
         shutil.copy2(target, revision / 'correcao.md')
         meta = {'schema_version': 1, 'origin_output': display(output),
                 'relative_source': relative_source, 'reviewer': reviewer.strip(),
@@ -205,20 +216,20 @@ def audit_revision(revision, *, resolutions=()):
         draft_digest = hashlib.sha256(draft_bytes).hexdigest()
         if not draft.strip():
             raise ValueError('A correção está vazia.')
-        publication = revision / 'publicacoes' / uuid4().hex[:12]
+        publication = new_publication(revision)
         relative_md = Path(relative).with_suffix('.md')
-        audit = publication / '_auditoria/documentos' / relative_md.parent
+        published, audit = publication_files(publication)
         cache_path = (revision / meta.get('extraction_cache', 'cache')).resolve()
         if not cache_path.is_relative_to(revision):
             raise ValueError('Cache de correção fora da pasta da revisão.')
         from .review_sources import resolve_source
         source = resolve_source(output, document)
         cache = CachedConverter(cache_path, records=[{
-            **report, 'source': str(source), 'relative_source': Path(relative).name}])
+            **report, 'source': str(source), 'relative_source': PUBLICATION_NAME + '.pdf'}])
         options_data = report.get('options', {})
         options = Options(ocr=bool(options_data.get('ocr')), offline=bool(options_data.get('offline')),
                           models=Path(options_data['models']) if options_data.get('models') else None)
-        updated = convert_pdf(source, publication / relative_md, cache, options,
+        updated = convert_pdf(source, published, cache, options,
                               audit_dir=audit, markdown_override=draft,
                               generated_headings_override=meta['generated_headings'], logical_name=relative_md.stem)
         updated['revision'] = meta
@@ -233,16 +244,18 @@ def audit_revision(revision, *, resolutions=()):
             resolutions = inherited + list(resolutions)
         _apply_resolutions(updated, resolutions, meta['reviewer'],
                            updated['markdown_sha256'] != meta['parent']['markdown_sha256'])
-        saved_report = audit / (relative_md.stem + '.qualidade.json')
+        saved_report = audit / (PUBLICATION_NAME + '.qualidade.json')
         atomic_write(saved_report, json.dumps(updated, ensure_ascii=False, indent=2) + '\n')
         manifest = new_manifest(Path(document['source']), publication,
                                 [(Path(document['source']), relative_md)], options_data)
         manifest['documents'] = [{**updated, 'relative_source': relative}]
         manifest['status'] = 'concluida'
+        manifest['publication'] = True
         write_reports(manifest, publication, atomic_write)
-        data = {'revision_id': meta['revision_id'], 'publication': str(publication.relative_to(output)),
+        data = {'revision_id': meta['revision_id'], 'relative_source': relative,
+                'publication': str(publication.relative_to(output)),
                 'quality_status': updated['quality_status'],
-                'identity': _identity(publication / relative_md, saved_report, updated)}
+                'identity': _identity(published, saved_report, updated)}
         atomic_write(pointer, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
         from .occurrences import record_version
         record_version(output, relative, updated, origin='human_revision')
