@@ -104,6 +104,7 @@ def test_reauditar_uma_reauditoria_nao_acumula_sufixos(tmp_path):
     terceira, _ = reaudit(segunda, jobs=1, progress=lambda _: None)
 
     for pasta in (primeira, segunda, terceira):
+        pasta = Path(plain(str(pasta)))
         assert pasta.parent == saida.parent
         assert pasta.name.count('_reauditoria_') == 1, pasta.name
         assert pasta.name.startswith('texto_reauditoria_')

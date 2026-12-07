@@ -282,7 +282,8 @@ class ReviewWindow:
         target, report_path, report, _ = self.current
         document.update({k: report[k] for k in ('quality_status', 'findings')})
         if report.get('revision'):
-            self.revision = target.parents[len(Path(document['relative_source']).parts) - 1].parent.parent
+            # <revisão>/pub-<8>/doc.md (ADR-0026)
+            self.revision = target.parent.parent
         state = report['quality_status']
         profile = PROFILES.get(report.get('document_profile'), 'Não identificado')
         self.status.set(f'{STATUS.get(state, state)} · {profile} · '
