@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 from docling_core.types.doc import DocItemLabel, DoclingDocument, Size
 
+from crl_markdown.caminhos import plain
 from crl_markdown.occurrences import history
 from crl_markdown.pipeline import Options, run
 from crl_markdown.reaudit import reaudit
@@ -40,14 +41,19 @@ def _converter():
 
 
 def _saida_como_na_estacao(tmp_path):
-    falta = BASE - len(str(tmp_path)) - 1
-    assert falta > 10, 'Pasta temporária demasiado longa para simular a estação.'
-    return tmp_path / ('S' * (falta - 6) + '/texto')
+    # A pasta temporária varia (no macOS passa dos 100 caracteres): os
+    # comprimentos medem-se como se `texto` estivesse na pasta da estação.
+    return tmp_path / 'texto'
 
 
-def _longos(*pastas):
-    return sorted((len(str(p)), str(p)) for pasta in pastas for p in Path(pasta).rglob('*')
-                  if len(str(p)) > (PASTA_MAX if p.is_dir() else FICHEIRO_MAX))
+def _na_estacao(path, saida):
+    return len(plain(str(path))) - len(plain(str(saida))) + BASE
+
+
+def _longos(saida, *pastas):
+    return sorted((_na_estacao(p, saida), str(p)) for pasta in (saida, *pastas)
+                  for p in Path(pasta).rglob('*')
+                  if _na_estacao(p, saida) > (PASTA_MAX if p.is_dir() else FICHEIRO_MAX))
 
 
 def test_fluxo_completo_fica_abaixo_do_limite_do_windows(tmp_path):
@@ -58,7 +64,6 @@ def test_fluxo_completo_fica_abaixo_do_limite_do_windows(tmp_path):
     (fontes / FAMILIA).mkdir(parents=True)
     escrever_pdf(fontes / FAMILIA / (NOME + '.pdf'), [pagina_bte(1, LINHAS)])
     saida = _saida_como_na_estacao(tmp_path)
-    assert len(str(saida)) == BASE
     relative = f'{FAMILIA}/{NOME}.pdf'
 
     run(fontes, saida, Options(), converter=_converter(), progress=lambda _: None)
