@@ -393,6 +393,32 @@ def main(argv=None):
                 events.put(("done", ""))
         threading.Thread(target=work, daemon=True).start()
 
+    def generate_maxqda():
+        if running.is_set():
+            return
+        if not workspace_path.get():
+            use_workspace()
+        if not workspace_path.get():
+            return
+        from . import variaveis_maxqda
+        from .workspace import initialize
+
+        workspace = Path(workspace_path.get())
+        begin_operation("A gerar as variáveis MAXQDA")
+        def work():
+            try:
+                # Como o comando: a pasta recebe as tabelas da equipa que lhe faltem.
+                initialize(workspace, relatar=lambda frase: events.put(("log", frase)))
+                # A mesma função do comando crl-md maxqda-variables.
+                _paths, _result, summary = variaveis_maxqda.gerar_e_resumir(workspace)
+                events.put(("log", summary))
+            except Exception as error:  # qualquer falha chega à janela, não só ValueError/OSError
+                events.put(("failure", error))
+                events.put(("log", f"As variáveis MAXQDA não foram geradas: {error}"))
+            finally:
+                events.put(("done", ""))
+        threading.Thread(target=work, daemon=True).start()
+
     def approve_siglas():
         if running.is_set():
             return
@@ -414,6 +440,8 @@ def main(argv=None):
         ("Organizar PDFs (sem rede)", organize_workspace, "Atribui os nomes RNC e conserva os originais."),
         ("Aprovar siglas pendentes…", approve_siglas,
          "Confirma ou corrige as siglas que bloqueiam documentos e volta a organizar."),
+        ("Gerar variáveis MAXQDA (sem rede)", generate_maxqda,
+         "Escreve um XLSX por tipologia em 2_processamento/maxqda, a partir dos nomes já atribuídos."),
     )
     tool_descriptions = []
     for index, (label, command, description) in enumerate(tools):
