@@ -42,13 +42,44 @@ def amounts(text: str) -> Counter:
     return Counter(canonical_number(v) for v in AMOUNT.findall(text))
 
 
+class _PorIdentidade(list):
+    """Lista cujo `index` é O(1); o resultado é o mesmo que o de `list.index`.
+
+    O `dedupe_chars` do pdfplumber 0.11 termina com `sorted(..., key=chars.index)`,
+    quadrático no número de caracteres: numa página densa do BTE passa de um
+    segundo. Os caracteres repetidos (mesmo texto e posição) caem todos no mesmo
+    grupo e só um sobrevive, por isso a primeira ocorrência por identidade dá a
+    mesma ordem que a primeira ocorrência por igualdade.
+    """
+
+    def __init__(self, items):
+        super().__init__(items)
+        self._posicao = {}
+        for posicao, item in enumerate(self):
+            self._posicao.setdefault(id(item), posicao)
+
+    def index(self, item, *args):
+        return self._posicao[id(item)]
+
+
+def dedupe_chars(page):
+    """`page.dedupe_chars()` com o mesmo resultado, em tempo quase linear."""
+    from pdfplumber.page import FilteredPage
+    from pdfplumber.utils import dedupe_chars as dedupe
+
+    filtrada = FilteredPage(page, lambda x: True)
+    filtrada._objects = dict(page.objects)
+    filtrada._objects["char"] = dedupe(_PorIdentidade(page.chars))
+    return filtrada
+
+
 def _pdf_numeric_tokens(pdf: Path, document=None):
     """Agrupa sinais/milhares contíguos; não concatena colunas afastadas."""
     import pdfplumber
 
     with (nullcontext(document) if document is not None else pdfplumber.open(pdf)) as document:
         for page in document.pages:
-            words = page.dedupe_chars().extract_words(
+            words = dedupe_chars(page).extract_words(
                 x_tolerance=1, y_tolerance=1, line_dir_rotated="ltr", char_dir_rotated="btt"
             )
             tokens, grouped = [], []
@@ -150,10 +181,35 @@ def pdf_amounts(pdf: Path) -> Counter:
     return result
 
 
-def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None, docling_document=None):
+def gemeos(pdf: Path, quantos: int = 2):
+    """`quantos` documentos pdfplumber do mesmo PDF, com as páginas lidas uma só vez.
+
+    A referência da completude e a auditoria mexem nos objetos das páginas
+    (sentido das letras, traços, letras escondidas) e por isso precisam cada
+    uma da sua cópia. Antes, cada uma abria e interpretava o PDF de novo; a
+    interpretação é a parte cara. Aqui interpreta-se uma vez e cada documento
+    recebe uma cópia rasa de cada objeto, que é o que essas correções alteram.
+    """
+    import pdfplumber
+
+    documentos = [pdfplumber.open(pdf) for _ in range(quantos)]
+    try:
+        for paginas in zip(*(d.pages for d in documentos)):
+            objetos = paginas[0].objects
+            for pagina in paginas[1:]:
+                pagina._objects = {tipo: [dict(o) for o in lista] for tipo, lista in objetos.items()}
+    except BaseException:
+        for documento in documentos:
+            documento.close()
+        raise
+    return documentos
+
+
+def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
+              docling_document=None, plumber_aberto=None):
     import pdfplumber
     try:
-        document = pdfplumber.open(pdf)
+        document = plumber_aberto if plumber_aberto is not None else pdfplumber.open(pdf)
     except Exception:
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables, reference=reference)
     with document:

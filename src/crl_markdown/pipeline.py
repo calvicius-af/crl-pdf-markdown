@@ -14,7 +14,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import models
-from .audit import audit_pdf
+from .audit import audit_pdf, gemeos
 from .caminhos import display, longpath
 from .document import plain_markdown, prepare
 from .isolamento import ConversorIsolado, FalhaArranque
@@ -254,7 +254,11 @@ def convert_pdf(
     reference = None
     reference_words = []
     try:
-        reference = completude.ler_referencia(pdf)
+        plumber_referencia, plumber_auditoria = gemeos(pdf)
+    except Exception:
+        plumber_referencia = plumber_auditoria = None  # cada passo abre o PDF e reporta a falha
+    try:
+        reference = completude.ler_referencia(pdf, plumber_referencia)
         cleaned = completude._juntar_paginas(
             [completude.sem_mobiliario(completude._normalizar(page))[0] for page in reference[0]]
         )
@@ -301,7 +305,11 @@ def convert_pdf(
         prepared.tables,
         reference=reference,
         docling_document=result.document,
+        plumber_aberto=plumber_auditoria,
     )
+    for aberto in (plumber_referencia, plumber_auditoria):
+        if aberto is not None:
+            aberto.close()
     findings.extend(audit_findings)
     findings = informative(findings)
     state = "rever" if any(f.severity != "info" for f in findings) else "sem_alertas_automaticos"

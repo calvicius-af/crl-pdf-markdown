@@ -64,6 +64,8 @@ def recover_tables(pdf, document):
     """Só substituir uma grelha densa defeituosa por linhas/colunas verificadas."""
     import pdfplumber
 
+    from .audit import dedupe_chars
+
     result = {}
     dense = [t for t in document.tables if t.data.num_cols > 8 and len(t.prov) == 1]
     if not dense:
@@ -73,7 +75,7 @@ def recover_tables(pdf, document):
         for item in dense:
             prov = item.prov[0]
             if prov.page_no not in pages:
-                page = source.pages[prov.page_no - 1].dedupe_chars()
+                page = dedupe_chars(source.pages[prov.page_no - 1])
                 pages[prov.page_no] = page, page.find_tables()
             page, tables = pages[prov.page_no]
             box = prov.bbox.to_top_left_origin(page.height)
