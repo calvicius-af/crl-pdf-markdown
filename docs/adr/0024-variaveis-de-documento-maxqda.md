@@ -37,10 +37,10 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
    Os avisos publicados como tal no índice entram no XLSX D (Avisos). Por exemplo, o
    documento 039/2026 entra no D com o nome já atribuído da família `C` do `crl2026`.
 9. Nos ACEP sem `CodigoGEPDGERT`, a variável de código fica vazia (03/12/2026).
-   Proposta de 09/12/2026 (issue #45), já aplicada no código e por confirmar pelo
-   António: o mesmo nos acordos de carreira reconhecidos pela tipologia documental
+   O mesmo nos acordos de carreira reconhecidos pela tipologia documental
    (`Tipo_conv` `ACC` com acordo de base ACCE ou ACCG), que também são depositados na
-   DGAEP e não têm código DGERT. Até 09/12/2026 iam para `Revisao`. Um `ACC` sem essa
+   DGAEP e não têm código DGERT (António Fula, 09/12/2026, issue #45). Até essa data iam
+   para `Revisao`. Um `ACC` sem essa
    classificação continua a ir para `Revisao`.
 10. `Natureza` e `SetorPublicoEmpresarial` são variáveis independentes, como em 2025.
     `SetorPublicoEmpresarial` recebe `Central` nas entidades `SEE`, `Local` nas `SEL` e
