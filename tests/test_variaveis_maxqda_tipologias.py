@@ -128,7 +128,9 @@ def test_sufixo_sem_correspondencia_fica_vazio_e_vai_para_revisao(tipo, sufixo):
 def test_tabela_de_subtipos_e_copiada_so_se_nao_existir_e_relida_em_cada_geracao(tmp_path):
     pasta = initialize(tmp_path / "RNC")
     tabela = pasta / vm.VOCABULARIOS / vm.TABELA_SUBTIPOS
-    assert tabela.read_bytes() == (vm.PACOTE / vm.TABELA_SUBTIPOS).read_bytes()
+    # O texto, e não os bytes: no Windows o checkout do pacote pode trazer CRLF.
+    assert tabela.read_text(encoding="utf-8-sig").splitlines() == (
+        vm.PACOTE / vm.TABELA_SUBTIPOS).read_text(encoding="utf-8-sig").splitlines()
     texto = tabela.read_text(encoding="utf-8-sig").replace(
         "A;Alteração salarial e outras;Alt. salarial e outras;", "A;Alteração salarial e outras;Alt. sal. equipa;")
     tabela.write_text(texto, encoding="utf-8")
