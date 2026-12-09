@@ -84,3 +84,22 @@ def test_converter_o_corpus_real_com_docling_da_o_mesmo_resultado_que_main(tmp_p
     saida = tmp_path / "saida"
     _crl_md("convert", PDF, "--out", saida, "--models", MODELOS, "--offline")
     _mesma_funcao(saida)
+
+
+@corpus
+def test_layout_onnx_pelo_comando_real_mantem_achados_completude_e_estrutura_de_main(tmp_path):
+    """O modelo de layout em ONNX (já incluído no pacote offline) em vez do torch.
+
+    Medido a 09/12/2026: Docling 225 s para 158 s no corpus. O Markdown pode
+    diferir em linhas soltas (uma, no corpus: uma hifenização desfeita); os
+    achados, a completude, o estado e a estrutura têm de ser os de main.
+    """
+    saida = tmp_path / "saida"
+    _crl_md("convert", PDF, "--out", saida, "--models", MODELOS, "--offline", "--layout", "onnx")
+    for pdf in sorted(PDF.glob("*.pdf")):
+        novo, antigo = _qualidade(saida, pdf), _qualidade(REFERENCIA, pdf)
+        assert novo["options"]["layout"] == "onnx"
+        assert _achados(novo) == _achados(antigo), pdf.name
+        assert novo["completeness"]["veredicto"] == antigo["completeness"]["veredicto"], pdf.name
+        assert novo["quality_status"] == antigo["quality_status"], pdf.name
+        assert novo["structure"] == antigo["structure"], pdf.name

@@ -7,7 +7,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from .caminhos import open_with_system
-from .pipeline import Options, run
+from .pipeline import Options, best_layout, run
 
 
 def main(argv=None):
@@ -214,7 +214,8 @@ def main(argv=None):
         args = (
             Path(source.get()),
             Path(output.get()),
-            Options(ocr.get(), Path(models.get()) if models.get() else None, offline.get()),
+            Options(ocr.get(), Path(models.get()) if models.get() else None, offline.get(),
+                    layout=best_layout(Path(models.get()) if models.get() else None)),
         )
         replace = overwrite.get()
         if not args[0].exists():

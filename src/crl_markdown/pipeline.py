@@ -30,6 +30,10 @@ class Options:
     models: Path | None = None
     offline: bool = False
     timeout: float = 900
+    # Motor do modelo de layout: «torch» (o de sempre) ou «onnx» (o mesmo modelo
+    # exportado, que vem no pacote offline). Medido a 09/12/2026 no corpus de
+    # ensaio: Docling 225 s para 158 s, com os mesmos achados.
+    layout: str = "torch"
 
 
 OFFLINE_KEYS = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
@@ -53,6 +57,19 @@ def apply_offline(offline: bool):
     if constants is not None:
         initial = (INITIAL_OFFLINE_ENV["HF_HUB_OFFLINE"] or "").upper()
         constants.HF_HUB_OFFLINE = offline or initial in {"1", "ON", "YES", "TRUE"}
+
+
+LAYOUTS = ("torch", "onnx")
+LAYOUT_ONNX = "docling-project--docling-layout-heron-onnx"
+
+
+def best_layout(models: Path | None) -> str:
+    """«onnx» quando a pasta de modelos o traz e o onnxruntime está instalado."""
+    try:
+        import onnxruntime  # noqa: F401
+    except ImportError:
+        return "torch"
+    return "onnx" if models and (models / LAYOUT_ONNX).is_dir() else "torch"
 
 
 def check_models(options: Options):
@@ -83,6 +100,15 @@ def validate_options(options: Options):
     """O que se pode recusar antes de carregar o Docling."""
     if options.timeout <= 0:
         raise ValueError("O tempo máximo deve ser positivo.")
+    if options.layout not in LAYOUTS:
+        raise ValueError(f"Motor de layout desconhecido: {options.layout}.")
+    if options.layout == "onnx":
+        try:
+            import onnxruntime  # noqa: F401
+        except ImportError as exc:
+            raise ValueError("Layout em ONNX pedido, mas o onnxruntime não está instalado.") from exc
+        if options.models and not (options.models / LAYOUT_ONNX).is_dir():
+            raise ValueError(f"Layout em ONNX pedido, mas {options.models} não tem {LAYOUT_ONNX}.")
     if options.models and not options.models.is_dir():
         raise ValueError(f"Pasta de modelos inexistente: {options.models}")
     check_models(options)
@@ -106,6 +132,14 @@ def make_converter(options: Options):
     )
     if options.ocr:
         pipeline.ocr_options = models.ocr_options()
+    if options.layout == "onnx":
+        from docling.datamodel.object_detection_engine_options import (
+            OnnxRuntimeObjectDetectionEngineOptions,
+        )
+        from docling.datamodel.pipeline_options import LayoutObjectDetectionOptions
+
+        pipeline.layout_options = LayoutObjectDetectionOptions(
+            engine_options=OnnxRuntimeObjectDetectionEngineOptions())
     pipeline.table_structure_options.mode = TableFormerMode.ACCURATE
     pipeline.table_structure_options.do_cell_matching = True
     return DocumentConverter(

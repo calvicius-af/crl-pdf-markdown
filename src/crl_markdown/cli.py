@@ -50,6 +50,8 @@ def main(argv=None):
     convert.add_argument("--models", type=Path, help="Pasta de modelos Docling")
     convert.add_argument("--offline", action="store_true", help="Usar apenas modelos locais")
     convert.add_argument("--timeout", type=float, default=900)
+    convert.add_argument("--layout", choices=["torch", "onnx"], default="torch",
+                         help="Motor do modelo de layout; onnx é mais rápido em CPU (experimental)")
     convert.add_argument("--overwrite", action="store_true")
     convert.add_argument(
         "--docling-cache",
@@ -116,9 +118,9 @@ def main(argv=None):
             reports = run(
                 args.source,
                 args.out,
-                Options(args.ocr, args.models, args.offline, args.timeout),
+                Options(args.ocr, args.models, args.offline, args.timeout, args.layout),
                 overwrite=args.overwrite,
-                converter=CachedConverter(args.docling_cache, Options(args.ocr, args.models, args.offline, args.timeout)) if args.docling_cache else None,
+                converter=CachedConverter(args.docling_cache, Options(args.ocr, args.models, args.offline, args.timeout, args.layout)) if args.docling_cache else None,
             )
         if any(
             r.get("state") == "falhou"
