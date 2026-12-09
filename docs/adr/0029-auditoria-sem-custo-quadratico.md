@@ -36,9 +36,10 @@ encontrou duas causas fora do Docling, na auditoria que corre depois dele:
    221 s só com CPU e 184 s com GPU. Markdown e achados iguais a main nos 24 PDF.
 2. Medido no contentor (8 PDF, 168 páginas): a fase depois do Docling passa de 79 s
    para 31 s, com Markdown, achados, completude e estrutura iguais.
-3. O código muda, por isso muda a impressão digital da conversão. A versão passa a
-   0.4.0rc8, para que duas instalações com o mesmo número deem a mesma impressão
-   digital; converter para uma pasta de saída nova, como nas versões anteriores.
+3. O código muda, por isso muda a impressão digital da conversão, que
+   `policies.fingerprint()` calcula a partir do código e dos perfis (a versão não entra
+   no cálculo). A versão passa a 0.4.0rc8 para que a etiqueta corresponda ao código
+   instalado. Converter para uma pasta de saída nova, como nas versões anteriores.
 4. Limitação: a correção depende de detalhes internos do pdfplumber 0.11
    (`FilteredPage._objects` e `Page._objects`). Os testes em `tests/test_audit_rapida.py`
    comparam o resultado com o do pdfplumber e falham se uma atualização o alterar; os de

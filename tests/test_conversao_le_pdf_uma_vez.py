@@ -107,3 +107,32 @@ def test_sem_leitura_partilhada_o_resultado_e_o_mesmo(tmp_path, pdf, conversor, 
     assert (tmp_path / "a/convencao.md").read_text("utf-8") == \
         (tmp_path / "b/convencao.md").read_text("utf-8")
     assert not abertos
+
+
+def test_falha_a_meio_da_abertura_das_copias_nao_deixa_o_pdf_aberto(tmp_path, pdf, conversor,
+                                                                     abertos, monkeypatch):
+    """A segunda abertura falha: a primeira fecha-se e cada passo lê o PDF por si."""
+    abrir = pdfplumber.open  # já é o contador de `abertos`
+    chamadas = []
+
+    def segunda_falha(*args, **kwargs):
+        chamadas.append(args)
+        if len(chamadas) == 2:
+            raise OSError("segunda abertura recusada")
+        return abrir(*args, **kwargs)
+
+    monkeypatch.setattr(pdfplumber, "open", segunda_falha)
+    relatorio = convert_pdf(pdf, tmp_path / "out/convencao.md", conversor, Options())
+    assert relatorio["quality_status"]
+    assert not abertos
+
+
+def test_erro_na_referencia_nao_deixa_o_pdf_aberto(tmp_path, pdf, conversor, abertos,
+                                                   monkeypatch):
+    def avaria(*args, **kwargs):
+        raise RuntimeError("referência ilegível")
+
+    monkeypatch.setattr("crl_markdown.legacy.completude.ler_referencia", avaria)
+    relatorio = convert_pdf(pdf, tmp_path / "out/convencao.md", conversor, Options())
+    assert relatorio["quality_status"]
+    assert not abertos
