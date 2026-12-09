@@ -151,11 +151,6 @@ def atomic_write(path: Path, content: str):
         temporary.unlink(missing_ok=True)
 
 
-# Nome fixo dos ficheiros dentro de uma correção (ADR-0026): o nome real do
-# documento está no revision.json e no apontador da versão ativa.
-PUBLICATION_NAME = "doc"
-
-
 def audit_paths(target: Path, audit_dir: Path | None = None) -> tuple[Path, Path]:
     """Exportação Docling e relatório de qualidade de um documento."""
     folder = audit_dir if audit_dir is not None else target.parent / "_auditoria"
@@ -237,8 +232,6 @@ def convert_pdf(
     overwrite: bool = False,
     *,
     audit_dir: Path | None = None,
-    markdown_override: str | None = None,
-    generated_headings_override=None,
     logical_name=None,
 ) -> dict:
     raw_target, report_target = audit_paths(target, audit_dir)
@@ -274,17 +267,6 @@ def convert_pdf(
     prepared = prepare(result.document, doc_id, subtype=subtype, reference_words=reference_words,
                        table_repairs=table_repairs)
     markdown = prepared.markdown
-    if markdown_override is not None:
-        from .quality import normalize
-        from .revisions import correction_structure
-        markdown = normalize(markdown_override)
-        prepared.generated_headings = list(generated_headings_override or ())
-        prepared.structure, prepared.structured_text = correction_structure(
-            markdown, prepared.generated_headings, doc_id, subtype)
-        prepared.tables = sum(t.type == 'table_open' for t in parser().parse(markdown))
-        prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT']
-        prepared.transformations.append({'stage': 'correcao_humana',
-            'reason': 'Versão editada separadamente; nova auditoria de conteúdo e estrutura.'})
     title_added = not any(
         token.type == "heading_open" and token.tag == "h1" for token in parser().parse(markdown)
     )
@@ -383,11 +365,6 @@ def _run(
     progress=print,
     converter=None,
     converter_factory=None,
-    entries_override=None,
-    relative_sources=None,
-    report_provider=None,
-    provenance=None,
-    publication=False,
 ) -> list[dict]:
     """Converte um PDF ou uma pasta de PDFs.
 
@@ -396,38 +373,21 @@ def _run(
     nativa leva esse processo, não a corrida. Com `converter`, a conversão
     corre neste processo, como nos testes e na reaplicação de uma cache.
     """
-    entries = discover(source) if entries_override is None else entries_override
+    entries = discover(source)
     if not entries:
         raise ValueError("Não foram encontrados PDFs.")
-    if publication and (relative_sources is None or len(entries) != 1
-                        or entries[0][1] != Path(PUBLICATION_NAME + '.md')):
-        raise ValueError('Uma publicação de correção tem um único documento com nome fixo.')
-    if relative_sources is not None and (
-            len(relative_sources) != len(entries)
-            or any(Path(name).is_absolute() or '..' in Path(name).parts
-                   or (Path(name).with_suffix('.md') != relative and not publication)
-                   for name, (_, relative) in zip(relative_sources, entries))):
-        raise ValueError('As identidades documentais não correspondem às saídas da seleção.')
     # Detecta colisões também em volumes Windows/macOS que ignoram maiúsculas.
     names = [str(relative).casefold() for _, relative in entries]
     if len(names) != len(set(names)):
         raise ValueError("PDFs com nomes que colidem na saída Markdown.")
     if any("_auditoria" in relative.parts for _, relative in entries):
         raise ValueError("O nome _auditoria está reservado para os relatórios.")
-    from .review_history import archive_legacy_manifest, protect_reviewed_outputs
-    protect_reviewed_outputs(output, entries, overwrite=overwrite)
-    archive_legacy_manifest(output)
     manifest = new_manifest(
         source,
         output,
         entries,
         {**_options_record(options), "overwrite": overwrite},
-        relative_sources=relative_sources,
     )
-    if provenance is not None:
-        manifest['provenance'] = provenance
-    if publication:
-        manifest['publication'] = True
     reports = []
     # Os relatórios do lote são escritos já no início e atualizados a cada
     # documento: uma corrida longa interrompida (janela fechada, falta de
@@ -453,7 +413,7 @@ def _run(
     progress(f"Corrida {manifest['run_id']}: {len(entries)} PDF de {source}")
     isolated = None
     try:
-        if converter is None and report_provider is None:
+        if converter is None:
             validate_options(options)
             # O processo de conversão herda o ambiente: o modo offline tem de
             # estar decidido antes de ele arrancar.
@@ -470,7 +430,7 @@ def _run(
             target = output / relative
             audit_dir = output / "_auditoria" / "documentos" / relative.parent
             try:
-                report = None if overwrite or report_provider is not None else adopt_previous_report(pdf, target, audit_dir)
+                report = None if overwrite else adopt_previous_report(pdf, target, audit_dir)
                 if report is not None:
                     stored = report.get('options', {})
                     if (report.get('pipeline_fingerprint') != fingerprint()
@@ -483,16 +443,11 @@ def _run(
                                          'exigem nova extração numa pasta nova.')
                     # Retomar uma corrida: o mesmo PDF já foi convertido.
                     report["reused"] = True
-                elif report_provider is not None:
-                    report = report_provider(pdf, target, audit_dir)
                 elif isolated is not None:
                     report = isolated.convert_pdf(pdf, target, overwrite, audit_dir)
                 else:
-                    report = convert_pdf(
-                        pdf, target, converter, options, overwrite, audit_dir=audit_dir,
-                        logical_name=(Path(relative_sources[index - 1]).stem
-                                      if relative_sources is not None else None),
-                    )
+                    report = convert_pdf(pdf, target, converter, options, overwrite,
+                                         audit_dir=audit_dir)
             except Exception as exc:
                 if isinstance(exc, FalhaArranque):
                     raise
@@ -506,14 +461,6 @@ def _run(
                     "traceback": getattr(exc, "remote_traceback", "") or "".join(traceback.format_exception(exc)),
                 }
             report = {**manifest["documents"][index - 1], **report}
-            from .occurrences import record_version
-            try:
-                record_version(output, report['relative_source'], report)
-            except OSError as exc:
-                # O histórico de ocorrências é complementar: uma falha aqui fica
-                # registada neste documento e não interrompe os restantes.
-                report["occurrence_record_error"] = f"{type(exc).__name__}: {exc}"
-                progress(f"  Aviso: histórico de ocorrências não gravado ({exc})")
             manifest["documents"][index - 1] = report
             reports.append(report)
             progress(
@@ -551,6 +498,4 @@ def run(source: Path, output: Path, options: Options, **kwargs) -> list[dict]:
     # (ocorrências, correções, documentos) ficam livres do limite de 260.
     output = longpath(output)
     with exclusive(output / "_auditoria" / ".operacao.lock"):
-        from .review_exchange import ensure_complete_imports
-        ensure_complete_imports(output)
         return _run(source, output, options, **kwargs)

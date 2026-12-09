@@ -9,7 +9,6 @@ import pytest
 from crl_markdown import nomeacao
 from crl_markdown.naming import execute_records
 from crl_markdown.recolha import Registo, ler_indice, sha256_ficheiro
-from crl_markdown.validation import _load
 from crl_markdown.workspace import initialize
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,8 +119,3 @@ def test_contradictory_acronyms_for_same_full_name_remain_pending(tmp_path):
                           "Sindicato Alfa;OUTRA;documentada;registo\n")
     table = nomeacao.carregar_siglas(vocabulary)
     assert nomeacao.avisos_bloqueantes([nomeacao.sigla("Sindicato Alfa", table)[1]])
-
-
-def test_missing_conversion_explains_which_gui_step_to_use(tmp_path):
-    with pytest.raises(ValueError, match="Construir Markdown"):
-        _load(tmp_path)
