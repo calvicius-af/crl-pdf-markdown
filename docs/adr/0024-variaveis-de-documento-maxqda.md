@@ -1,9 +1,11 @@
 # ADR-0024: Variáveis de documento para o MAXQDA
 
-1. Estado: aceite; implementação em curso (issue #47). Tipologia A com as variáveis de
-   identificação implementada no issue #48.
+1. Estado: aceite; implementado (spec #47). Tipologia A com as variáveis de
+   identificação no issue #48; restantes variáveis e tipologias nos issues #49 a #54.
+   Falta o piloto de importação no MAXQDA 27 (issue #37).
 2. Datas das decisões: 26/11/2026, 27/11/2026 e 03/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc6, com a implementação do issue #48 (04/12/2026).
+3. Revisto para a versão 0.4.0rc6, com a implementação dos issues #48 (04/12/2026) e
+   #49 a #54 (09/12/2026).
 
 ## Contexto
 
@@ -108,11 +110,78 @@ MAXQDA 27 (spec #47, decisão de teste 5).
    *Consequência.* Uma pasta de trabalho noutro caminho, com PDF e registo com caminhos
    antigos, falha na nomeação e no XLSX da mesma maneira.
 
+## Decisões de implementação (09/12/2026, issues #49 a #54)
+
+Propostas na implementação das restantes variáveis e tipologias. Como as anteriores,
+ficam em vigor até serem confirmadas ou alteradas pela equipa; as marcadas com «piloto»
+confirmam-se na importação de teste no MAXQDA 27.
+
+1. **Ficheiros e grupos.** Um XLSX por tipologia em `2_processamento/maxqda/`
+   (`variaveis_maxqda_A_convencoes.xlsx` a `variaveis_maxqda_E_decisoes_judiciais.xlsx`),
+   escritos todos em cada geração, mesmo vazios. Grupos `Adesoes_AAAA`, `Portarias_AAAA`,
+   `Avisos_AAAA` e `DecisoesJudiciais_AAAA` (piloto).
+2. **Colunas.** Pela ordem: identificação; `Tipo_conv`, `SubTipo_conv`,
+   `SubTipo_conv_Reg`; `Natureza`, `SetorPublicoEmpresarial`; entidades; CAE;
+   `CodigoGEPDGERT`, `Doc_base`; `Portaria` só nas portarias. O XLSX E não tem
+   `Natureza`, setor, entidades nem CAE (tabela 3.2). `Amb_Geografico` e paralelos não
+   entram (spec #47, decisão 7).
+3. **Tabela de subtipos.** Um só CSV editável, `maxqda_subtipos.csv`, com a coluna
+   `tipologia`. Nas convenções compara-se o texto depois do último ` - ` do título; nos
+   avisos, o início do título depois de `Aviso n.º N/AAAA -`. A comparação ignora acentos,
+   maiúsculas e o espaço à volta da barra; a expressão mais longa ganha.
+4. **Ordem das regras nas convenções.** Marcação manual; `IPT` no título; `Retificação`
+   e `Deliberação` pelo tipo publicado (`RECT`, `DELI`); tabela de subtipos; sem sufixo.
+   «Sem sufixo» quer dizer tipo publicado sem segmento de subtipo (`CCT`, `AE`, `ACT`) e
+   último segmento do título que não fala de alteração, revisão, consolidação,
+   retificação ou deliberação; nos restantes casos, sem correspondência, o subtipo fica
+   vazio e vai para `Revisao`. `1ª Convenção` e `1ª Convenção A_rever` repetem-se em
+   `SubTipo_conv_Reg` (em 2025, `1ª Convenção` também se repetia). Um `ACC` sem sufixo
+   com documento alterado também recebe `A_rever`.
+5. **Subtipos fora das convenções.** Adesões e acórdãos: vazio, sem revisão (não se
+   aplica). Portarias: `PE` sem marcador vazio; `PE-ALT` e `PCT-ALT` dão `Alteração` e
+   `Revisão Parcial`. Avisos: as categorias de alteração dão `Revisão Parcial` em
+   `SubTipo_conv_Reg`, a deliberação dá `Deliberação`, e a cessação `AV-CES` nos dois.
+6. **Marcação manual de IPT.** `maxqda_marcacoes_ipt.csv`, com as colunas
+   `IDDocumento`, `SubTipo_conv` (só `IPT` é aceite) e `nota`. Uma marcação para um
+   documento que não está no registo, que não é convenção, com ID inválido ou com outro
+   valor vai para `Revisao` do XLSX A e não é aplicada.
+7. **Natureza.** Do âmbito do nome `crl2026`: `P` e `S` dão `Privada`, `A` dá `Pública`.
+   Segue 2025, em que as empresas do SPE com contrato de trabalho privado eram `Privada`.
+8. **SetorPublicoEmpresarial.** Só quando o nome tem âmbito `S`. O subsetor vem da coluna
+   `ambito_subsetor` da lista de siglas (a efectiva da pasta de trabalho ou, sem ela, a do
+   pacote), para o primeiro outorgante patronal que lá esteja pelo nome ou, quando a
+   grafia do índice difere, pela sigla patronal do nome (só se essa sigla tiver um único
+   subsetor). Sem subsetor, fica vazio e vai para `Revisao`. Com âmbito `P` ou `A` fica vazio, mesmo que a lista tenha subsetor
+   (caso da TAP, resposta 20).
+9. **Entidades.** As siglas são lidas do próprio nome do ficheiro e associadas ao lado
+   (patronal ou sindical) dos outorgantes que a nomeação escolheu. Uma sigla encurtada
+   no nome fica encurtada na variável. Portarias de condições de trabalho e avisos sem
+   outorgantes (marcador de tipo no nome) ficam sem entidades e sem revisão.
+10. **CAE.** A tabela `maxqda_cae_setores.csv` tem uma linha por descritor de
+    `SetoresAtividade`; só contam as linhas com `validado = sim`, e uma linha validada
+    sem secção é um descritor não classificante. Todos os descritores do documento têm
+    de estar validados; secções diferentes são ambíguas; várias divisões da mesma secção
+    deixam `CAE_div` vazio. `CAE_div` é número, como em 2025. O pacote traz a tabela só
+    com o cabeçalho: até a equipa a preencher, as três variáveis vão para `Revisao`.
+    Quando o índice tiver `CAE` (vazia em 2026, formato por confirmar), aceita-se a
+    letra da secção ou a divisão de dois dígitos no início, com a etiqueta da tabela.
+11. **Portaria.** Número e ano no Diário da República (`457/2025`, `12-A/2025`), lidos de
+    `DocumentosEmVigor` ou do título com a mesma regra da nomeação.
+12. **Código e `Doc_base` dos avisos.** Num aviso sobre um acordo do setor público (ACEP,
+    ACCE, ACCG), a ausência de código e a referência a um acordo do Diário da República
+    não vão para `Revisao`, como no ACEP (decisão 9). Nas restantes tipologias, um
+    documento sem código vai para `Revisao`.
+13. **Limite de texto.** Um valor de texto com mais de 63 caracteres (fora do grupo, do
+    nome e de `TipoSubTipoDoc`) vai para `Revisao`, sem corte.
+14. **Janela.** O botão **Gerar variáveis MAXQDA (sem rede)** chama
+    `variaveis_maxqda.gerar_e_resumir`, a mesma função de `crl-md maxqda-variables`, e
+    mostra a pasta e o número de linhas em `Revisao`.
+
 ## Consequências
 
 1. O gerador pode avançar com estas regras (especificação no issue #47).
 2. Fica por decidir a variável regional, sem bloquear o gerador.
-3. O XLSX A é escrito no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
+3. Os XLSX são escritos no fim de cada nomeação aplicada (`crl-md name --aplicar` e botões
    da janela), mesmo quando o lote fica todo pendente, e nunca numa simulação. Pode ser
    regenerado sem renomear com `crl-md maxqda-variables --workspace PASTA`. Se o XLSX
    estiver aberto no Excel, a nomeação e o catálogo ficam guardados e a mensagem dá o

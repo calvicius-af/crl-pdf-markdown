@@ -15,7 +15,7 @@ from crl_markdown import variaveis_maxqda
 from crl_markdown.cli import main
 from crl_markdown.recolha import Registo, sha256_ficheiro
 from crl_markdown.workspace import initialize
-from tests.test_variaveis_maxqda import _documentos
+from tests.test_variaveis_maxqda import _cae_validada, _documentos  # noqa: F401 (fixture)
 
 ID = 5  # coluna IDDocumento em Variaveis
 ID_REVISAO = 3  # coluna IDDocumento em Revisao

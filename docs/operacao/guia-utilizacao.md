@@ -1,7 +1,8 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026) e os
-caminhos de auditoria curtos do ADR-0026 (07/12/2026).
+Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026), os
+caminhos de auditoria curtos do ADR-0026 (07/12/2026) e as variáveis MAXQDA das cinco
+tipologias do ADR-0024 (09/12/2026).
 
 ## Utilização normal
 
@@ -302,10 +303,12 @@ O segundo renomeia, guarda a tabela de correspondência em
 `0_gestao\catalogo\correspondencia_nomes_crl2026.csv` e atualiza o catálogo e o
 `metadados_sharepoint.xlsx`. Deve correr antes de importar os documentos no MAXQDA.
 
-No fim de cada nomeação aplicada, escreve também
-`2_processamento\maxqda\variaveis_maxqda_A_convencoes.xlsx`, com as variáveis de
-documento das convenções para importar no MAXQDA 27 (Variáveis, Importar variáveis de
-documento; folha `Variaveis`). Só entram documentos cujo PDF nomeado existe com esse nome
+No fim de cada nomeação aplicada, escreve também em `2_processamento\maxqda\` um XLSX
+por tipologia (`variaveis_maxqda_A_convencoes.xlsx`, `_B_adesoes`, `_C_portarias`,
+`_D_avisos` e `_E_decisoes_judiciais`), com as variáveis de documento para importar no
+MAXQDA 27 (Variáveis, Importar variáveis de documento; folha `Variaveis`). Na janela, o
+botão **Gerar variáveis MAXQDA (sem rede)** faz o mesmo que o comando abaixo e diz, no
+fim, a pasta dos ficheiros e quantas linhas ficaram em `Revisao`. Só entram documentos cujo PDF nomeado existe com esse nome
 e com o conteúdo registado; um nome repetido fica na folha `Revisao`, que lista o que
 ficou por resolver. A folha `Proveniencia` dá a origem de cada valor. Para o voltar a
 gerar sem renomear nada, com as mesmas opções `--registo`, `--siglas`, `--ambitos` e
@@ -320,6 +323,20 @@ Para utilizar siglas corrigidas na pasta RNC, acrescente
 Pode também indicar `--ambitos` para o vocabulário confirmado da equipa. Se o XLSX
 estiver aberto no Excel, a nomeação fica guardada e a mensagem de erro dá o comando
 `maxqda-variables` já com estas opções; feche o Excel e corra-o tal como aparece.
+
+A equipa mantém três tabelas em `0_gestao\vocabularios\`, criadas na primeira
+abertura da pasta e nunca substituídas pela aplicação. São relidas em cada geração:
+
+1. `maxqda_subtipos.csv`: sufixo do título (convenções) ou início do título (avisos)
+   para `SubTipo_conv` e `SubTipo_conv_Reg`;
+2. `maxqda_marcacoes_ipt.csv`: uma linha por documento a marcar como `IPT`, com o
+   `IDDocumento` (`49/2026`) e `IPT` na coluna `SubTipo_conv`. Prevalece sobre o título;
+3. `maxqda_cae_setores.csv`: cada descritor de `SetoresAtividade` com `CAE_sec`,
+   `CAE_div` e `EtiquetaCAE_rev4`. Só contam as linhas com `sim` na coluna `validado`;
+   um descritor validado sem secção é «não classificante» e é ignorado.
+
+Edite-as no Excel guardando como CSV com `;`. O que as tabelas não resolvem fica vazio
+e aparece na folha `Revisao` de cada XLSX, com o motivo.
 
 ## Ler o relatório e agir
 

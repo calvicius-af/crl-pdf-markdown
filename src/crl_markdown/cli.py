@@ -279,9 +279,9 @@ def main(argv=None):
         if args.command == "maxqda-variables":
             from . import variaveis_maxqda
             initialize(args.workspace)
-            caminhos, resultado = variaveis_maxqda.regenerar(args.workspace, args.registo,
-                                                             args.siglas, args.ambitos, args.esquema)
-            print(variaveis_maxqda.texto_resumo(caminhos, resultado))
+            _caminhos, _resultado, texto = variaveis_maxqda.gerar_e_resumir(
+                args.workspace, args.registo, args.siglas, args.ambitos, args.esquema)
+            print(texto)
             return 0
         if args.command == "collect":
             return collect(args)
