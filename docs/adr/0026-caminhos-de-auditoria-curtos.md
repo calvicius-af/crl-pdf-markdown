@@ -1,6 +1,6 @@
 # ADR-0026: Caminhos de auditoria curtos
 
-1. Estado: aceite; implementado no ramo `claude/project-thread-m8wxml` (issue #58).
+1. Estado: aceite; implementado e integrado em main (issue #58, PR #59, 09/12/2026).
 2. Data da decisão: 07/12/2026 (António Fula).
 3. Revisto para a versão 0.4.0rc6 com as alterações deste ADR.
 

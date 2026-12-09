@@ -1,17 +1,22 @@
 # CRL — PDF para Markdown
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões estão nos
+[registos de decisão](docs/adr/README.md).
+
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
-A versão **0.4.0rc6**, em preparação, acrescenta à 0.4.0rc5 a janela
-**Aprovar siglas pendentes…**, para decidir na aplicação as siglas que bloqueiam
-documentos. A 0.4.0rc5 juntou a correção dos caminhos longos das pastas
-sincronizadas (0.4.0rc4) à convenção de nomes curta crl2026, com pastas planas e
-o ficheiro de metadados para o SharePoint. Ambas se aplicam a uma instalação
-0.4.0rc3 ou posterior com um pacote de atualização, sem reinstalar. O estado da construção está no
-[PR do candidato](https://github.com/calvicius-af/crl-pdf-markdown/pull/20).
+A versão **0.4.0rc7** junta à 0.4.0rc6 (janela **Aprovar siglas pendentes…**) a
+rotação de páginas com tabelas deitadas ([ADR-0025](docs/adr/0025-rodar-paginas-tabelas-deitadas.md)),
+os caminhos de auditoria curtos para o SharePoint
+([ADR-0026](docs/adr/0026-caminhos-de-auditoria-curtos.md)) e os XLSX de variáveis
+de documento para o MAXQDA ([ADR-0024](docs/adr/0024-variaveis-de-documento-maxqda.md)).
+Aplica-se a uma instalação 0.4.0rc3 ou posterior com um pacote de atualização,
+sem reinstalar. Os caminhos curtos mudam a impressão digital da conversão: converta
+para uma pasta de saída nova.
 A entrega oficial depende da construção e do
-[ensaio de aceitação numa estação CRL](docs/desenvolvimento/distribuicao-windows.md).
+[ensaio de aceitação numa estação CRL](docs/desenvolvimento/distribuicao-windows.md),
+acompanhado no [issue #37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
 Os comandos abaixo destinam-se ao desenvolvimento e à preparação técnica.
 
 Variante de [crl-app-cct](https://github.com/calvicius-af/crl-app-cct), com o
@@ -22,8 +27,8 @@ PDF → Docling → regras de estrutura e leitura do AppCCT → Markdown
                                                        → completude e diagnóstico
 ```
 
-A versão 0.2 recupera o núcleo de extração, legibilidade e auditoria do projeto
-original. Não executa pré-codificação, comparação temática nem geração de QDPX.
+A versão 0.2 recuperou o núcleo de extração, legibilidade e auditoria do projeto
+original. A aplicação não executa pré-codificação, comparação temática nem geração de QDPX.
 O formato documental de trabalho é Markdown; os dados de auditoria ficam à parte.
 
 ## Organização RNC e fecho do desenvolvimento
@@ -77,7 +82,8 @@ O caminho antigo `data/`/`results/` continua disponível para compatibilidade;
 As revisões globais são comparadas com a versão completa anterior, cláusula a
 cláusula: `prepare-comparisons` cria uma pasta por convenção em
 `3_analise/comparacoes`, com o PDF actual e a lista do que falta descarregar, e
-`compare` produz um Excel por pasta. Ver [comparações](docs/operacao/comparacoes.md).
+`compare` produz um Excel por pasta. Ver [comparações](docs/operacao/comparacoes.md)
+e o [ADR-0028](docs/adr/0028-comparacao-com-a-versao-completa-anterior.md).
 
 O [pacote técnico offline](docs/operacao/instalacao-offline.md) continua disponível
 para o apoio preparar a distribuição. A instalação numa estação Windows e a importação
@@ -86,7 +92,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc6**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc7**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.
@@ -236,8 +242,10 @@ O nome tem até 63 caracteres (limite do MAXQDA) e os campos
 3. família numa letra: `C` convenção, `E` extensão (PE, PCT, PRT), `D` acordo de
    adesão, `X` cessação de vigência, `J` acórdão, `V` aviso;
 4. SEQ, o número do documento no ano atribuído pela DGCP, com 3 dígitos;
-5. obra: o código DGERT com 6 dígitos (`027251`), ou `EP` + número do acordo e ano
-   na Administração Pública (`EP001-2026`, `CE057-2025`);
+5. obra: o código DGERT com 6 dígitos (`027251`), ou, na Administração Pública,
+   `EP` + número do acordo e ano (`EP001-2026`) e `CE` nos acordos coletivos de
+   carreira especial (`CE057-2025`). A regra `CG` para os acordos coletivos de
+   carreiras gerais está aprovada mas ainda não implementada (issue #45);
 6. versão abrangida, só nas extensões, adesões, retificações e deliberações de
    comissão paritária: SEQ e ano da versão a que o ato se aplica (`193-2025`);
 7. as siglas da primeira entidade empregadora e do primeiro sindicato. As
@@ -265,7 +273,8 @@ tipologia (convenções, adesões, portarias, avisos, decisões judiciais), em
 e `Proveniencia`. Para os regenerar sem renomear: `crl-md maxqda-variables --workspace
 PASTA`, ou o botão **Gerar variáveis MAXQDA (sem rede)** da janela. As tabelas da
 equipa (`maxqda_subtipos.csv`, `maxqda_marcacoes_ipt.csv`, `maxqda_cae_setores.csv`)
-ficam em `0_gestao/vocabularios/`. Regras no ADR-0024 e na spec #47.
+ficam em `0_gestao/vocabularios/`. Regras no ADR-0024 e na spec #47. A tabela CAE
+do pacote só tem o cabeçalho: é preenchida pela equipa (issue #37).
 
 Um nome atribuído não muda. Por isso, um documento com dados incertos fica
 `por_confirmar` e não é copiado: siglas adivinhadas, âmbito proposto por regra
@@ -277,8 +286,8 @@ prioridade sobre o do pacote, mas é gerado pela aplicação e não se edita à 
 
 As siglas vêm da `src/crl_markdown/vocabularios/lista_siglas_global.csv`, a fonte
 única e a única cópia da lista no repositório, através do `siglas.csv` gerado a
-partir dela. Cada entidade que entra num nome tem uma de
-seis origens (decisão de 2026-11-27):
+partir dela ([ADR-0027](docs/adr/0027-siglas-fonte-unica-e-diario.md)). Cada
+entidade que entra num nome tem uma de seis origens (decisão de 2026-11-27):
 
 1. `lista`: o nome está na lista;
 2. `equivalencia`: o nome está na lista com outra grafia (forma jurídica no fim,
@@ -461,7 +470,15 @@ results/_auditoria/documentos/documento.docling.md      ← exportação Markdow
 results/_auditoria/documentos/documento.docling.json    ← itens e geometria Docling
 results/_auditoria/documentos/documento.qualidade.json  ← métricas, estrutura, alertas e hashes
 results/_auditoria/documentos/documento.qualidade.md    ← diagnóstico legível
+results/_auditoria/correcoes/<chave>/                   ← correções versionadas (chave de 16 caracteres)
 ```
+
+Os nomes dentro de `_auditoria/correcoes`, `ocorrencias` e `versoes` são curtos,
+para caberem no limite de 260 caracteres do Windows e na sincronização do
+SharePoint ([ADR-0026](docs/adr/0026-caminhos-de-auditoria-curtos.md)). Uma
+reauditoria sem destino indicado vai para a pasta irmã `<original>_reauditoria_01`,
+`_02` e seguintes. A pasta de saída deve ter até 141 caracteres, ou 126 se for
+reauditar ao lado.
 
 Com uma pasta de entrada com subpastas, os Markdown repetem as subpastas e os
 ficheiros de auditoria de cada documento ficam em `_auditoria/documentos/`, com
@@ -470,10 +487,11 @@ atualizados depois de cada documento: uma corrida interrompida deixa o
 diagnóstico do que foi feito, com o estado `interrompida`. Repetir a corrida
 com a mesma pasta de saída retoma-a: um documento já convertido a partir do
 mesmo PDF (mesmo SHA-256) é reaproveitado sem nova extração; um PDF diferente
-com saída existente continua a exigir `--overwrite`. As conversões feitas com a
-versão anterior, que tinham `_auditoria` em cada pasta, também são
-reaproveitadas, e os seus ficheiros de auditoria passam para
-`_auditoria/documentos/`. Na interface, fechar a janela durante uma conversão
+com saída existente continua a exigir `--overwrite`. As conversões feitas com
+versões antigas, que tinham `_auditoria` em cada pasta, passam os seus ficheiros
+de auditoria para `_auditoria/documentos/`. A partir da 0.4.0rc7, as extrações
+anteriores não são reaproveitadas e as correções e decisões de pastas antigas não
+são lidas (ADR-0026): converta para uma pasta nova. Na interface, fechar a janela durante uma conversão
 pede confirmação.
 
 O Docling corre num processo separado, com os modelos carregados uma vez e

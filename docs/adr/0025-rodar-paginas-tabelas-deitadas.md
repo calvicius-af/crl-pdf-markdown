@@ -1,6 +1,6 @@
 # ADR-0025: Rodar páginas antes de reextrair tabelas deitadas
 
-1. Estado: aceite; implementado no ramo `claude/project-thread-rwpap7`.
+1. Estado: aceite; implementado e integrado em main (PR #56, 04/12/2026).
 2. Data da decisão: 04/12/2026 (António Fula).
 3. Revisto para a versão 0.4.0rc6.
 

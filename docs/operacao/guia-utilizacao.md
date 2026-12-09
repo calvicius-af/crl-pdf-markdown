@@ -1,6 +1,6 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026), os
+Revisto para a versão 0.4.0rc7 (09/12/2026), com a rotação de páginas do ADR-0025 (04/12/2026), os
 caminhos de auditoria curtos do ADR-0026 (07/12/2026) e as variáveis MAXQDA das cinco
 tipologias do ADR-0024 (09/12/2026).
 

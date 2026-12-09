@@ -1,5 +1,7 @@
 # Instalar e reparar sem internet
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). Este procedimento técnico vem da linha 0.3 e exige Python pré-instalado. Na linha 0.4, a instalação normal é o [instalador Windows completo](instalacao-windows.md); este guia serve ao apoio para preparar pacotes técnicos e reparar instalações.
+
 Para a versão de teste, comece pelo [guia curto](testar-pacote-offline.md).
 
 ## Para quem vai utilizar

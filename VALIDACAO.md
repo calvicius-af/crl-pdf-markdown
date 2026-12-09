@@ -1,5 +1,7 @@
 # Validação de extração e Markdown — 1 de outubro de 2026
 
+Registo histórico, com as datas e versões de cada ensaio; não foi revisto para a versão 0.4.0rc7. A aceitação em curso está no [issue #37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
+
 Seguimento de 27/10: [auditoria das 18 convenções com divergências de montantes](docs/desenvolvimento/montantes-2026-10-27.md).
 Dois defeitos do comparador corrigidos; AMOUNTS passa de 18 para 16 no subconjunto,
 com 17 bloqueados e um para revisão. Suíte local: **600 aprovados, 23 omissões**.

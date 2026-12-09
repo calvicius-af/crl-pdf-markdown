@@ -1,5 +1,7 @@
 # Testar o CRL sem internet
 
+Documento histórico da linha 0.3.1 (pacotes de teste com Python pré-instalado), conservado como referência; última revisão para a versão 0.4.0rc7 (09/12/2026), sem alterações de conteúdo. Para a linha 0.4, use o [instalador Windows completo](instalacao-windows.md).
+
 Este pacote é uma versão de teste para o sistema/Python indicados em `pacote.json`.
 Inclui a aplicação, todas as bibliotecas e os modelos locais. Conserve a pasta
 completa. O pacote Windows de teste usa Python **3.13, 64 bits, com Tcl/Tk**;

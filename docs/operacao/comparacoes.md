@@ -1,5 +1,7 @@
 # Comparar com a versão completa anterior
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). Decisão no [ADR-0028](../adr/0028-comparacao-com-a-versao-completa-anterior.md); as fases seguintes estão no [issue #39](https://github.com/calvicius-af/crl-pdf-markdown/issues/39).
+
 Cada revisão global publicada no ano é comparada, cláusula a cláusula, com a
 versão completa anterior da mesma convenção. O resultado é um Excel por
 convenção, em `3_analise/comparacoes`.
