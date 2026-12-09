@@ -101,8 +101,8 @@ estendidos em todas as operações (desde a 0.4.0rc4), mas a sincronização, o
 Explorador do Windows e o Office continuam limitados a 260 caracteres. Por isso, a
 partir da 0.4.0rc7 os nomes dentro de `_auditoria` são curtos (ADR-0026):
 
-1. mantenha a pasta de saída perto da raiz da biblioteca, com até 141 caracteres,
-   ou 126 se for reauditar para uma pasta ao lado;
+1. mantenha a pasta de saída perto da raiz da biblioteca, com até 139 caracteres,
+   ou 124 se for reauditar para uma pasta ao lado;
 2. converta para uma pasta de saída nova depois de instalar a 0.4.0rc7: as
    correções e decisões de pastas criadas antes não são lidas;
 3. os nomes dos PDF seguem o esquema crl2026 (até 63 caracteres) em pastas sem

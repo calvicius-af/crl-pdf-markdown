@@ -1,5 +1,7 @@
 # Integração da nota e das fontes — 13/10/2026
 
+> Registo histórico de 13/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Registo histórico da primeira integração. A [consolidação posterior](fecho-2026-10-13.md)
 atualiza nomes, siglas e estado das verificações; as contagens abaixo descrevem esse momento.
 

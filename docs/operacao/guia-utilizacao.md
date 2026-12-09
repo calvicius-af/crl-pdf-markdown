@@ -93,7 +93,7 @@ Os nomes dentro de `_auditoria` são curtos para caberem no limite de 260 caract
 do Windows e na sincronização do SharePoint (ADR-0026): cada documento tem uma chave
 de 16 caracteres, e dentro de cada correção os ficheiros chamam-se `doc.*` (o nome
 real está no `revision.json`). Mantenha a pasta de saída perto da raiz da biblioteca:
-com o nome `crl2026` mais longo, a pasta de saída pode ter até 141 caracteres, ou 126
+com o nome `crl2026` mais longo, a pasta de saída pode ter até 139 caracteres, ou 124
 se for reauditar para uma pasta ao lado. As pastas de saída criadas antes desta
 alteração não são lidas para correções e decisões: converta para uma pasta nova.
 

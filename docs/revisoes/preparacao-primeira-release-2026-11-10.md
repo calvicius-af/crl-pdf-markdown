@@ -1,5 +1,7 @@
 # Preparação da primeira release — revisão de 10/11/2026
 
+> Registo histórico de 10/11/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Âmbito: código e documentação locais da versão `0.4.0rc2`. Esta revisão não
 constitui aceitação do instalador Windows, nova extração do corpus real ou
 validação da importação no MAXQDA. As propostas abaixo não estão implementadas.

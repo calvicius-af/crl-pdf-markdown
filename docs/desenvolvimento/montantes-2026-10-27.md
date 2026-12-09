@@ -1,5 +1,7 @@
 # Auditoria de montantes — 27/10/2026
 
+> Registo histórico de 27/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Foram investigadas e reauditadas as 18 convenções selecionadas por `AMOUNTS`
 e `blocked` na corrida integral de 16/10. Dois defeitos do comparador foram
 corrigidos sem alterar os PDFs, os Markdown ou os bloqueios por perdas reais.

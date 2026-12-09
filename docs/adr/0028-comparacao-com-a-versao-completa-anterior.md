@@ -21,7 +21,7 @@ do comparador original dava como iguais cláusulas em que só mudava um valor.
 ## Decisão
 
 1. A aplicação cria uma pasta por revisão global em `3_analise/comparacoes`, com o nome
-   do ficheiro e uma cópia do PDF actual verificada pelo SHA-256
+   do ficheiro e uma cópia do PDF atual verificada pelo SHA-256
    (`prepare-comparisons`), e escreve `pendentes.csv` com o que falta.
 2. A versão anterior é descarregada à mão pela equipa e posta na pasta da convenção.
 3. `compare` produz um Excel por pasta (folhas Comparação, Resumo e Proveniência).
@@ -29,7 +29,7 @@ do comparador original dava como iguais cláusulas em que só mudava um valor.
    vez do limiar de 0,995.
 5. Há uma classe `alteracao_formal` para diferenças só de espaçamento, pontuação,
    translineação ou grafia anterior ao Acordo Ortográfico.
-6. Se o PDF já foi convertido na mesma pasta RNC, a comparação usa essa extracção
+6. Se o PDF já foi convertido na mesma pasta RNC, a comparação usa essa extração
    Docling; senão, lê o PDF com pdfplumber e avisa na Proveniência.
 7. Ficam para fases seguintes, por aprovar: descarga automática da versão anterior
    (exige os índices dos anos anteriores), acesso na interface gráfica e variáveis

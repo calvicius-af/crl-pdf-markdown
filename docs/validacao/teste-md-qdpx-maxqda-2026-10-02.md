@@ -1,5 +1,7 @@
 # Teste Markdown → QDPX → MaxQDA — 2 de outubro de 2026
 
+> Registo histórico de 02/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 **Resultado: não aprovado para preservar a formatação e atribuir os metadados.**
 Retorno do utilizador em 2026-10-02, após a importação manual no MaxQDA.
 

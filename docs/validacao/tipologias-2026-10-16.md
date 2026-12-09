@@ -1,5 +1,7 @@
 # Avisos públicos e cessações — correção de 16/10/2026
 
+> Registo histórico de 16/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Esta intervenção substitui a classificação dos 11 avisos como «apenas metadados».
 Foram organizados os **411 PDFs** do lote, com zero pendentes de nomeação.
 
