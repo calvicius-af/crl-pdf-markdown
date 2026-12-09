@@ -259,11 +259,13 @@ Os PDFs já nomeados num esquema anterior conservam o nome até à renomeação
 `0_gestao/catalogo/correspondencia_nomes_crl2026.csv` e atualiza o registo, o
 catálogo e os metadados.
 
-A nomeação escreve também o XLSX de variáveis de documento das convenções para o
-MAXQDA, em `2_processamento/maxqda/variaveis_maxqda_A_convencoes.xlsx`, com o nome
-`crl2026` de cada ficheiro e as folhas `Revisao` e `Proveniencia`. Para o regenerar
-sem renomear: `crl-md maxqda-variables --workspace PASTA`. Regras no ADR-0024 e na
-spec #47; as restantes tipologias e variáveis estão nos tickets #49 a #54.
+A nomeação escreve também os XLSX de variáveis de documento para o MAXQDA, um por
+tipologia (convenções, adesões, portarias, avisos, decisões judiciais), em
+`2_processamento/maxqda/`, com o nome `crl2026` de cada ficheiro e as folhas `Revisao`
+e `Proveniencia`. Para os regenerar sem renomear: `crl-md maxqda-variables --workspace
+PASTA`, ou o botão **Gerar variáveis MAXQDA (sem rede)** da janela. As tabelas da
+equipa (`maxqda_subtipos.csv`, `maxqda_marcacoes_ipt.csv`, `maxqda_cae_setores.csv`)
+ficam em `0_gestao/vocabularios/`. Regras no ADR-0024 e na spec #47.
 
 Um nome atribuído não muda. Por isso, um documento com dados incertos fica
 `por_confirmar` e não é copiado: siglas adivinhadas, âmbito proposto por regra

@@ -25,6 +25,7 @@ NOMES = {
     220: "2026_18_P_C_220_047048_136-2026_TAP-SITAVA",
     38: "2026_03_P_D_038_026262_329-2025_APICCAPS-SIMA",
     1: "2026_01_P_E_001_027157_193-2025_AAROEDSL-SETAAB",
+    335: "2026_28_P_E_335_030350_427-2025_PCT",
     39: "2026_04_A_C_039_EP053-2016_CMFIGUEIRODOSVINHOS-SINTAP",
     331: "2026_27_P_X_331_025859_APAT-FETESE",
     348: "2026_28_P_J_348_046278_PORTUGALIA-SNPVAC",
@@ -37,6 +38,28 @@ def _indice():
     entradas = ler_indice(RAIZ / "docs/BTE_2026_01_10_CRL_b.xlsx")
     nomeacao.resolver_convencoes_base(entradas)
     return {nomeacao.sequencial_bte(e): e for e in entradas}
+
+CAE_TESTE = {"CAE_sec": "C", "CAE_div": "10", "EtiquetaCAE_rev4": "C - Indústrias transformadoras",
+             "validado": "sim"}
+
+
+@pytest.fixture(autouse=True)
+def _cae_validada(monkeypatch):
+    """Estes testes tratam da identificação: todos os SetoresAtividade do índice
+    de teste ficam com uma correspondência validada (a CAE testa-se à parte)."""
+    original = variaveis_maxqda.carregar_tabelas
+
+    def carregar(pasta=None):
+        tabelas = original(pasta)
+        for entrada in _indice().values():
+            for descritor in (entrada.get("sectores") or "").split(";"):
+                if descritor.strip():
+                    tabelas.cae.setdefault(variaveis_maxqda._normalizar(descritor),
+                                           {**CAE_TESTE, "linha": 2})
+        return tabelas
+
+    monkeypatch.setattr(variaveis_maxqda, "carregar_tabelas", carregar)
+
 
 def _documentos(*seqs, nomes=NOMES):
     indice = _indice()
@@ -57,6 +80,15 @@ def test_convencao_alterada_tem_as_variaveis_do_indice():
         "IDDocumento": "49/2026",
         "TipoSubTipoDoc": "CCT-ALT",
         "Tipo_conv": "CC",
+        "SubTipo_conv": "Alt. salarial e outras",
+        "SubTipo_conv_Reg": "Revisão Parcial",
+        "Natureza": "Privada",
+        "SetorPublicoEmpresarial": None,
+        "Entidade_patronal_1": "AHETA",
+        "Entidade_sindical_1": "SITESE",
+        "CAE_sec": "C",
+        "CAE_div": 10,
+        "EtiquetaCAE_rev4": "C - Indústrias transformadoras",
         "CodigoGEPDGERT": "27101",
         "Doc_base": "295/2025",
     }
@@ -92,11 +124,13 @@ def test_acep_reconhecido_pelo_titulo_mesmo_sem_metadados_da_tipologia():
     assert linha["CodigoGEPDGERT"] is None  # nunca inventar um código DGERT
 
 def test_so_as_convencoes_entram_no_xlsx_a():
-    """Adesões, portarias, avisos (mesmo de família convenção) e acórdãos ficam
+    """Adesões, portarias, avisos (mesmo de família convenção) e acórdãos vão
     para as tipologias B a E (#53); o 039/2026 não entra no A."""
     resultado = variaveis_maxqda.gerar(_documentos(49, 38, 1, 335, 39, 331, 348))
     assert [r["Nome do documento"] for r in resultado.linhas["A"]] == [NOMES[49]]
-    assert resultado.revisao == []
+    assert {tip: [r["IDDocumento"] for r in linhas] for tip, linhas in resultado.linhas.items()} == {
+        "A": ["49/2026"], "B": ["38/2026"], "C": ["1/2026", "335/2026"],
+        "D": ["39/2026", "331/2026"], "E": ["348/2026"]}
 
 def test_documento_sem_nome_crl2026_vai_para_revisao():
     nomes = {**NOMES, 61: "2026_BTE_06_PRI_061_CCT_27208_CAP-SETAAB", 16: ""}
@@ -154,7 +188,7 @@ def test_escrita_tem_folhas_colunas_celulas_vazias_e_nenhuma_formula(tmp_path):
     docs[2] = (docs[2][0], "=HYPERLINK(\"x\")")  # nome que não é crl2026: vai para Revisao
     resultado = variaveis_maxqda.gerar(docs)
     caminhos = variaveis_maxqda.escrever(tmp_path / "2_processamento/maxqda", resultado)
-    assert [p.name for p in caminhos] == [variaveis_maxqda.FICHEIROS["A"]]
+    assert [p.name for p in caminhos] == list(variaveis_maxqda.FICHEIROS.values())
     livro = load_workbook(caminhos[0])
     assert livro.sheetnames == ["Variaveis", "Revisao", "Proveniencia"]
     folha = livro["Variaveis"]
@@ -361,7 +395,7 @@ def test_acep_reconhecido_pela_tipologia_nao_pede_revisao():
 
 def test_cct_com_empregador_publico_no_titulo_continua_a_precisar_de_codigo():
     (entrada, nome), = _documentos(49)
-    entrada["titulo"] += " (empregador público)"
+    entrada["titulo"] = entrada["titulo"].replace(" - Alteração", " (empregador público) - Alteração")
     entrada["cod_irct"] = ""
     resultado = variaveis_maxqda.gerar([(entrada, nome)])
     assert _linha(resultado, nome)["Tipo_conv"] == "CC"

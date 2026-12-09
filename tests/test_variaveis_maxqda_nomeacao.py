@@ -14,7 +14,7 @@ from crl_markdown import nomeacao, variaveis_maxqda
 from crl_markdown.naming import execute_records
 from crl_markdown.recolha import Registo, sha256_ficheiro
 from crl_markdown.workspace import initialize
-from tests.test_variaveis_maxqda import _documentos
+from tests.test_variaveis_maxqda import _cae_validada, _documentos  # noqa: F401 (fixture)
 
 
 def _nomear(tmp_path, seqs=(49, 61, 1)):

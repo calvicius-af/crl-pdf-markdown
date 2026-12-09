@@ -1,0 +1,20 @@
+tipologia;expressao;SubTipo_conv;SubTipo_conv_Reg;nota
+A;Alteração salarial e outras;Alt. salarial e outras;Revisão Parcial;sufixo do título
+A;Alteração salarial e outra;Alt. salarial e outras;Revisão Parcial;outra junta-se a outras (ADR-0024, decisão 4)
+A;Alteração salarial e outras e texto consolidado;Alt. salarial e outras e texto consolidado;Revisão Parcial;
+A;Alteração salarial e outra e texto consolidado;Alt. salarial e outras e texto consolidado;Revisão Parcial;
+A;Alteração salarial e outras / texto consolidado;Alt. salarial e outras / texto consolidado;Revisão Parcial;distinto de «e texto consolidado»
+A;Alteração salarial e outra / texto consolidado;Alt. salarial e outras / texto consolidado;Revisão Parcial;
+A;Alteração salarial e texto consolidado;Alt. salarial e texto consolidado;Revisão Parcial;
+A;Alteração salarial / texto consolidado;Alt. salarial / texto consolidado;Revisão Parcial;
+A;Alteração salarial;Alt. salarial;Revisão Parcial;
+A;Alteração;Alteração;Revisão Parcial;
+A;Alterações;Alteração;Revisão Parcial;
+A;Revisão global;Revisão Global;Revisão Global;
+A;Retificação;Retificação;Retificação;não é convenção para estudo (ADR-0024, decisão 5)
+A;Deliberação da comissão paritária;Deliberação;Deliberação;não é convenção para estudo (ADR-0024, decisão 5)
+D;Alteração e texto consolidado;Alteração e texto consolidado;Revisão Parcial;início do título depois de «Aviso n.º N/AAAA -»
+D;Alteração / texto consolidado;Alteração / texto consolidado;Revisão Parcial;
+D;Alterações;Alterações;Revisão Parcial;
+D;Alteração;Alteração;Revisão Parcial;
+D;Deliberação da comissão paritária;Deliberação;Deliberação;
