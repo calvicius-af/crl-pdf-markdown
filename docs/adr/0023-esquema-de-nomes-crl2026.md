@@ -59,17 +59,20 @@ com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação e
 ## Aplicação da regra do ACCG (09/12/2026, issue #45)
 
 1. Um documento é ACCG quando o tipo publicado começa por `ACCG`, quando um `ACT` tem
-   «carreiras gerais» no título, ou quando um aviso de alteração ou de deliberação da
-   comissão paritária refere «carreiras gerais» ou `ACCG` no título, nos outorgantes,
-   no documento em vigor ou no documento alterado. Tipos internos: `ACCG`, `ACCG-ALT` e
+   «acordo coletivo de carreiras gerais» no título, ou quando um aviso de alteração ou
+   de deliberação da comissão paritária refere «acordo coletivo de carreiras gerais» ou
+   `ACCG` no título, nos outorgantes, no documento em vigor ou no documento alterado.
+   A simples menção de «carreiras gerais» não basta, porque um ACEP municipal pode
+   referir os trabalhadores das carreiras gerais; um título com «acordo coletivo de
+   empregador público» é sempre ACEP. Tipos internos: `ACCG`, `ACCG-ALT` e
    `ACCG-DELI`, família `C`, âmbito `A`.
 2. A regra do ACCG precede a do ACEP. O título destes avisos refere «empregadores
    públicos», e sem esta ordem o aviso receberia `EP001-2009`, sem qualquer aviso.
 3. As pastas de trabalho guardam a sua cópia de `tipologias_documentais.json` e a
    aplicação não a substitui. Para uma pasta com regras anteriores (versão `2026-10-16.1`),
-   o código converte em ACCG um acordo classificado como ACEP quando o contexto refere
-   carreiras gerais; a regra fica registada com o sufixo `+carreiras_gerais`.
-4. O índice de 2026 não tem nenhum documento com «carreiras gerais» ou `ACCG`; a regra
+   o código converte em ACCG um aviso que a regra de ACEP classificou, quando o contexto
+   tem a designação do ACCG; um tipo publicado `ACEP` nunca é alterado; a regra fica registada com o sufixo `+carreiras_gerais`.
+4. O índice de 2026 não tem nenhum documento com a designação do ACCG; a regra
    não altera nenhum nome desse índice.
 
 ## Aplicação

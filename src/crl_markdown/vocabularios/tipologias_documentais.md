@@ -37,12 +37,14 @@ automaticamente uma alteração no texto do acordo de base.
 
 As regras exigem a ação no título e contexto público explícito nos metadados:
 município, freguesia, empregador público, ACEP, carreira especial, ACCE,
-carreiras gerais ou ACCG.
+acordo coletivo de carreiras gerais ou ACCG.
 Também exigem que o título se refira a um acordo coletivo. As regras de ACCE
 e de ACCG precedem as de ACEP, para não classificar um acordo de carreira como
 acordo de um empregador público singular. Uma pasta de trabalho com a versão
 anterior destas regras não tem as do ACCG; nesse caso o código converte em ACCG
-o que a regra de ACEP classificou, quando o contexto refere carreiras gerais. «Aviso de alteração do horário de atendimento
+o aviso que a regra de ACEP classificou, quando o contexto tem a designação
+«acordo coletivo de carreiras gerais». A simples menção de «carreiras gerais» não
+basta, e um título com «acordo coletivo de empregador público» é sempre ACEP. «Aviso de alteração do horário de atendimento
 do Município» e projetos de portaria não são alterações de ACEP.
 
 O número/ano do acordo é retirado de título, documento alterado ou documento

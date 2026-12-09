@@ -36,8 +36,8 @@
     {
       "id": "aviso_accg_deliberacao",
       "tipo_regex": "^(?:AVISO|AV)$",
-      "titulo_regex": "comissao paritaria",
-      "contexto_regex": "carreiras? gera(?:l|is)|\\baccg\\b",
+      "titulo_regex": "^(?!.*empregador publico).*comissao paritaria",
+      "contexto_regex": "acordo colec?tivo de carreiras gerais|\\baccg\\b",
       "familia": "convencao",
       "tipo_documental": "ACCG-DELI",
       "tipo_acordo_base": "ACCG",
@@ -47,8 +47,8 @@
     {
       "id": "aviso_accg_alteracao",
       "tipo_regex": "^(?:AVISO|AV)$",
-      "titulo_regex": "alteracao",
-      "contexto_regex": "carreiras? gera(?:l|is)|\\baccg\\b",
+      "titulo_regex": "^(?!.*empregador publico).*alteracao",
+      "contexto_regex": "acordo colec?tivo de carreiras gerais|\\baccg\\b",
       "familia": "convencao",
       "tipo_documental": "ACCG-ALT",
       "tipo_acordo_base": "ACCG",

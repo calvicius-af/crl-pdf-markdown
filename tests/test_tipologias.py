@@ -143,7 +143,7 @@ ACCG_ALTERACAO = ("Aviso n.º 9/2026 - Alteração ao Acordo coletivo de trabalh
 @pytest.mark.parametrize("title, tipo", [
     (ACCG_ALTERACAO, "ACCG-ALT"),
     ("Aviso n.º 10/2026 - Deliberação da comissão paritária do Acordo coletivo de trabalho n.º 1/2009 "
-     "(carreiras gerais).", "ACCG-DELI"),
+     "(acordo coletivo de carreiras gerais).", "ACCG-DELI"),
 ])
 def test_accg_notices_are_not_acep_even_with_public_employers_in_title(title, tipo):
     result = tipologias.classificar(public_notice(title))
@@ -166,8 +166,8 @@ def test_accg_notice_with_rules_of_an_older_workspace_is_still_accg():
             "os empregadores públicos e a FESAP"),
 ])
 def test_published_accg_is_a_public_convention(tipo, title):
-    result = tipologias.classificar({"tipo": tipo, "titulo": title})
-    assert result["familia"] in {"convencao", None} and result["tipo_acordo_base"] == "ACCG"
+    result = tipologias.classificar({"tipo": tipo, "titulo": title, "familia": "convencao"})
+    assert result["familia"] == "convencao" and result["tipo_acordo_base"] == "ACCG"
     assert result["ambito_documental"] == "APU" and result["referencia_acordo_base"] == "1/2009"
 
 
@@ -178,3 +178,23 @@ def test_accg_names_use_cg_and_accg_profile():
     assert name.startswith("2026_30_A_C_300_CG001-2009_")
     assert tipologias.perfil_documental("2026_BTE_30_APU_300_ACCG-DELI_ACCG1-2009_X") == \
         "deliberacao_comissao_paritaria"
+
+
+ACEP_COM_CARREIRAS_GERAIS = ("Aviso n.º 3/2026 - Alteração ao Acordo coletivo de empregador público "
+                             "n.º 12/2020, Município de Alfa, trabalhadores das carreiras gerais")
+
+
+@pytest.mark.parametrize("regras", ["atuais", "anteriores"])
+def test_acep_mentioning_general_careers_stays_acep(regras):
+    data = json.loads(tipologias.RECURSO.read_text(encoding="utf-8"))
+    if regras == "anteriores":
+        data["regras"] = [r for r in data["regras"] if "accg" not in r["id"]]
+    result = tipologias.classificar(public_notice(ACEP_COM_CARREIRAS_GERAIS), data)
+    assert result["tipo_documental"] == "ACEP-ALT" and result["tipo_acordo_base"] == "ACEP"
+
+
+def test_published_acep_type_is_never_rewritten_to_accg():
+    result = tipologias.classificar({
+        "tipo": "ACEP", "titulo": "Acordo coletivo de empregador público n.º 12/2020 - Município de Alfa",
+        "em_vigor": "Acordo coletivo de carreiras gerais"})
+    assert result["tipo_documental"] == "ACEP" and result["tipo_acordo_base"] == "ACEP"

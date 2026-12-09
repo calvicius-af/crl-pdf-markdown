@@ -18,8 +18,9 @@ RE_BTE = re.compile(
     r"^\s*([A-Z][A-Z-]*)\.\s*(\d{8}|\d{2}/\d{2}/\d{4})\.(\d+)/(\d{4})\s*$")
 # ACEP pelo título, tolerando a gralha «cmpregador» que ocorre no índice (130/2026).
 RE_ACEP_TITULO = re.compile(r"acordo coletivo de [ec]mpregador publico")
-# Acordo coletivo de carreiras gerais (ACCG) pelo título ou contexto (issue #45).
-RE_ACCG_CONTEXTO = re.compile(r"carreiras? gera(?:l|is)|\baccg\b")
+# Acordo coletivo de carreiras gerais (ACCG) pelo título ou contexto (issue #45). Só a
+# designação do acordo: um ACEP municipal pode referir os trabalhadores das carreiras gerais.
+RE_ACCG_CONTEXTO = re.compile(r"acordo colec?tivo de carreiras gerais|\baccg\b")
 RE_AVISO = re.compile(r"^aviso\s+n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
 
 
@@ -97,7 +98,8 @@ def classificar(entrada, regras=None):
             result["operacao_documental"] = "alteracao"
         elif "-DELI" in tipo:
             result["operacao_documental"] = "deliberacao_comissao_paritaria"
-    elif tipo.startswith("ACT") and RE_ACCG_CONTEXTO.search(titulo):
+    elif (tipo.startswith("ACT") and RE_ACCG_CONTEXTO.search(titulo)
+          and not RE_ACEP_TITULO.search(titulo)):
         result.update(ambito_documental="APU", tipo_acordo_base="ACCG",
                       regra_tipologia="titulo_carreiras_gerais")
     elif tipo.startswith("ACT") and RE_ACEP_TITULO.search(titulo):
@@ -119,7 +121,8 @@ def classificar(entrada, regras=None):
             result.update({k: v for k, v in regra.items() if k in CAMPOS})
             result["regra_tipologia"] = regra["id"]
             break
-    if result["tipo_acordo_base"] == "ACEP" and RE_ACCG_CONTEXTO.search(contexto):
+    if (result["regra_tipologia"].startswith("aviso_acep_") and RE_ACCG_CONTEXTO.search(contexto)
+            and not RE_ACEP_TITULO.search(titulo)):
         # Uma pasta com regras anteriores a 2026-12-09 não tem as do ACCG e
         # classificaria o aviso como ACEP (o título refere «empregadores públicos»).
         result["tipo_documental"] = result["tipo_documental"].replace("ACEP", "ACCG", 1)

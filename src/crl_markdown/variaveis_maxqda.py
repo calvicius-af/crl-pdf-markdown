@@ -335,8 +335,10 @@ def _tipo_conv(entrada: dict, tip: str) -> tuple[str | None, str, str]:
 def _sem_codigo_dgert(tip: str, tipo_conv: str | None, entrada: dict) -> bool:
     """Documentos em que a ausência de código DGERT é esperada (ADR-0024, decisão 9)."""
     if tip == "A":
-        # ACEP e acordos de carreira (ACCE, ACCG) são depositados na DGAEP (issue #45).
-        return tipo_conv in {"ACEP", "ACC"}
+        # ACEP e acordos de carreira (ACCE, ACCG) são depositados na DGAEP. Para os
+        # acordos de carreira é proposta de 09/12/2026 (issue #45, ADR-0024 decisão 9).
+        return tipo_conv == "ACEP" or (tipo_conv == "ACC"
+                                       and entrada.get("tipo_acordo_base") in {"ACCE", "ACCG"})
     return tip == "D" and _acordo_publico(entrada)
 
 
