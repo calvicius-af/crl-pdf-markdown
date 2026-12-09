@@ -99,7 +99,7 @@ def test_workspace_installs_rules_and_allows_selecting_cessations(tmp_path):
     root = initialize(tmp_path / "RNC")
     path = root / "0_gestao/vocabularios/tipologias_documentais.json"
     data = json.loads(path.read_text())
-    assert data["versao"] == "2026-10-16.1"
+    assert data["versao"] == "2026-12-09.1"
     assert document_source(root, "cessacao").is_dir()
     assert document_source(root, "todos") == root / "1_fontes/irct"
     data["versao"] = "equipa"
@@ -132,3 +132,49 @@ def test_declared_document_profiles_allow_zero_clauses_without_hiding_other_chec
         assert not any("sem nota de depósito" in warning for warning in warnings)
     assert sanidade.sem_articulado({"subtipo": "desconhecido", "nos": []}) == sanidade.AVISO_SEM_ESTRUTURA
     assert tipologias.perfil_documental("documento_sobre_cessacao") == "desconhecido"
+
+
+# Acordo coletivo de carreiras gerais (issue #45).
+
+ACCG_ALTERACAO = ("Aviso n.º 9/2026 - Alteração ao Acordo coletivo de trabalho n.º 1/2009, acordo coletivo "
+                  "de carreiras gerais, entre os empregadores públicos e a FESAP.")
+
+
+@pytest.mark.parametrize("title, tipo", [
+    (ACCG_ALTERACAO, "ACCG-ALT"),
+    ("Aviso n.º 10/2026 - Deliberação da comissão paritária do Acordo coletivo de trabalho n.º 1/2009 "
+     "(carreiras gerais).", "ACCG-DELI"),
+])
+def test_accg_notices_are_not_acep_even_with_public_employers_in_title(title, tipo):
+    result = tipologias.classificar(public_notice(title))
+    assert result["tipo_documental"] == tipo and result["tipo_acordo_base"] == "ACCG"
+    assert result["ambito_documental"] == "APU" and result["referencia_acordo_base"] == "1/2009"
+    assert result["processo_irct"] == "APU:ACCG:1/2009"
+
+
+def test_accg_notice_with_rules_of_an_older_workspace_is_still_accg():
+    antigas = json.loads(tipologias.RECURSO.read_text(encoding="utf-8"))
+    antigas["regras"] = [r for r in antigas["regras"] if "accg" not in r["id"]]
+    result = tipologias.classificar(public_notice(ACCG_ALTERACAO), antigas)
+    assert result["tipo_documental"] == "ACCG-ALT" and result["tipo_acordo_base"] == "ACCG"
+    assert result["regra_tipologia"] == "aviso_acep_alteracao+carreiras_gerais"
+
+
+@pytest.mark.parametrize("tipo, title", [
+    ("ACCG", "Acordo coletivo de trabalho n.º 1/2009"),
+    ("ACT", "Acordo coletivo de trabalho n.º 1/2009 - Acordo coletivo de carreiras gerais entre "
+            "os empregadores públicos e a FESAP"),
+])
+def test_published_accg_is_a_public_convention(tipo, title):
+    result = tipologias.classificar({"tipo": tipo, "titulo": title})
+    assert result["familia"] in {"convencao", None} and result["tipo_acordo_base"] == "ACCG"
+    assert result["ambito_documental"] == "APU" and result["referencia_acordo_base"] == "1/2009"
+
+
+def test_accg_names_use_cg_and_accg_profile():
+    item = public_notice(ACCG_ALTERACAO, ano=2026, num_bte=30, id_dgert="300/2026",
+                         outorgantes="Entidades Empregadoras Públicas; FESAP")
+    name, _ = nomeacao.nome_documento(item, scheme="crl2026")
+    assert name.startswith("2026_30_A_C_300_CG001-2009_")
+    assert tipologias.perfil_documental("2026_BTE_30_APU_300_ACCG-DELI_ACCG1-2009_X") == \
+        "deliberacao_comissao_paritaria"

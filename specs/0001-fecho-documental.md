@@ -30,7 +30,7 @@ Atualização de 03/12/2026 (versão 0.4.0rc6):
    janela «Aprovar siglas pendentes…» e diário de decisões `decisoes_siglas.csv`
    sobre a semente do pacote (PR #35, #36).
 3. Trabalho a implementar e propostas por aprovar têm issue próprio. A implementar:
-   regra do ACCG (#45) e revisão da documentação (#46). Propostas por aprovar: fases
+   regra do ACCG (#45, implementada a 09/12/2026) e revisão da documentação (#46). Propostas por aprovar: fases
    seguintes da comparação (#39) e dos vocabulários (#40), versão portátil (#41) e
    sinalização de convenções diferentes das mesmas entidades (#44).
 

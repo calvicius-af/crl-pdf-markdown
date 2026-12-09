@@ -13,6 +13,7 @@ from tests.test_rnc import _registry_for_naming
     ("ACEP1-2026", "EP001-2026"),
     ("ACEP53-2016", "EP053-2016"),
     ("ACCE57-2025", "CE057-2025"),
+    ("ACCG1-2009", "CG001-2009"),
     ("DOC12-2026", "DOC12-2026"),
 ])
 def test_obra(codigo, esperado):

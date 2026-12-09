@@ -5,7 +5,7 @@
    Falta o piloto de importação no MAXQDA 27 (issue #37).
 2. Datas das decisões: 26/11/2026, 27/11/2026, 03/12/2026 e 09/12/2026 (António Fula).
 3. Revisto para a versão 0.4.0rc6, com a implementação dos issues #48 (04/12/2026) e
-   #49 a #54 (09/12/2026).
+   #49 a #54 (09/12/2026); revisto para a 0.4.0rc7 com o ACCG (issue #45, 09/12/2026).
 
 ## Contexto
 
@@ -37,6 +37,9 @@ importar no MAXQDA, à semelhança do ficheiro de 2025. A análise e as pergunta
    Os avisos publicados como tal no índice entram no XLSX D (Avisos). Por exemplo, o
    documento 039/2026 entra no D com o nome já atribuído da família `C` do `crl2026`.
 9. Nos ACEP sem `CodigoGEPDGERT`, a variável de código fica vazia (03/12/2026).
+   Proposta de 09/12/2026 (issue #45), por confirmar pelo António: o mesmo nos acordos
+   de carreira publicados como tal (`Tipo_conv` `ACC`, ou seja ACCE e ACCG), que também
+   são depositados na DGAEP e não têm código DGERT. Até 09/12/2026 iam para `Revisao`.
 10. `Natureza` e `SetorPublicoEmpresarial` são variáveis independentes, como em 2025.
     `SetorPublicoEmpresarial` recebe `Central` nas entidades `SEE`, `Local` nas `SEL` e
     `SPE` nas `SER`, em vez de `Regional` (03/12/2026).

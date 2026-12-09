@@ -2,7 +2,7 @@
 
 1. Estado: aceite.
 2. Datas das decisões: 30/11/2026, 02/12/2026 e 03/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc6.
+3. Revisto para a versão 0.4.0rc7, com a regra do ACCG (issue #45, 09/12/2026).
 4. Substitui, neste repositório, o esquema do ADR-0022 do `crl-app-cct` como omissão.
 
 ## Contexto
@@ -26,7 +26,7 @@ com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação e
 3. OBRA é o código DGERT com 6 dígitos. Nos ACEP sem código DGERT é `EP` + número do
    acordo com 3 dígitos + ano (`EP001-2026`); nos ACCE, `CE` + número + ano
    (`CE057-2025`); nos acordos coletivos de carreiras gerais (ACCG), `CG` + número do
-   acordo com 3 dígitos + ano.
+   acordo com 3 dígitos + ano (`CG001-2009`).
    Confirmado a 03/12/2026 para os ACEP, embora a variável de código do MAXQDA fique
    vazia (ADR-0024). Regra do ACCG aprovada a 03/12/2026; só existiu um ACCG até hoje.
 4. Retificações e deliberações não são versões; levam a versão a que se referem, como as
@@ -52,9 +52,28 @@ com tipo, subtipo (DEL, RET, AV) e número da portaria no nome; a comparação e
    SEQ diferentes (exemplo: 036 e 220 de 2026, TAP-SITAVA); o tipo está nos metadados.
 3. Convenções diferentes das mesmas entidades distinguem-se só pela OBRA (30 pares de
    siglas e 64 documentos no índice de 2026; sinalização proposta no issue #44).
-4. A regra do ACCG ainda não está no código (issue #45).
+4. A regra do ACCG está no código desde 09/12/2026 (issue #45). O teste com o ACCG real
+   fica para quando um índice o trouxer; os testes usam o número 1/2009 como hipótese de
+   trabalho, a confirmar.
+
+## Aplicação da regra do ACCG (09/12/2026, issue #45)
+
+1. Um documento é ACCG quando o tipo publicado começa por `ACCG`, quando um `ACT` tem
+   «carreiras gerais» no título, ou quando um aviso de alteração ou de deliberação da
+   comissão paritária refere «carreiras gerais» ou `ACCG` no título, nos outorgantes,
+   no documento em vigor ou no documento alterado. Tipos internos: `ACCG`, `ACCG-ALT` e
+   `ACCG-DELI`, família `C`, âmbito `A`.
+2. A regra do ACCG precede a do ACEP. O título destes avisos refere «empregadores
+   públicos», e sem esta ordem o aviso receberia `EP001-2009`, sem qualquer aviso.
+3. As pastas de trabalho guardam a sua cópia de `tipologias_documentais.json` e a
+   aplicação não a substitui. Para uma pasta com regras anteriores (versão `2026-10-16.1`),
+   o código converte em ACCG um acordo classificado como ACEP quando o contexto refere
+   carreiras gerais; a regra fica registada com o sufixo `+carreiras_gerais`.
+4. O índice de 2026 não tem nenhum documento com «carreiras gerais» ou `ACCG`; a regra
+   não altera nenhum nome desse índice.
 
 ## Aplicação
 
-`src/crl_markdown/nomeacao.py`, `docs/organizacao-rnc.md`,
+`src/crl_markdown/nomeacao.py`, `src/crl_markdown/tipologias.py`,
+`src/crl_markdown/vocabularios/tipologias_documentais.json`, `docs/organizacao-rnc.md`,
 `docs/README_Organizacao_pastas_sharepoint.md` e `docs/maxqda/tipologia-e-exemplos.md`.

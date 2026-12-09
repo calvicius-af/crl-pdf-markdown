@@ -83,9 +83,8 @@ acordo de adesão:   2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS
 4. SEQ: número do documento no ano atribuído pela DGCP, com 3 dígitos.
 5. OBRA: código DGERT com 6 dígitos (`27251` dá `027251`); na Administração
    Pública, `EP` + número do acordo com 3 dígitos + ano (`EP001-2026`), ou
-   `CE057-2025` nos acordos coletivos de carreira especial. Para os acordos
-   coletivos de carreiras gerais foi aprovado `CG` + número + ano (ADR-0023), ainda
-   por implementar (issue #45).
+   `CE057-2025` nos acordos coletivos de carreira especial, ou `CG001-2009` nos
+   acordos coletivos de carreiras gerais (ADR-0023, issue #45).
 6. VERSÃO ABRANGIDA: só nas famílias E e D e nas retificações e deliberações de
    comissão paritária; SEQ e ano da versão a que o ato se aplica (`193-2025`).
    Havendo várias, usa-se a mais recente e as restantes ficam nos metadados.
