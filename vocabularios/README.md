@@ -1,5 +1,9 @@
 # Siglas e vocabulários consolidados
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões sobre siglas estão no
+[ADR-0027](../docs/adr/0027-siglas-fonte-unica-e-diario.md), que completa o
+[ADR-0017](../docs/adr/0017-regra-de-desambiguacao-de-siglas.md).
+
 As regras sobre avisos públicos (ACEP/ACCE), deliberações e cessações estão no
 [contexto de tipologias](../src/crl_markdown/vocabularios/tipologias_documentais.md),
 com um [vocabulário JSON executável](../src/crl_markdown/vocabularios/tipologias_documentais.json).
@@ -90,6 +94,25 @@ entidade conhece-se pelo `id_entidade` (o indicado, ou o resolvido pelo nome ou
 por um rótulo CRL); só sem ele conta a grafia do nome. Um rótulo e o nome
 canónico da mesma entidade fecham a mesma pendência, e entidades homónimas com
 IDs diferentes ficam separadas.
+
+## Tabelas da equipa para o MAXQDA
+
+O gerador das variáveis de documento ([ADR-0024](../docs/adr/0024-variaveis-de-documento-maxqda.md))
+lê três tabelas CSV de `0_gestao/vocabularios/`, ou as do pacote quando a pasta não as tem:
+
+1. `maxqda_subtipos.csv`: expressões do título e o `SubTipo_conv` e `SubTipo_conv_Reg`
+   que lhes correspondem, por tipologia;
+2. `maxqda_marcacoes_ipt.csv`: marcação manual de IPT por `IDDocumento` (só o valor
+   `IPT` é aceite), que prevalece sobre o sufixo do título;
+3. `maxqda_cae_setores.csv`: uma linha por descritor de `SetoresAtividade`, com a secção
+   e a divisão da CAE; só contam as linhas com `validado = sim`. No pacote só tem o
+   cabeçalho: até a equipa a preencher (issue #37), as variáveis CAE vão para a folha
+   `Revisao` do XLSX.
+
+Ao contrário das siglas, estas tabelas editam-se diretamente na pasta de trabalho.
+`init` só as copia do pacote quando faltam, por isso uma atualização da aplicação não
+substitui as edições da equipa, nem traz linhas novas do pacote para uma tabela que já
+existe na pasta.
 
 ## Consolidação anterior (até 2026-11-25)
 

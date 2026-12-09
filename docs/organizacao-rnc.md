@@ -1,5 +1,11 @@
 # Organização e nomes neste fork
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). Decisões em vigor:
+[ADR-0023](adr/0023-esquema-de-nomes-crl2026.md) (nomes),
+[ADR-0027](adr/0027-siglas-fonte-unica-e-diario.md) (siglas),
+[ADR-0018](adr/0018-familias-documentais-em-pastas-separadas.md) (famílias) e
+[ADR-0019](adr/0019-lista-do-ine-como-sinal-de-ambito.md) (âmbito).
+
 Adotado em 13/10/2026 a partir do README RNC v4.0 fornecido em `docs`.
 Código, ambiente Python e modelos são locais; os dados podem viver numa pasta
 partilhada `RNC_Dados_AAAA`. AAAA é o ano dos dados, não o ano da publicação do relatório.
@@ -9,8 +15,10 @@ partilhada `RNC_Dados_AAAA`. AAAA é o ano dos dados, não o ano da publicação
 ```text
 RNC_Dados_2026/
 ├── 0_gestao/
-│   ├── catalogo/          registo_bte.jsonl, catalogo_irct_2026.csv, nomeacao.csv
-│   ├── vocabularios/      siglas.csv e listas complementares
+│   ├── catalogo/          registo_bte.jsonl, catalogo_irct_2026.csv, nomeacao.csv,
+│   │                      metadados_sharepoint.xlsx, siglas_pendentes.csv
+│   ├── vocabularios/      decisoes_siglas.csv (diário), siglas.csv gerado,
+│   │                      tabelas MAXQDA e listas complementares
 │   └── procedimentos/    guias da equipa; restantes pastas RNC conservadas
 ├── 1_fontes/
 │   ├── indices_bte/       XLSX recebidos
@@ -25,6 +33,7 @@ RNC_Dados_2026/
 │       └── avisos/
 ├── 2_processamento/
 │   ├── recolha_original/  PDF com nome de origem, por ano e BTE
+│   ├── maxqda/            XLSX de variáveis MAXQDA (criada ao gerá-los)
 │   ├── texto/            Markdown por documento, com _auditoria separada
 │   └── validacao/        relatórios metodológicos do lote
 ├── 3_analise/
@@ -74,7 +83,9 @@ acordo de adesão:   2026_02_S_D_033_016517_121-2025_IGCP-SBSTMS
 4. SEQ: número do documento no ano atribuído pela DGCP, com 3 dígitos.
 5. OBRA: código DGERT com 6 dígitos (`27251` dá `027251`); na Administração
    Pública, `EP` + número do acordo com 3 dígitos + ano (`EP001-2026`), ou
-   `CE057-2025` nos acordos coletivos de carreira especial.
+   `CE057-2025` nos acordos coletivos de carreira especial. Para os acordos
+   coletivos de carreiras gerais foi aprovado `CG` + número + ano (ADR-0023), ainda
+   por implementar (issue #45).
 6. VERSÃO ABRANGIDA: só nas famílias E e D e nas retificações e deliberações de
    comissão paritária; SEQ e ano da versão a que o ato se aplica (`193-2025`).
    Havendo várias, usa-se a mais recente e as restantes ficam nos metadados.

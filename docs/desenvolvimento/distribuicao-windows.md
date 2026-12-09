@@ -1,5 +1,7 @@
 # Distribuição Windows completa
 
+Revisto para a versão 0.4.0rc7 (09/12/2026). Ao contrário dos restantes registos desta pasta, este guia continua em uso para construir e aceitar cada candidato. O workflow corre sozinho em cada PR que altere o produto; o lançamento manual (Actions, **Instalador Windows completo**, **Run workflow** no ramo `main`) fica a cargo de uma pessoa.
+
 ## Responsabilidades
 
 Quem prepara a distribuição resolve as wheels, prepara os modelos e monta o

@@ -1,8 +1,11 @@
 # Documentação do CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc6 (03/12/2026). As decisões ficam nos
-[registos de decisão](adr/README.md). Cada guia indica a versão para a qual foi revisto;
-os registos datados de `validacao`, `revisoes` e `desenvolvimento` são históricos (issue #46).
+Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões ficam nos
+[registos de decisão](adr/README.md), incluindo os ADR 0017, 0018, 0019 e 0022 trazidos do
+`crl-app-cct` (issue #42). Cada guia indica a versão para a qual foi revisto; os registos
+datados de `validacao`, `revisoes` e `desenvolvimento` são históricos (issue #46), com
+exceção da [distribuição Windows](desenvolvimento/distribuicao-windows.md), que continua
+em uso para cada candidato.
 
 Este é o repositório de desenvolvimento do percurso índice → PDF → Markdown
 validado para análise. `crl-app-cct` serve como contexto e origem de regras e
@@ -18,23 +21,26 @@ e proveniência verificadas num documento real. A
 [investigação dos montantes](desenvolvimento/montantes-2026-10-27.md) corrige dois
 defeitos do auditor e regista a reauditoria das 18 convenções selecionadas.
 
-| Preciso de…                                                      | Documento                                                                                          |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Saber o que falta desenvolver e quando fica concluído            | [Especificação de fecho](../specs/0001-fecho-documental.md)                                        |
-| Organizar os dados e perceber o esquema de nomes adotado         | [Organização neste fork](organizacao-rnc.md)                                                       |
-| Consultar o documento de organização fornecido                   | [README RNC v4.0](README_Organizacao_pastas_sharepoint.md)                                         |
-| Instalar sem internet e resolver falhas                          | [Instalação offline](operacao/instalacao-offline.md)                                               |
-| Operar a aplicação sem depender do autor                         | [Guia de utilização e ajuda](operacao/guia-utilizacao.md)                                          |
-| Comparar uma revisão global com a versão completa anterior       | [Comparações](operacao/comparacoes.md)                                                             |
-| Perceber e atualizar as siglas                                   | [Vocabulários](../vocabularios/README.md)                                                          |
-| Consultar os resultados reais já medidos                         | [Validação](../VALIDACAO.md)                                                                       |
-| Saber o estado atual e a ordem das melhorias                     | [SPEC-0001](../specs/0001-fecho-documental.md) e issues abertos                                    |
-| Consultar os bloqueios do lote de 16/10 (histórico)              | [Diagnóstico e issues de 16/10](validacao/diagnostico-lote-2026-10-16.md)                          |
-| Consultar a organização automática dos 411 documentos            | [Validação de 16/10/2026](validacao/organizacao-2026-10-16.md)                                     |
-| Distinguir avisos públicos, alterações, deliberações e cessações | [Contexto e vocabulário de tipologias](../src/crl_markdown/vocabularios/tipologias_documentais.md) |
-| Preparar o relatório metodológico                                | [Modelo de conformidade](validacao/modelo-conformidade.md)                                         |
-| Consultar a consolidação e validação atual                       | [Verificação de fecho](validacao/fecho-2026-10-13.md)                                              |
-| Consultar a primeira integração de 13/10/2026                    | [Registo da intervenção](validacao/integracao-2026-10-13.md)                                       |
+| Preciso de…                                                      | Documento                                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Saber o que falta desenvolver e quando fica concluído            | [Especificação de fecho](../specs/0001-fecho-documental.md)                                                    |
+| Organizar os dados e perceber o esquema de nomes adotado         | [Organização neste fork](organizacao-rnc.md)                                                                   |
+| Consultar o documento de organização fornecido                   | [README RNC](README_Organizacao_pastas_sharepoint.md)                                                          |
+| Instalar e atualizar na estação Windows                          | [Instalar e abrir no Windows](operacao/instalacao-windows.md)                                                  |
+| Gerar e importar as variáveis de documento no MAXQDA             | [Tipologia e exemplos](maxqda/tipologia-e-exemplos.md) e [ADR-0024](adr/0024-variaveis-de-documento-maxqda.md) |
+| Saber porque foi tomada uma decisão                              | [Registos de decisão](adr/README.md)                                                                           |
+| Instalar sem internet e resolver falhas                          | [Instalação offline](operacao/instalacao-offline.md)                                                           |
+| Operar a aplicação sem depender do autor                         | [Guia de utilização e ajuda](operacao/guia-utilizacao.md)                                                      |
+| Comparar uma revisão global com a versão completa anterior       | [Comparações](operacao/comparacoes.md)                                                                         |
+| Perceber e atualizar as siglas                                   | [Vocabulários](../vocabularios/README.md)                                                                      |
+| Consultar os resultados reais já medidos                         | [Validação](../VALIDACAO.md)                                                                                   |
+| Saber o estado atual e a ordem das melhorias                     | [SPEC-0001](../specs/0001-fecho-documental.md) e issues abertos                                                |
+| Consultar os bloqueios do lote de 16/10 (histórico)              | [Diagnóstico e issues de 16/10](validacao/diagnostico-lote-2026-10-16.md)                                      |
+| Consultar a organização automática dos 411 documentos            | [Validação de 16/10/2026](validacao/organizacao-2026-10-16.md)                                                 |
+| Distinguir avisos públicos, alterações, deliberações e cessações | [Contexto e vocabulário de tipologias](../src/crl_markdown/vocabularios/tipologias_documentais.md)             |
+| Preparar o relatório metodológico                                | [Modelo de conformidade](validacao/modelo-conformidade.md)                                                     |
+| Consultar a consolidação de 13/10/2026 (histórico)               | [Verificação de fecho](validacao/fecho-2026-10-13.md)                                                          |
+| Consultar a primeira integração de 13/10/2026                    | [Registo da intervenção](validacao/integracao-2026-10-13.md)                                                   |
 
 Para a linha 0.4, consulte o [instalador Windows completo](operacao/instalacao-windows.md)
 e a [construção e aceitação da distribuição](desenvolvimento/distribuicao-windows.md).
@@ -58,7 +64,7 @@ históricas preservadas.
 ## Fontes fornecidas e como foram utilizadas
 
 - `README_Organizacao_pastas_sharepoint.md`: árvore por fase, fontes imutáveis,
-  catálogo, nomes RNC v4.0 e vocabulários.
+  catálogo, nomes `crl2026`, metadados SharePoint e vocabulários (versão 5.1).
 - `data-export_2026-08-28-12_22_25 (1).xlsx`: organizações sindicais e patronais,
   negociação coletiva, greves, estatutos e eleições. As duas primeiras folhas
   alimentam as siglas; o restante descreve contexto histórico, não confirma por

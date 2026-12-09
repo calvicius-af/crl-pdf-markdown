@@ -1,8 +1,13 @@
 # SPEC-0001 — Fechar o percurso documental PDF → Markdown
 
 - Estado: em desenvolvimento; implementação integrada em main, aceitação pendente.
-- Data: 13/10/2026; atualizada a 03/12/2026. Revista para a versão 0.4.0rc6.
-- Decisões: [registos de decisão](../docs/adr/README.md) (ADR-0023 e seguintes).
+- Data: 13/10/2026; atualizada a 03/12/2026 e a 09/12/2026. Revista para a versão 0.4.0rc7.
+- Decisões: [registos de decisão](../docs/adr/README.md) (ADR-0023 e seguintes). Trazidos do
+  `crl-app-cct` (issue #42): [ADR-0017](../docs/adr/0017-regra-de-desambiguacao-de-siglas.md),
+  [ADR-0018](../docs/adr/0018-familias-documentais-em-pastas-separadas.md),
+  [ADR-0019](../docs/adr/0019-lista-do-ine-como-sinal-de-ambito.md),
+  [ADR-0022](../docs/adr/0022-esquema-de-nomes-comum-as-tres-familias.md) e
+  [SPEC-0004](0004-esquema-de-nomes-comum-as-tres-familias.md).
 - Repositório responsável: `crl-pdf-markdown`.
 - Origem: nota ditada e seis orientações adicionais de António Fula.
 - Contexto: fork do `crl-app-cct`, que fornece regras e vocabulários.
@@ -25,10 +30,19 @@ Atualização de 03/12/2026 (versão 0.4.0rc6):
    janela «Aprovar siglas pendentes…» e diário de decisões `decisoes_siglas.csv`
    sobre a semente do pacote (PR #35, #36).
 3. Trabalho a implementar e propostas por aprovar têm issue próprio. A implementar:
-   XLSX de variáveis de documento para o MAXQDA (spec #47, tickets #48 a #54; #48 implementado a 04/12/2026), regra
-   do ACCG (#45) e ADR do AppCCT (#42).
-   Propostas por aprovar: fases seguintes da comparação (#39) e dos vocabulários (#40)
-   e versão portátil (#41).
+   regra do ACCG (#45) e revisão da documentação (#46). Propostas por aprovar: fases
+   seguintes da comparação (#39) e dos vocabulários (#40), versão portátil (#41) e
+   sinalização de convenções diferentes das mesmas entidades (#44).
+
+Atualização de 09/12/2026 (versão 0.4.0rc7):
+
+1. Integrados: rotação de páginas com tabelas deitadas (PR #56, ADR-0025), caminhos de
+   auditoria curtos (PR #59, ADR-0026) e XLSX de variáveis de documento para o MAXQDA
+   nas cinco tipologias (spec #47, PR #55 e #60, ADR-0024).
+2. ADR do `crl-app-cct` trazidos (#42); decisões de siglas e de comparação passadas a
+   ADR (0027 e 0028).
+3. Falta, para o MAXQDA, a tabela CAE preenchida pela equipa e o piloto de importação
+   (#37).
 
 Seguimento: [implementação e casos MAXQDA](../docs/validacao/correcoes-maxqda-2026-10-16.md),
 incluindo perfis, correções versionadas, reauditoria, OCR dirigido e política
@@ -269,16 +283,17 @@ relatório completo; não são inferidos de uma aprovação textual.
 
 ## Ordem para concluir
 
-Estado em 03/12/2026. Do passo 1 da ordem original, a nomeação `crl2026` e a migração
+Estado em 09/12/2026. Do passo 1 da ordem original, a nomeação `crl2026` e a migração
 estão implementadas; a validação nos índices reais continua por fazer. O passo 4
 (alterações rastreáveis e decisão humana) está implementado. Os restantes dependem de
 ensaios fora do CI.
 
-1. Concluir o teste da rc5 em Windows (revisão e aprovação) e decidir a rc7 (#37).
+1. Concluir o teste em Windows (revisão e aprovação) com a rc7 (#37).
 2. Validar nomes e metadados nos índices reais e fechar os casos de PE/AA, variantes
    de siglas e âmbito; casos não previstos nos issues #44 e #45.
 3. Prova de importação no MaxQDA com amostras representativas (#37).
-4. Gerar o XLSX de variáveis de documento (spec #47; decisões no ADR-0024).
+4. Gerar o XLSX de variáveis de documento: implementado a 09/12/2026 (spec #47,
+   ADR-0024); falta preencher a tabela CAE e validar no piloto (#37).
 5. Resolver os bloqueios Docling remanescentes do corpus, com regras gerais e testes.
 6. Validar pacote offline na estação e ensaiar recuperação por alguém que não seja o autor;
    avaliar a versão portátil (#41).

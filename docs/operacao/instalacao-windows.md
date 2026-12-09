@@ -1,5 +1,7 @@
 # CRL — instalar e abrir no Windows
 
+Revisto para a versão 0.4.0rc7 (09/12/2026).
+
 ## O que receber
 
 Um ficheiro `CRL-VERSAO-windows-x64-offline.exe` fornecido pela equipa, com
@@ -79,7 +81,12 @@ pequenos em vez do instalador: `CRL-atualizacao-<versão>.zip` e
 4. Abra a aplicação pelo atalho Abrir CRL. O título mostra a versão nova.
 
 Depois da primeira atualização, as seguintes também podem ser aplicadas na
-janela principal, em **Aplicar atualização…**.
+janela principal, em **Aplicar atualização…** (existe desde a 0.4.0rc4).
+
+Se `Atualizar CRL.cmd` falhar por falta de permissão de escrita, como aconteceu
+numa estação com a 0.4.0rc5 a 02/12/2026, use **Aplicar atualização…** na janela e
+escolha o ZIP. Se também falhar, guarde o relatório para o apoio. A versão
+portátil, sem instalação em C:, está em estudo (issue #41).
 
 A atualização confirma os hashes de todos os ficheiros e recusa-se a avançar se
 as bibliotecas instaladas não forem as do ensaio; nesse caso é preciso o
@@ -89,13 +96,18 @@ na pasta da aplicação.
 
 ## Pastas de saída com nome longo
 
-As pastas sincronizadas do SharePoint têm nomes longos e as subpastas de
-auditoria ultrapassam os 260 caracteres que o Windows aceita por omissão. A
-partir da 0.4.0rc4 a aplicação usa caminhos estendidos em todas as operações;
-a 0.4.0rc5 alarga-os à nomeação dos PDF e ao ficheiro de metadados. A partir da
-0.4.0rc5 os nomes seguem o esquema crl2026 (até 63 caracteres) em pastas sem
-subpastas de âmbito. Os PDF já nomeados no esquema anterior mantêm o nome; para
-um ensaio, use uma pasta RNC nova.
+As pastas sincronizadas do SharePoint têm nomes longos. A aplicação usa caminhos
+estendidos em todas as operações (desde a 0.4.0rc4), mas a sincronização, o
+Explorador do Windows e o Office continuam limitados a 260 caracteres. Por isso, a
+partir da 0.4.0rc7 os nomes dentro de `_auditoria` são curtos (ADR-0026):
+
+1. mantenha a pasta de saída perto da raiz da biblioteca, com até 139 caracteres,
+   ou 124 se for reauditar para uma pasta ao lado;
+2. converta para uma pasta de saída nova depois de instalar a 0.4.0rc7: as
+   correções e decisões de pastas criadas antes não são lidas;
+3. os nomes dos PDF seguem o esquema crl2026 (até 63 caracteres) em pastas sem
+   subpastas de âmbito, desde a 0.4.0rc5.
+
 Se aparecer o código `CRL-CAMINHO-LONGO`, escolha uma pasta de saída mais
 curta (por exemplo `C:\CRL\texto`) e entregue o relatório ao apoio.
 
@@ -129,14 +141,18 @@ sem Internet.
 
 Referência: [reputação SmartScreen para aplicações Windows](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
-Uma atualização é feita pelo instalador oficial da nova versão. As pastas de
-dados e a configuração pessoal são conservadas. Nunca substituir scripts
-isolados ou utilizar um ZIP de branch como atualização normal.
+Uma atualização é feita pelo instalador oficial da nova versão ou pelo pacote de
+atualização da mesma construção (ver acima). As pastas de dados e a configuração
+pessoal são conservadas. Nunca substituir scripts isolados ou utilizar um ZIP de
+branch como atualização.
 
 ## Estado da distribuição
 
-A linha 0.4.0rc3 é candidata e está sujeita a construção e validação. O estado
-da construção está no [PR do candidato](https://github.com/calvicius-af/crl-pdf-markdown/pull/20).
+A 0.4.0rc7 é candidata e está sujeita a construção e validação. O instalador e o
+pacote de atualização saem do workflow **Instalador Windows completo** (separador
+Actions do repositório), nos artefactos `instalador-windows-candidato` e
+`pacote-atualizacao`, guardados durante 30 dias. A aceitação na estação está no
+[issue #37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
 Só uma versão com a ficha de aceitação preenchida deve ser entregue
 como distribuição oficial. O instalador instala para o utilizador atual e não
 pede privilégios de administrador; isso não confirma as permissões ou políticas

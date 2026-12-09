@@ -1,5 +1,7 @@
 # Correções da auditoria e dos casos MAXQDA — 16/10/2026
 
+> Registo histórico de 16/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Seguimento de 27/10: a CLI passou a oferecer filtros de reauditoria por família,
 regra e estado, com simulação e proveniência. Consulte o
 [registo de implementação](../desenvolvimento/reauditoria-seletiva-2026-10-27.md).

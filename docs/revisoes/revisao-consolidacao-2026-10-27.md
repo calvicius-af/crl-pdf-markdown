@@ -1,5 +1,7 @@
 # Revisão e consolidação — 27/10/2026
 
+> Registo histórico de 27/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 A revisão concentrou-se nos incrementos locais de seleção/reauditoria e montantes,
 no contrato com a cache, na preservação de revisões humanas e nas dependências
 entre os três PRs e os 13 issues abertos. Não é uma auditoria exaustiva de todas

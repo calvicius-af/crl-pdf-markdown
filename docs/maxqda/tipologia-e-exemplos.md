@@ -3,7 +3,7 @@
 Estado: decisões registadas no ADR-0024; implementado nos issues #48 (tipologia A,
 identificação) e #49 a #54 (restantes variáveis e tipologias B a E). Falta o piloto de
 importação no MAXQDA 27 (issue #37). Data: 2026-11-25, revista a 2026-11-26, a 2026-12-03,
-a 2026-12-04 e a 2026-12-09. Revisto para a versão 0.4.0rc6. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
+a 2026-12-04 e a 2026-12-09. Revisto para a versão 0.4.0rc7. As respostas de 2026-11-26 e a revisão das regras do RNC estão na secção 10;
 as respostas de 2026-12-03, a comparação de nomenclaturas e as perguntas novas estão na secção 11.
 Complementa [analise-variaveis-documento.md](analise-variaveis-documento.md).
 
@@ -518,8 +518,9 @@ linhas com pendentes. A lista ainda não está pronta para ser o vocabulário at
 
 1. ~~Decidir entre as opções a) e b) da secção 10.5.~~ Opção b).
 2. ~~Converter a `lista_siglas_global` para o formato de `siglas.csv`.~~ Feito, com testes.
-3. Trazer para este repositório os ADR 0017, 0018, 0019 e 0022 e a SPEC-0004, que
-   justificam as regras já presentes (issue #42).
+3. ~~Trazer para este repositório os ADR 0017, 0018, 0019 e 0022 e a SPEC-0004, que
+   justificam as regras já presentes.~~ Feito a 2026-12-09 (issue #42), em `docs/adr` e
+   `specs`, com uma nota de estado em cada um.
 4. ~~Responder às perguntas 2 a 7 e 10 da secção 9.~~ Respondidas a 2026-12-03, com as
    perguntas 12 a 20 da secção 11.5; decisões no ADR-0024.
 5. ~~Implementar o gerador do XLSX de variáveis por tipologia~~ (spec #47, tickets #48 a

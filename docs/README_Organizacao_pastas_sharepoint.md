@@ -1,5 +1,7 @@
 # RNC: organização e nomenclatura dos ficheiros
 
+Última revisão: 04/12/2026, para a versão 0.4.0rc6 (pasta `2_processamento/maxqda`). A regra das pastas e dos nomes está no [ADR-0023](adr/0023-esquema-de-nomes-crl2026.md); a aplicação deste fork, em [organização e nomes](organizacao-rnc.md).
+
 Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 5.1 · 2 de dezembro de 2026
 
 Substitui `README.Estrutura_RNC_2027.docx` (v2.1), `README_Estrutura_RNC_2026.md` (v1) e as secções 2 e 3 do `SOP_Gestao_Documental_RNC_2026.docx` (v1.0). O registo de alterações está no final; a fundamentação de cada decisão está nos ADR referidos ao longo do texto.
@@ -284,7 +286,7 @@ O critério do INE é de contas nacionais: uma entidade integra o S.13 se for pr
 | CP, Carris, EPAL, Águas de Portugal | não | SPE: passam o teste de mercado |
 | Empresa Metropolitana de Estacionamento da Maia, E.M. | não | SPE, processada a partir do BTE 31/2026 |
 
-Se a lista decidisse, 174 entidades sairiam do pipeline como falsos APU. Por isso entra com duas camadas de sinal: as 4.067 entidades sem forma jurídica empresarial propõem APU; as 174 com forma jurídica empresarial, que são empresas públicas reclassificadas em contas nacionais, propõem SPE e nunca APU. Toda a proposta vinda da lista sai com aviso, mesmo quando acerta, e a ausência da lista não constitui sinal de nada. Fundamentação em [ADR-0019](../adr/0019-lista-do-ine-como-sinal-de-ambito.md).
+Se a lista decidisse, 174 entidades sairiam do pipeline como falsos APU. Por isso entra com duas camadas de sinal: as 4.067 entidades sem forma jurídica empresarial propõem APU; as 174 com forma jurídica empresarial, que são empresas públicas reclassificadas em contas nacionais, propõem SPE e nunca APU. Toda a proposta vinda da lista sai com aviso, mesmo quando acerta, e a ausência da lista não constitui sinal de nada. Fundamentação em [ADR-0019](adr/0019-lista-do-ine-como-sinal-de-ambito.md).
 
 Continua a fazer falta uma lista da DGAEP com as entidades cujos trabalhadores estão sob a LTFP, que responderia diretamente à pergunta do RNC.
 
@@ -320,7 +322,7 @@ O construtor falha, em vez de avisar, se restar um duplicado, porque a escada s�
 
 Gerações da mesma organização não constituem conflito: o SITESE mudou de nome seis vezes e continua a ser o SITESE. A linhagem lê-se dos dois primeiros componentes do código DGERT.
 
-Medição sobre o export de 16/09/2026: 2.403 organizações, 2.009 siglas distintas à saída, 391 desambiguadas, nenhum duplicado. A coluna `sigla_base` guarda a sigla original e a `origem_sigla` regista a desambiguação. Fundamentação em [ADR-0017](../adr/0017-regra-de-desambiguacao-de-siglas.md).
+Medição sobre o export de 16/09/2026: 2.403 organizações, 2.009 siglas distintas à saída, 391 desambiguadas, nenhum duplicado. A coluna `sigla_base` guarda a sigla original e a `origem_sigla` regista a desambiguação. Fundamentação em [ADR-0017](adr/0017-regra-de-desambiguacao-de-siglas.md).
 
 O exemplo `SNM` ilustra a regra sem ser uma saída real, porque no registo da DGERT o Sindicato Nacional dos Motoristas não tem acrónimo. Saídas reais: `ACE` dá `ACEAbrantes`, `AIM` dá `AIMoagem`, `AES` dá `AESines`, `ACIS` dá `ACISBeira`, e `AIT` dá `AITomate` e `AITLisboa` para duas associações distintas de industriais de tomate.
 
@@ -350,7 +352,7 @@ As portarias, adesões e avisos param na fase 1 do ciclo de vida. São recolhido
 | âmbito PRI ou SPE | processável | recolhido, não processado |
 | âmbito APU | recolhido, não processado | recolhido, não processado |
 
-O `cct.pipeline_tema` recusa-se a correr se a pasta de entrada contiver um ficheiro de outra família, indicando para onde apontar. Um tipo que o vocabulário não conheça fica em `por_classificar/` e consta do relatório. Fundamentação em [ADR-0018](../adr/0018-familias-documentais-em-pastas-separadas.md).
+O `cct.pipeline_tema` recusa-se a correr se a pasta de entrada contiver um ficheiro de outra família, indicando para onde apontar. Um tipo que o vocabulário não conheça fica em `por_classificar/` e consta do relatório. Fundamentação em [ADR-0018](adr/0018-familias-documentais-em-pastas-separadas.md).
 
 ### 4.7 Chave única: obra e versão
 
@@ -706,9 +708,9 @@ Reproduzível com `python -m pytest tests/test_rnc.py`.
 2. Código IRCT confirmado como estável entre revisões, com o método de verificação em 4.4. A v2.1 dava esta questão como bloqueante.
 3. Retificações resolvidas a partir do título, sem necessidade de catálogo acumulado. A v2.1 dava esta questão como bloqueante.
 4. Sectores e matérias separados por omissão, com o não reconhecido marcado para decisão humana. A v2.1 dava esta questão como bloqueante.
-5. Siglas duplicadas resolvidas por regra determinística ([ADR-0017](../adr/0017-regra-de-desambiguacao-de-siglas.md)).
-6. Famílias documentais em pastas separadas, com apenas as convenções no pipeline ([ADR-0018](../adr/0018-familias-documentais-em-pastas-separadas.md)).
-7. Lista do INE importada como sinal de âmbito, nunca como decisão ([ADR-0019](../adr/0019-lista-do-ine-como-sinal-de-ambito.md)).
+5. Siglas duplicadas resolvidas por regra determinística ([ADR-0017](adr/0017-regra-de-desambiguacao-de-siglas.md)).
+6. Famílias documentais em pastas separadas, com apenas as convenções no pipeline ([ADR-0018](adr/0018-familias-documentais-em-pastas-separadas.md)).
+7. Lista do INE importada como sinal de âmbito, nunca como decisão ([ADR-0019](adr/0019-lista-do-ine-como-sinal-de-ambito.md)).
 8. Catálogo gerado pela aplicação, com testes, substituindo a ferramenta externa `catalogar_bte.py`.
 
 **v2.1 e anteriores.** Convenção estabelecida em `README.Estrutura_RNC_2027.docx`: árvore por fase do trabalho, âmbito com três letras, código IRCT no nome, temas fora das pastas, pasta `9_arquivo/` explícita, máximo de quatro níveis.
@@ -720,9 +722,9 @@ Reproduzível com `python -m pytest tests/test_rnc.py`.
 | Documento | Conteúdo |
 |---|---|
 | [ADR-0016](../adr/0016-esquema-de-nomes-do-rnc.md) | Esquema de nomes, e o que se recusou |
-| [ADR-0017](../adr/0017-regra-de-desambiguacao-de-siglas.md) | Regra de desambiguação de siglas |
-| [ADR-0018](../adr/0018-familias-documentais-em-pastas-separadas.md) | Famílias documentais em pastas separadas |
-| [ADR-0019](../adr/0019-lista-do-ine-como-sinal-de-ambito.md) | Lista do INE como sinal de âmbito |
+| [ADR-0017](adr/0017-regra-de-desambiguacao-de-siglas.md) | Regra de desambiguação de siglas |
+| [ADR-0018](adr/0018-familias-documentais-em-pastas-separadas.md) | Famílias documentais em pastas separadas |
+| [ADR-0019](adr/0019-lista-do-ine-como-sinal-de-ambito.md) | Lista do INE como sinal de âmbito |
 | [SPEC-0003](../../specs/0003-compatibilizacao-com-a-gestao-documental-do-rnc.md) | O que se construiu, e como se verificou |
 | [SPEC-0001](../../specs/0001-recolha-e-nomeacao-do-bte.md) | Recolha e nomeação, antes desta compatibilização |
 | [`pastas/`](pastas/) | Um README por pasta principal da árvore |

@@ -1,5 +1,7 @@
 # Ensaio offline das novas tipologias — 16/10/2026
 
+> Registo histórico de 16/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 Quatro PDFs reais convertidos com Docling local. A auditoria final foi reaplicada à extração em cache com hashes verificados.
 
 | Documento                                                   | Perfil                         | Resultado | Cobertura |

@@ -1,5 +1,7 @@
 # Organização automática dos documentos — 16 de outubro de 2026
 
+> Registo histórico de 16/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 **Registo histórico da primeira correção.** O tratamento dos 11 avisos foi
 posteriormente revisto: passaram a ser documentos autónomos. O estado atual
 é 411 PDFs organizados, conforme a [validação das tipologias](tipologias-2026-10-16.md).

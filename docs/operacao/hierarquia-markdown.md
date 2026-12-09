@@ -1,5 +1,7 @@
 # Hierarquia Markdown dos documentos
 
+Revisto para a versão 0.4.0rc7 (09/12/2026).
+
 ## Regra de formatação
 
 Os níveis exprimem a relação entre as divisões publicadas. Uma cláusula dentro
