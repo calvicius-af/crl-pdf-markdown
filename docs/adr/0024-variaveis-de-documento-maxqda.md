@@ -114,7 +114,9 @@ MAXQDA 27 (spec #47, decisão de teste 5).
 
 Propostas na implementação das restantes variáveis e tipologias. Como as anteriores,
 ficam em vigor até serem confirmadas ou alteradas pela equipa; as marcadas com «piloto»
-confirmam-se na importação de teste no MAXQDA 27.
+confirmam-se na importação de teste no MAXQDA 27. As decisões 4 (repetição de
+`1ª Convenção A_rever` em `SubTipo_conv_Reg`), 5 (`PE-ALT` e `PCT-ALT` com `Alteração` e
+`Revisão Parcial`) e 7 (`Natureza`) foram confirmadas por António Fula a 09/12/2026.
 
 1. **Ficheiros e grupos.** Um XLSX por tipologia em `2_processamento/maxqda/`
    (`variaveis_maxqda_A_convencoes.xlsx` a `variaveis_maxqda_E_decisoes_judiciais.xlsx`),
