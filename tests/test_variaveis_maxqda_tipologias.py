@@ -102,6 +102,13 @@ def test_sem_sufixo_com_documento_alterado_fica_a_rever(tipo):
     assert "documento alterado" in origem["SubTipo_conv"]
 
 
+def test_acordo_de_carreira_sem_sufixo_com_documento_alterado_nao_fica_a_rever():
+    """A_rever só cobre ACT, CCT e AE (decisão de 09/12/2026); o ACC vai para Revisao."""
+    linha, revisao, _ = _uma(49, tipo_acordo_base="ACCE", **_sem_sufixo(49, "ACT"))
+    assert linha["Tipo_conv"] == "ACC" and linha["SubTipo_conv"] is None
+    assert any(v == "SubTipo_conv" and "ACT, CCT e AE" in m for v, m in revisao)
+
+
 def test_acep_sem_sufixo_e_sempre_primeira_convencao_mesmo_com_documento_alterado():
     linha, revisao, _ = _uma(34, altera="Acordo Coletivo de Trabalho n.º 11/2021")
     assert linha["SubTipo_conv"] == "1ª Convenção" and revisao == set()
@@ -177,8 +184,10 @@ def test_marcacao_para_documento_inexistente_ou_invalida_vai_para_revisao(tmp_pa
     assert "não está no registo" in motivos["999/2026"]
     assert "não é convenção" in motivos["1/2026"]
     assert "inválido" in motivos["abc"]
-    assert "use IPT" in motivos["49/2026"]
-    assert next(r for r in resultado.linhas["A"])["SubTipo_conv"] is None
+    assert "use IPT" in motivos["49/2026"] and "ignorada" in motivos["49/2026"]
+    # A marcação inválida não apaga o subtipo: o sufixo do título continua a decidir.
+    linha = next(r for r in resultado.linhas["A"])
+    assert (linha["SubTipo_conv"], linha["SubTipo_conv_Reg"]) == ("Alt. salarial e outras", "Revisão Parcial")
 
 
 # ------------------------------------------- #51 Natureza e SetorPublicoEmpresarial
@@ -361,6 +370,8 @@ def test_colunas_que_nao_se_aplicam_sao_omitidas():
         assert {"Natureza", "SetorPublicoEmpresarial", "Entidade_patronal_1", "CAE_sec"} <= set(vm.COLUNAS[tip])
     for colunas in vm.COLUNAS.values():
         assert colunas[:2] == ("Grupo do documento", "Nome do documento")
+        # Obrigatória em todas, mesmo vazia (adesões, PE, acórdãos): interoperabilidade.
+        assert {"SubTipo_conv", "SubTipo_conv_Reg"} <= set(colunas)
         assert not {"Num_trab_abrangidos", "Vigencia_conv", "Amb_Geografico", "Paralelos_Grupo"} & set(colunas)
 
 
@@ -414,6 +425,24 @@ def test_aceitacao_um_xlsx_por_tipologia_pelos_comandos(tmp_path, capsys):
     assert {tip: _ler(pasta, tip) for tip in "ABCDE"} == antes
 
 
+def test_aceitacao_tabelas_gravadas_pelo_excel_em_windows(tmp_path, capsys):
+    """CSV em cp1252 é lido; CSV com «,» é ignorado com aviso em Revisao e na mensagem."""
+    pasta = _pasta(tmp_path, (49, 18))
+    vocab = pasta / vm.VOCABULARIOS
+    (vocab / vm.TABELA_IPT).write_bytes(
+        "IDDocumento;SubTipo_conv;nota\n18/2026;IPT;designação só no articulado\n".encode("cp1252"))
+    (vocab / vm.TABELA_CAE).write_text(
+        "descritor,CAE_sec,CAE_div,EtiquetaCAE_rev4,validado,nota\nHOTELARIA,I,55,x,sim,\n", encoding="utf-8")
+    assert main(["name", "--workspace", str(pasta), "--aplicar"]) == 0
+    capsys.readouterr()
+    assert main(["maxqda-variables", "--workspace", str(pasta)]) == 0
+    saida = capsys.readouterr().out
+    assert "ATENÇÃO" in saida and "separador «,»" in saida
+    _, linhas, revisao = _ler(pasta, "A")
+    assert {r["IDDocumento"]: r["SubTipo_conv"] for r in linhas}["18/2026"] == "IPT"
+    assert any(r[4] == vm.TABELA_CAE and "separador «,»" in r[5] for r in revisao)
+
+
 # ------------------------------------------------------------------ #54 janela
 
 
@@ -433,6 +462,11 @@ def test_comando_e_janela_usam_a_mesma_funcao(tmp_path, monkeypatch, capsys):
                     and isinstance(n.func.value, ast.Name)}
     assert "variaveis_maxqda.gerar_e_resumir" in chamadas_app
     assert "Gerar variáveis MAXQDA" in (RAIZ / "src/crl_markdown/app.py").read_text(encoding="utf-8")
+    # Como o comando, a janela inicializa a pasta antes de gerar (tabelas em falta numa pasta antiga).
+    funcao = next(n for n in ast.walk(arvore) if isinstance(n, ast.FunctionDef) and n.name == "generate_maxqda")
+    ordem = [n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(funcao)
+             if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))]
+    assert ordem.index("initialize") < ordem.index("gerar_e_resumir")
 
 
 def test_mensagem_final_diz_a_pasta_e_as_linhas_em_revisao(tmp_path):

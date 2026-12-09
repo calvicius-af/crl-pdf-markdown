@@ -78,6 +78,8 @@ TIPO_CONV_OUTROS = {"ADESAO": ("B", "ADESÃO"), "PE": ("C", "PE"), "PCT": ("C", 
 ACORDOS_PUBLICOS = frozenset({"ACEP", "ACCE", "ACCG"})
 # Âmbito do nome crl2026 → Natureza (como em 2025: o SPE com contrato de trabalho
 # privado é `Privada`; `SetorPublicoEmpresarial` diz o subsetor).
+# `1ª Convenção A_rever` só nos ACT, CCT e AE (ADR-0024, decisão 6; 09/12/2026).
+TIPOS_A_REVER = frozenset({"AC", "CC", "AE"})
 NATUREZA = {"P": "Privada", "S": "Privada", "A": "Pública"}
 SUBSETOR = {"SEE": "Central", "SEL": "Local", "SER": "SPE"}
 LIMITE_TEXTO = 63  # tipologia-e-exemplos.md, secção 6
@@ -119,6 +121,7 @@ class Tabelas:
     cae: dict[str, dict] = field(default_factory=dict)
     subsetores: dict[str, tuple[str, str]] = field(default_factory=dict)
     subsetores_por_sigla: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
+    avisos: list[tuple[str, str]] = field(default_factory=list)  # (tabela, motivo)
     origem: dict[str, str] = field(default_factory=dict)
 
 
@@ -132,10 +135,22 @@ def _normalizar(texto) -> str:
     return re.sub(r"\s+", " ", texto).strip(" .;")
 
 
-def _ler_csv(caminho: Path) -> list[dict]:
-    with longpath(Path(caminho)).open(encoding="utf-8-sig", newline="") as handle:
-        return [{(k or "").strip(): (v or "").strip() for k, v in linha.items()}
-                for linha in csv.DictReader(handle, delimiter=";")]
+def _ler_csv(caminho: Path, avisos: list | None = None, obrigatoria: str = "") -> list[dict]:
+    """Linhas de um CSV `;` em UTF-8 ou cp1252 (o que o Excel grava em Windows).
+
+    Um CSV gravado com `,` não tem a coluna `obrigatoria`: é ignorado e fica um
+    aviso, em vez de dar uma tabela vazia sem explicação."""
+    texto = nomeacao.ler_texto_csv(longpath(Path(caminho)))
+    leitor = csv.DictReader(texto.splitlines(), delimiter=";")
+    campos = [(c or "").strip() for c in (leitor.fieldnames or [])]
+    if obrigatoria and campos and obrigatoria not in campos:
+        if avisos is not None:
+            separador = " com separador «,»" if "," in (leitor.fieldnames or [""])[0] else ""
+            avisos.append((Path(caminho).name, (
+                f"{Path(caminho).name}{separador} sem a coluna {obrigatoria}: tabela ignorada. "
+                "Guarde no Excel como «CSV (separado por ponto e vírgula)»")))
+        return []
+    return [{(k or "").strip(): (v or "").strip() for k, v in linha.items()} for linha in leitor]
 
 
 def _escolher(pasta: Path | None, nome: str) -> Path | None:
@@ -152,7 +167,7 @@ def carregar_tabelas(pasta: Path | None = None) -> Tabelas:
     caminho = _escolher(pasta, TABELA_SUBTIPOS)
     if caminho:
         tabelas.origem["subtipos"] = caminho.name
-        for numero, linha in enumerate(_ler_csv(caminho), start=2):
+        for numero, linha in enumerate(_ler_csv(caminho, tabelas.avisos, "expressao"), start=2):
             tip = linha.get("tipologia", "").upper()
             if tip and linha.get("expressao") and linha.get("SubTipo_conv"):
                 tabelas.subtipos.append((tip, _normalizar(linha["expressao"]), linha["SubTipo_conv"],
@@ -162,7 +177,7 @@ def carregar_tabelas(pasta: Path | None = None) -> Tabelas:
     caminho = _escolher(pasta, TABELA_IPT)
     if caminho:
         tabelas.origem["ipt"] = caminho.name
-        for numero, linha in enumerate(_ler_csv(caminho), start=2):
+        for numero, linha in enumerate(_ler_csv(caminho, tabelas.avisos, "IDDocumento"), start=2):
             bruto = linha.get("IDDocumento", "")
             if not bruto:
                 continue
@@ -174,7 +189,7 @@ def carregar_tabelas(pasta: Path | None = None) -> Tabelas:
     caminho = _escolher(pasta, TABELA_CAE)
     if caminho:
         tabelas.origem["cae"] = caminho.name
-        for numero, linha in enumerate(_ler_csv(caminho), start=2):
+        for numero, linha in enumerate(_ler_csv(caminho, tabelas.avisos, "descritor"), start=2):
             if linha.get("descritor"):
                 tabelas.cae[_normalizar(linha["descritor"])] = {**linha, "linha": numero}
     for nome in LISTAS_SIGLAS:
@@ -379,17 +394,25 @@ def _por_tabela(tabelas: Tabelas, tip: str, texto: str, *, inicio=False):
 def _subtipo(entrada: dict, tip: str, tipo_conv: str | None, tabelas: Tabelas,
              ident: str | None) -> tuple[str | None, str | None, str, str]:
     """`(SubTipo_conv, SubTipo_conv_Reg, origem, motivo de revisão)` (ADR-0024, decisões 4 a 8)."""
+    if tip == "A" and ident and ident in tabelas.ipt:
+        valor, linha = tabelas.ipt[ident]
+        if valor.strip().upper() == "IPT":
+            return "IPT", "IPT", (f"marcação manual ({tabelas.origem.get('ipt', TABELA_IPT)}, "
+                                  f"{linha})"), ""
+        # Uma marcação inválida não apaga o subtipo: decidem as regras seguintes.
+        sub, reg, origem, motivo = _subtipo_por_regras(entrada, tip, tipo_conv, tabelas)
+        aviso = (f"marcação manual com valor não reconhecido ({valor or 'vazio'}) ignorada; "
+                 f"use IPT ({TABELA_IPT}, {linha})")
+        return sub, reg, origem, "; ".join(m for m in (aviso, motivo) if m)
+    return _subtipo_por_regras(entrada, tip, tipo_conv, tabelas)
+
+
+def _subtipo_por_regras(entrada: dict, tip: str, tipo_conv: str | None, tabelas: Tabelas
+                        ) -> tuple[str | None, str | None, str, str]:
     tipo = nomeacao.tipo_normalizado(entrada.get("tipo"))
     partes = tipo.split("-")
     titulo = str(entrada.get("titulo") or "").strip()
     if tip == "A":
-        if ident and ident in tabelas.ipt:
-            valor, linha = tabelas.ipt[ident]
-            if valor.strip().upper() == "IPT":
-                return "IPT", "IPT", (f"marcação manual ({tabelas.origem.get('ipt', TABELA_IPT)}, "
-                                      f"{linha})"), ""
-            return None, None, "", (f"marcação manual com valor não reconhecido ({valor or 'vazio'}); "
-                                    f"use IPT ({TABELA_IPT}, {linha})")
         if RE_IPT.search(sem_acentos(titulo).lower()):
             return "IPT", "IPT", "regra: «instrumento parcelar e transitório» no título", ""
         if "RECT" in partes[1:]:
@@ -408,8 +431,11 @@ def _subtipo(entrada: dict, tip: str, tipo_conv: str | None, tabelas: Tabelas,
                     "regra: ACEP sem sufixo é primeira convenção (registo formal no BTE)", "")
         if not str(entrada.get("altera") or "").strip():
             return "1ª Convenção", "1ª Convenção", "regra: sem sufixo e sem documento alterado", ""
-        return ("1ª Convenção A_rever", "1ª Convenção A_rever",
-                "regra: sem sufixo, mas com documento alterado (DocAlteradosPorEste)", "")
+        if tipo_conv in TIPOS_A_REVER:
+            return ("1ª Convenção A_rever", "1ª Convenção A_rever",
+                    "regra: sem sufixo, mas com documento alterado (DocAlteradosPorEste)", "")
+        return None, None, "", (f"{tipo_conv or tipo} sem sufixo e com documento alterado; "
+                                "A_rever só se aplica a ACT, CCT e AE")
     if tip == "C":
         if len(partes) > 1 and "ALT" in partes[1:]:
             return "Alteração", "Revisão Parcial", f"regra: tipo publicado {tipo}", ""
@@ -673,6 +699,9 @@ def gerar(documentos, tabelas: Tabelas | None = None) -> Resultado:
             {**base, "Variável": coluna, "Valor": valor, "Origem": origem}
             for coluna, (valor, origem) in valores.items() if valor is not None)
     _marcacoes_sem_documento(tabelas, vistos, resultado)
+    for tabela, motivo in tabelas.avisos:
+        resultado.revisao.append({"Tipologia": "A", "Grupo do documento": None, "Nome do documento": None,
+                                  "IDDocumento": None, "Variável": tabela, "Motivo": motivo})
     for linhas in resultado.linhas.values():
         linhas.sort(key=lambda r: r["Nome do documento"])
     return resultado
@@ -801,8 +830,12 @@ def texto_resumo(caminhos: list[Path], resultado: Resultado) -> str:
     """A pasta dos XLSX, os documentos de cada um e as linhas em `Revisao`."""
     pasta = caminhos[0].parent if caminhos else PASTA
     partes = [f"{tip} {len(resultado.linhas.get(tip, []))}" for tip in COLUNAS]
-    return (f"Variáveis MAXQDA em {pasta}: documentos por tipologia " + ", ".join(partes)
-            + f". Linhas em Revisao: {len(resultado.revisao)}.")
+    texto = (f"Variáveis MAXQDA em {pasta}: documentos por tipologia " + ", ".join(partes)
+             + f". Linhas em Revisao: {len(resultado.revisao)}.")
+    tabelas_ignoradas = [r["Motivo"] for r in resultado.revisao if r.get("Variável", "").endswith(".csv")]
+    if tabelas_ignoradas:
+        texto += " ATENÇÃO: " + " ".join(tabelas_ignoradas)
+    return texto
 
 
 def gerar_e_resumir(raiz: Path, registo_path: Path | None = None, siglas: Path | None = None,

@@ -434,15 +434,18 @@ def main(argv=None):
         if not workspace_path.get():
             return
         from . import variaveis_maxqda
+        from .workspace import initialize
 
         workspace = Path(workspace_path.get())
         begin_operation("A gerar as variáveis MAXQDA")
         def work():
             try:
+                # Como o comando: a pasta recebe as tabelas da equipa que lhe faltem.
+                initialize(workspace, relatar=lambda frase: events.put(("log", frase)))
                 # A mesma função do comando crl-md maxqda-variables.
                 _paths, _result, summary = variaveis_maxqda.gerar_e_resumir(workspace)
                 events.put(("log", summary))
-            except (ValueError, OSError) as error:
+            except Exception as error:  # qualquer falha chega à janela, não só ValueError/OSError
                 events.put(("failure", error))
                 events.put(("log", f"As variáveis MAXQDA não foram geradas: {error}"))
             finally:

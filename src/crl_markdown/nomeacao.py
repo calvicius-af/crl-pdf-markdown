@@ -356,6 +356,17 @@ COLUNAS_SIGLA = ("sigla", "acronimo", "sigla_canonica")
 COLUNA_ORIGEM = "origem_sigla"
 
 
+def ler_texto_csv(caminho: Path) -> str:
+    """Texto de um CSV da equipa: UTF-8 (com ou sem BOM) ou, se não for, cp1252.
+
+    O Excel em Windows guarda «CSV (separado por ponto e vírgula)» em cp1252."""
+    dados = Path(caminho).read_bytes()
+    try:
+        return dados.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return dados.decode("cp1252")
+
+
 def carregar_siglas(caminho: Path) -> dict[str, str]:
     """Tabela de siglas → {nome normalizado: sigla}.
 
@@ -364,11 +375,7 @@ def carregar_siglas(caminho: Path) -> dict[str, str]:
     `vocabularios/siglas_organizacoes.csv`). Separador `;`, UTF-8 com ou sem BOM.
     """
     tabela = TabelaSiglas()
-    try:
-        texto = Path(caminho).read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        # O Excel em Windows guarda «CSV (separado por ponto e vírgula)» em cp1252.
-        texto = Path(caminho).read_text(encoding="cp1252")
+    texto = ler_texto_csv(caminho)
     linhas = [
         linha
         for linha in csv.reader(texto.splitlines(), delimiter=";")

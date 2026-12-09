@@ -335,7 +335,9 @@ abertura da pasta e nunca substituídas pela aplicação. São relidas em cada g
    `CAE_div` e `EtiquetaCAE_rev4`. Só contam as linhas com `sim` na coluna `validado`;
    um descritor validado sem secção é «não classificante» e é ignorado.
 
-Edite-as no Excel guardando como CSV com `;`. O que as tabelas não resolvem fica vazio
+Edite-as no Excel guardando como «CSV (separado por ponto e vírgula)»; a aplicação lê
+o ficheiro em UTF-8 ou na codificação do Excel em Windows. Um CSV gravado com `,` é
+ignorado e a mensagem final avisa. O que as tabelas não resolvem fica vazio
 e aparece na folha `Revisao` de cada XLSX, com o motivo.
 
 ## Ler o relatório e agir

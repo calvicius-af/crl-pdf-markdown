@@ -1,6 +1,6 @@
 # Variáveis de documento para o MAXQDA: análise prévia e exemplos para validação
 
-Estado: proposta para validação, sem implementação. Data: 2026-11-24.
+Estado: proposta de 2026-11-24, depois implementada (ver a nota abaixo).
 
 Nota (09/12/2026, versão 0.4.0rc6): documento histórico. O gerador está implementado
 (spec #47) e as regras em vigor estão no ADR-0024 e em
