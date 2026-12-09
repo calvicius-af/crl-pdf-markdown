@@ -38,7 +38,7 @@ def test_correction_reaudits_without_overwriting_original_and_requires_new_appro
     publication, report = audit_revision(revision)
     assert report['quality_status'] != 'blocked'
     assert report['draft_sha256'] == hashlib.sha256(draft.read_bytes()).hexdigest()
-    assert b'\r\n' not in (publication / 'source.md').read_bytes()
+    assert b'\r\n' not in (publication / 'doc.md').read_bytes()
     assert (output / 'source.md').read_bytes() == original
     with pytest.raises(ValueError, match='Não há documentos'):
         deliver(output, tmp_path / 'unapproved')
@@ -46,7 +46,7 @@ def test_correction_reaudits_without_overwriting_original_and_requires_new_appro
            scope='integral', notes='Sinal negativo e documento integral conferidos no PDF.')
     result = deliver(output, tmp_path / 'approved')
     assert '-125,00' in (result.parent / 'documentos/source.md').read_text(encoding='utf-8')
-    (publication / 'source.md').write_text('alterado após aprovação', encoding='utf-8')
+    (publication / 'doc.md').write_text('alterado após aprovação', encoding='utf-8')
     with pytest.raises(ValueError, match='Não há documentos'):
         deliver(output, tmp_path / 'tampered')
 

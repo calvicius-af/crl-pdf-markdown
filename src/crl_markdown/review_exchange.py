@@ -1,5 +1,6 @@
 """Cópias de revisão e fusão por comparação com a base, sem substituir o corpus."""
 
+import hashlib
 import json
 import shutil
 import tempfile
@@ -133,6 +134,11 @@ def _document_for_file(name):
     return parts[2]
 
 
+def _journal_name(name):
+    """Nome plano da cópia no registo de importação: o caminho fica no recibo (ADR-0026)."""
+    return hashlib.sha256(Path(name).as_posix().encode('utf-8')).hexdigest()[:16]
+
+
 def _human_file(name):
     parts = Path(name).parts
     # Observações históricas são aditivas; notas também. A publicação/decisão
@@ -225,19 +231,19 @@ def merge_review(output, branch, *, reviewer):
                              + ', '.join(plan['conflicted_documents'] + plan['conflicts']))
         if not plan['changes']:
             return {'imported': 0, 'receipt': None}
-        journal = output / '_auditoria/intercambios' / uuid4().hex
+        journal = output / '_auditoria/intercambios' / uuid4().hex[:12]
         journal.mkdir(parents=True)
         updates = journal / 'ficheiros'
         originals = journal / 'anteriores'
         for name, digest in plan['changes'].items():
             source = branch / name
-            target = updates / name
+            target = updates / _journal_name(name)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
             if _sha256(target) != digest:
                 raise ValueError('A cópia recebida mudou durante a importação. A base não foi alterada.')
             if (output / name).exists():
-                backup = originals / name
+                backup = originals / _journal_name(name)
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(output / name, backup)
         receipt = journal / 'importacao.json'
@@ -259,7 +265,7 @@ def merge_review(output, branch, *, reviewer):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 temporary = target.with_name('.importacao-' + uuid4().hex)
                 try:
-                    shutil.copy2(updates / name, temporary)
+                    shutil.copy2(updates / _journal_name(name), temporary)
                     temporary.replace(target)
                 finally:
                     temporary.unlink(missing_ok=True)
@@ -272,7 +278,7 @@ def merge_review(output, branch, *, reviewer):
                 if record['previous'][name] is None:
                     target.unlink(missing_ok=True)
                 else:
-                    shutil.copy2(originals / name, target)
+                    shutil.copy2(originals / _journal_name(name), target)
             record['status'] = 'rolled_back'
             atomic_write(receipt, json.dumps(record, ensure_ascii=False, indent=2) + '\n')
             raise
@@ -300,7 +306,7 @@ def recover_imports(output):
                 if actual not in {previous, incoming}:
                     raise ValueError('Há alterações posteriores à importação interrompida. '
                                      'Conserve a pasta e peça reconciliação ao apoio.')
-                backup = receipt.parent / 'anteriores' / name
+                backup = receipt.parent / 'anteriores' / _journal_name(name)
                 if not backup.resolve().is_relative_to(receipt.parent):
                     raise ValueError('A cópia de recuperação está fora da pasta permitida.')
                 if previous and (not backup.is_file() or _sha256(backup) != previous):
@@ -311,7 +317,7 @@ def recover_imports(output):
                 if data['previous'][name] is None:
                     target.unlink(missing_ok=True)
                 else:
-                    shutil.copy2(receipt.parent / 'anteriores' / name, target)
+                    shutil.copy2(receipt.parent / 'anteriores' / _journal_name(name), target)
             data['status'] = 'recovered'
             data['recovered_at_utc'] = datetime.now(timezone.utc).isoformat()
             atomic_write(receipt, json.dumps(data, ensure_ascii=False, indent=2) + '\n')

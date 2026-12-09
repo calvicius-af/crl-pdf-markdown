@@ -62,7 +62,7 @@ def test_saved_correction_can_be_resumed_and_audited_in_relocated_folder(damaged
     assert len(drafts) == 1
     publication, corrected = audit_revision(drafts[0])
     assert publication.is_relative_to(copied)
-    assert '-125,00' in (publication / 'source.md').read_text(encoding='utf-8')
+    assert '-125,00' in (publication / 'doc.md').read_text(encoding='utf-8')
     assert corrected['quality_status'] != 'blocked'
     _verified(copied, document)
     assert not list((out / '_auditoria/versoes').glob('*.json'))

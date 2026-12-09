@@ -1,6 +1,7 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026).
+Revisto para a versão 0.4.0rc6, com a rotação de páginas do ADR-0025 (04/12/2026) e os
+caminhos de auditoria curtos do ADR-0026 (07/12/2026).
 
 ## Utilização normal
 
@@ -86,6 +87,14 @@ As correções ficam em `_auditoria/correcoes`, com publicações imutáveis e
 referência para a versão ativa em `_auditoria/versoes`. O relatório do lote é o
 retrato da corrida original; cada correção tem a sua auditoria. A janela de
 conferência e a entrega verificam a versão ativa e os seus hashes.
+
+Os nomes dentro de `_auditoria` são curtos para caberem no limite de 260 caracteres
+do Windows e na sincronização do SharePoint (ADR-0026): cada documento tem uma chave
+de 16 caracteres, e dentro de cada correção os ficheiros chamam-se `doc.*` (o nome
+real está no `revision.json`). Mantenha a pasta de saída perto da raiz da biblioteca:
+com o nome `crl2026` mais longo, a pasta de saída pode ter até 141 caracteres, ou 126
+se for reauditar para uma pasta ao lado. As pastas de saída criadas antes desta
+alteração não são lidas para correções e decisões: converta para uma pasta nova.
 
 Consulte a [hierarquia Markdown](hierarquia-markdown.md) e os
 [perfis de auditoria](../../src/crl_markdown/vocabularios/perfis_auditoria.md).
@@ -202,7 +211,10 @@ Para uma ocorrência ausente, **Confirmar resolução histórica…** exige resp
 e evidência da conferência atual. Não permite dispensar um erro que continue na
 auditoria atual. Uma alteração posterior da versão exige reconfirmação.
 Na reauditoria para uma pasta nova, o histórico é transportado e as evidências
-humanas anteriores ficam separadas; não se ativam aprovações antigas automaticamente.
+humanas anteriores ficam num ZIP por documento em `_auditoria/historico-anterior`;
+não se ativam aprovações antigas automaticamente. Sem destino indicado, a pasta nova
+fica ao lado da original com o nome `<original>_reauditoria_01`, `_02` e assim por
+diante; reauditar uma reauditoria não acumula sufixos.
 
 A reauditoria pela GUI considera o inventário histórico. Na CLI, acrescente
 `--history` para selecionar também documentos de corridas anteriores. A opção

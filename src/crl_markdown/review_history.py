@@ -56,7 +56,6 @@ def load_history(output):
 
 def protect_reviewed_outputs(output, entries, *, overwrite):
     """Recusa colisões e substituição de bases com trabalho humano antes de escrever."""
-    import hashlib
 
     output = Path(output)
     try:
@@ -81,7 +80,8 @@ def protect_reviewed_outputs(output, entries, *, overwrite):
                 if _sha256(target) != previous['markdown_sha256']:
                     raise ValueError('O Markdown foi alterado fora da extração. Escolha uma pasta nova '
                                      'para conservar as alterações existentes antes de repetir o OCR ou a extração.')
-            key = hashlib.sha256(previous['relative_source'].encode('utf-8')).hexdigest()
+            from .validation import _key
+            key = _key(previous['relative_source'])
             audit = output / '_auditoria'
             if (any((audit / 'revisoes' / key).glob('*.json'))
                     or (audit / 'correcoes' / key).exists()
@@ -113,5 +113,5 @@ def archive_legacy_manifest(output):
     elif json.loads(archive.read_text(encoding='utf-8')) != data:
         # Nunca substituir evidência diferente. A cópia adicional fica na mesma
         # corrida, fora do glob de índices, e conserva os bytes do índice anterior.
-        digest = hashlib.sha256(content.encode('utf-8')).hexdigest()
+        digest = hashlib.sha256(content.encode('utf-8')).hexdigest()[:16]
         atomic_write(archive.with_name('manifest-anterior-' + digest + '.json'), content)

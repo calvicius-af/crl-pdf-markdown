@@ -6,12 +6,41 @@ import multiprocessing
 import os
 import shutil
 from concurrent.futures import ProcessPoolExecutor, TimeoutError
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .cache import CachedConverter
 from .caminhos import display
 from .pipeline import Options, convert_pdf, run
+
+SUFIXO = '_reauditoria_'
+
+
+def next_destination(output):
+    """Pasta irmã `<original>_reauditoria_NN`, sem acumular sufixos (ADR-0026).
+
+    Reauditar uma reauditoria parte do nome da pasta original; a data e a hora
+    ficam no manifesto da corrida, não no nome.
+    """
+    output = Path(output)
+    base = output.name.split(SUFIXO)[0]
+    used = [int(p.name[len(base + SUFIXO):]) for p in output.parent.glob(base + SUFIXO + '*')
+            if p.name[len(base + SUFIXO):].isdigit()]
+    return output.with_name(f'{base}{SUFIXO}{max(used, default=0) + 1:02d}')
+
+
+def _archive_history(output, destination, key):
+    """Histórico humano anterior num ZIP por documento, sem pastas profundas."""
+    import zipfile
+    areas = [(area, output / '_auditoria' / area / key) for area in ('revisoes', 'notas', 'correcoes')]
+    files = [(area, folder, path) for area, folder in areas if folder.exists()
+             for path in sorted(folder.rglob('*')) if path.is_file()]
+    if not files:
+        return
+    target = destination / '_auditoria/historico-anterior' / (key + '.zip')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(target, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+        for area, folder, path in files:
+            archive.write(path, (Path(area) / path.relative_to(folder)).as_posix())
 
 
 def plan_reaudit(output, *, relative_source=None, families=(), rules=(), statuses=(), include_history=False):
@@ -129,8 +158,7 @@ def reaudit(output, destination=None, *, relative_source=None, families=(), rule
         output, relative_source=relative_source, families=families, rules=rules, statuses=statuses,
         include_history=include_history)
     if destination is None:
-        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-        destination = output.with_name(output.name + '_reauditoria_' + stamp)
+        destination = next_destination(output)
     destination = longpath(destination).resolve()
     if destination.exists():
         raise FileExistsError('A reauditoria exige uma pasta nova; a corrida original é conservada.')
@@ -161,10 +189,7 @@ def reaudit(output, destination=None, *, relative_source=None, families=(), rule
             if folder.exists():
                 shutil.copytree(folder, destination / '_auditoria/ocorrencias' / key)
             _capture_legacy(output, relative, destination=destination)
-            for area in ('revisoes', 'notas', 'correcoes'):
-                folder = output / '_auditoria' / area / key
-                if folder.exists():
-                    shutil.copytree(folder, destination / '_auditoria/historico-anterior' / key / area)
+            _archive_history(output, destination, key)
     for doc in selected:
         relative = Path(doc['relative_source'])
         entries.append((Path(doc['source']), relative.with_suffix('.md')))

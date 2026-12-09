@@ -151,6 +151,11 @@ def atomic_write(path: Path, content: str):
         temporary.unlink(missing_ok=True)
 
 
+# Nome fixo dos ficheiros dentro de uma correção (ADR-0026): o nome real do
+# documento está no revision.json e no apontador da versão ativa.
+PUBLICATION_NAME = "doc"
+
+
 def audit_paths(target: Path, audit_dir: Path | None = None) -> tuple[Path, Path]:
     """Exportação Docling e relatório de qualidade de um documento."""
     folder = audit_dir if audit_dir is not None else target.parent / "_auditoria"
@@ -374,6 +379,7 @@ def _run(
     relative_sources=None,
     report_provider=None,
     provenance=None,
+    publication=False,
 ) -> list[dict]:
     """Converte um PDF ou uma pasta de PDFs.
 
@@ -385,10 +391,13 @@ def _run(
     entries = discover(source) if entries_override is None else entries_override
     if not entries:
         raise ValueError("Não foram encontrados PDFs.")
+    if publication and (relative_sources is None or len(entries) != 1
+                        or entries[0][1] != Path(PUBLICATION_NAME + '.md')):
+        raise ValueError('Uma publicação de correção tem um único documento com nome fixo.')
     if relative_sources is not None and (
             len(relative_sources) != len(entries)
             or any(Path(name).is_absolute() or '..' in Path(name).parts
-                   or Path(name).with_suffix('.md') != relative
+                   or (Path(name).with_suffix('.md') != relative and not publication)
                    for name, (_, relative) in zip(relative_sources, entries))):
         raise ValueError('As identidades documentais não correspondem às saídas da seleção.')
     # Detecta colisões também em volumes Windows/macOS que ignoram maiúsculas.
@@ -409,6 +418,8 @@ def _run(
     )
     if provenance is not None:
         manifest['provenance'] = provenance
+    if publication:
+        manifest['publication'] = True
     reports = []
     # Os relatórios do lote são escritos já no início e atualizados a cada
     # documento: uma corrida longa interrompida (janela fechada, falta de
@@ -471,7 +482,8 @@ def _run(
                 else:
                     report = convert_pdf(
                         pdf, target, converter, options, overwrite, audit_dir=audit_dir,
-                        logical_name=relative.stem if relative_sources is not None else None,
+                        logical_name=(Path(relative_sources[index - 1]).stem
+                                      if relative_sources is not None else None),
                     )
             except Exception as exc:
                 if isinstance(exc, FalhaArranque):

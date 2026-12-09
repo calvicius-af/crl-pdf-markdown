@@ -28,8 +28,9 @@ def version_key(report):
     legacy = report.get('version_key_schema') == 1 or ('version_id' in report and 'version_key_schema' not in report)
     if not legacy:
         names += ('docling_document_sha256', 'docling_version', 'model_manifest_sha256', 'options', 'document_profile')
+    # 16 caracteres no nome do ficheiro da versão (ADR-0026).
     return _digest({**{k: report.get(k) for k in names},
-        'revision_id': (report.get('revision') or {}).get('revision_id', report.get('revision_id'))})
+        'revision_id': (report.get('revision') or {}).get('revision_id', report.get('revision_id'))})[:16]
 
 
 def _folder(output, relative):
@@ -80,7 +81,7 @@ def _capture_legacy(output, relative, *, destination=None):
     # Publicações imutáveis conservam resoluções humanas que não figuram no índice base.
     from .validation import _key
     for path in sorted((audit / 'correcoes' / _key(relative)).glob(
-            '*/publicacoes/*/_auditoria/documentos/**/*.qualidade.json')):
+            '*/pub-*/_auditoria/documentos/*.qualidade.json')):
         report = json.loads(path.read_text(encoding='utf-8'))
         record_version(destination, relative, report, origin='correction_publication')
 
@@ -161,6 +162,6 @@ def confirm_absence(output, relative, occurrence_id, *, reviewer, notes, expecte
         record = {'schema': 1, 'occurrence_id': occurrence_id, 'version_id': expected_version,
                   'previous_status': row['status'], 'reviewer': reviewer.strip(), 'notes': notes.strip(),
                   'at_utc': datetime.now(timezone.utc).isoformat(), 'relative_source': relative}
-        path = _folder(output, relative) / 'confirmacoes' / (uuid4().hex + '.json')
+        path = _folder(output, relative) / 'confirmacoes' / (uuid4().hex[:12] + '.json')
         atomic_write(path, json.dumps(record, ensure_ascii=False, indent=2) + '\n')
         return path

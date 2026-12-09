@@ -34,8 +34,16 @@ def _load(output: Path):
     return manifest
 
 
+KEY_LENGTH = 16
+
+
 def _key(relative: str):
-    return hashlib.sha256(relative.encode('utf-8')).hexdigest()
+    """Chave curta do documento nas pastas de auditoria (ADR-0026).
+
+    16 caracteres hexadecimais (64 bits) chegam para os documentos de um
+    corpus; os JSON guardam o caminho e os SHA-256 completos.
+    """
+    return hashlib.sha256(relative.encode('utf-8')).hexdigest()[:KEY_LENGTH]
 
 
 def _verified(output: Path, document: dict):
@@ -151,7 +159,8 @@ def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
             record['previous_decisions'] = sorted(reconcile_heads)
             record['reconciliation'] = True
         folder = output / '_auditoria/revisoes' / _key(relative_source)
-        target = folder / (record['date_utc'].replace(':', '-') + '-' + record['decision_id'] + '.json')
+        stamp = datetime.fromisoformat(record['date_utc']).strftime('%Y%m%dT%H%M%S%fZ')
+        target = folder / (stamp + '-' + record['decision_id'][:12] + '.json')
         atomic_write(target, json.dumps(record, ensure_ascii=False, indent=2) + '\n')
         return target
 
