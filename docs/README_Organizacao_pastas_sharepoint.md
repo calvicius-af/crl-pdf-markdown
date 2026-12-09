@@ -93,7 +93,7 @@ O Windows recusa, ou trata mal, ficheiros cujo caminho completo passe de 260 car
 2. Nomes com 63 caracteres no máximo (secção 4).
 3. Cada pessoa sincroniza no OneDrive só a pasta em que trabalha, e não a biblioteca inteira. É a forma mais simples de encurtar a raiz do caminho.
 4. Para trabalho da aplicação em lote, usar uma pasta local de caminho curto (por exemplo `C:\rnc\`) e publicar no SharePoint no fim.
-5. Dentro de `_auditoria`, a aplicação usa nomes curtos desde a 0.4.0rc7 ([ADR-0026](adr/0026-caminhos-de-auditoria-curtos.md)). Com o nome `crl2026` mais longo, a pasta de saída da conversão pode ter até 141 caracteres, ou 126 se for reauditar para uma pasta ao lado. Uma pasta de saída criada antes da 0.4.0rc7 não é lida para correções e decisões: converte-se para uma pasta nova.
+5. Dentro de `_auditoria`, a aplicação usa nomes curtos desde a 0.4.0rc7 ([ADR-0026](adr/0026-caminhos-de-auditoria-curtos.md)). Com o nome `crl2026` mais longo (63 caracteres), a pasta de saída da conversão pode ter até 139 caracteres, ou 124 se for reauditar para uma pasta ao lado. Uma pasta de saída criada antes da 0.4.0rc7 não é lida para correções e decisões: converte-se para uma pasta nova.
 
 ### 2.2 Biblioteca SharePoint: colunas e vistas
 
