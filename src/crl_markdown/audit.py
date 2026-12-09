@@ -75,9 +75,7 @@ def dedupe_chars(page):
 
 def _pdf_numeric_tokens(pdf: Path, document=None):
     """Agrupa sinais/milhares contíguos; não concatena colunas afastadas."""
-    import pdfplumber
-
-    with (nullcontext(document) if document is not None else pdfplumber.open(pdf)) as document:
+    with abrir_pdf(pdf, document) as document:
         for page in document.pages:
             words = dedupe_chars(page).extract_words(
                 x_tolerance=1, y_tolerance=1, line_dir_rotated="ltr", char_dir_rotated="btt"
@@ -181,38 +179,48 @@ def pdf_amounts(pdf: Path) -> Counter:
     return result
 
 
-def gemeos(pdf: Path, quantos: int = 2):
-    """`quantos` documentos pdfplumber do mesmo PDF, com as páginas lidas uma só vez.
+def abrir_pdf(pdf: Path, documento=None):
+    """O documento pdfplumber já aberto, que fica por fechar a quem o abriu, ou o PDF aberto agora."""
+    import pdfplumber
+
+    return nullcontext(documento) if documento is not None else pdfplumber.open(pdf)
+
+
+def abrir_duas_copias(pdf: Path):
+    """Dois documentos pdfplumber do mesmo PDF, com cada página interpretada uma só vez.
 
     A referência da completude e a auditoria mexem nos objetos das páginas
     (sentido das letras, traços, letras escondidas) e por isso precisam cada
     uma da sua cópia. Antes, cada uma abria e interpretava o PDF de novo; a
-    interpretação é a parte cara. Aqui interpreta-se uma vez e cada documento
-    recebe uma cópia rasa de cada objeto, que é o que essas correções alteram.
+    interpretação é a parte cara. Aqui interpreta-se uma vez e o segundo
+    documento recebe uma cópia rasa de cada objeto, que é o que essas
+    correções alteram. Quem chama fecha os dois.
     """
     import pdfplumber
 
-    documentos = [pdfplumber.open(pdf) for _ in range(quantos)]
+    primeiro = pdfplumber.open(pdf)
     try:
-        for paginas in zip(*(d.pages for d in documentos)):
-            objetos = paginas[0].objects
-            for pagina in paginas[1:]:
-                pagina._objects = {tipo: [dict(o) for o in lista] for tipo, lista in objetos.items()}
+        segundo = pdfplumber.open(pdf)
     except BaseException:
-        for documento in documentos:
-            documento.close()
+        primeiro.close()
         raise
-    return documentos
+    try:
+        for origem, copia in zip(primeiro.pages, segundo.pages):
+            copia._objects = {tipo: [dict(o) for o in lista] for tipo, lista in origem.objects.items()}
+    except BaseException:
+        primeiro.close()
+        segundo.close()
+        raise
+    return primeiro, segundo
 
 
 def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
-              docling_document=None, plumber_aberto=None):
-    import pdfplumber
+              docling_document=None, plumber_document=None):
     try:
-        document = plumber_aberto if plumber_aberto is not None else pdfplumber.open(pdf)
+        aberto = abrir_pdf(pdf, plumber_document)
     except Exception:
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables, reference=reference)
-    with document:
+    with aberto as document:
         try:
             signed, monetary = Counter(), Counter()
             for value in _pdf_numeric_tokens(pdf, document):

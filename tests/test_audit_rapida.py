@@ -6,7 +6,7 @@ Medido no teste no Mac de 09/12/2026 (24 PDF): main 331 s, com esta correção
 import pdfplumber
 from pdfplumber.page import Page
 
-from crl_markdown.audit import dedupe_chars, gemeos
+from crl_markdown.audit import abrir_duas_copias, dedupe_chars
 from tests.pdf_sintetico import escrever_pdf, grelha, pagina_bte
 
 
@@ -35,7 +35,7 @@ def test_retirar_caracteres_repetidos_da_o_mesmo_que_o_pdfplumber(tmp_path):
             assert len(obtido.lines) == len(esperado.lines)
 
 
-def test_gemeos_interpretam_cada_pagina_uma_so_vez(tmp_path, monkeypatch):
+def test_duas_copias_interpretam_cada_pagina_uma_so_vez(tmp_path, monkeypatch):
     pdf = _pdf_com_negrito_simulado(tmp_path)
     original = Page.parse_objects
     chamadas = []
@@ -45,7 +45,7 @@ def test_gemeos_interpretam_cada_pagina_uma_so_vez(tmp_path, monkeypatch):
         return original(self)
 
     monkeypatch.setattr(Page, "parse_objects", contada)
-    primeiro, segundo = gemeos(pdf)
+    primeiro, segundo = abrir_duas_copias(pdf)
     try:
         for a, b in zip(primeiro.pages, segundo.pages):
             assert _assinatura(a.chars) == _assinatura(b.chars)
@@ -55,9 +55,9 @@ def test_gemeos_interpretam_cada_pagina_uma_so_vez(tmp_path, monkeypatch):
     assert sorted(chamadas) == [1, 2]
 
 
-def test_gemeos_nao_partilham_objetos_alterados(tmp_path):
+def test_duas_copias_nao_partilham_objetos_alterados(tmp_path):
     pdf = _pdf_com_negrito_simulado(tmp_path)
-    primeiro, segundo = gemeos(pdf)
+    primeiro, segundo = abrir_duas_copias(pdf)
     try:
         a, b = primeiro.pages[0], segundo.pages[0]
         a.chars[0]["text"] = "#"
