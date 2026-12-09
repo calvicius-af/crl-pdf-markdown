@@ -1,5 +1,7 @@
 # Diagnóstico do lote e plano de melhoria — 16/10/2026
 
+> Registo histórico de 16/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 ## Conclusão operacional
 
 A GUI permite conferir e decidir sobre extrações existentes, mas ainda não permite

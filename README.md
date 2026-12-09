@@ -477,7 +477,7 @@ Os nomes dentro de `_auditoria/correcoes`, `ocorrencias` e `versoes` são curtos
 para caberem no limite de 260 caracteres do Windows e na sincronização do
 SharePoint ([ADR-0026](docs/adr/0026-caminhos-de-auditoria-curtos.md)). Uma
 reauditoria sem destino indicado vai para a pasta irmã `<original>_reauditoria_01`,
-`_02` e seguintes. A pasta de saída deve ter até 141 caracteres, ou 126 se for
+`_02` e seguintes. A pasta de saída deve ter até 139 caracteres, ou 124 se for
 reauditar ao lado.
 
 Com uma pasta de entrada com subpastas, os Markdown repetem as subpastas e os

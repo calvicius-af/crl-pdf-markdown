@@ -1,5 +1,7 @@
 # Reauditoria seletiva — 27/10/2026
 
+> Registo histórico de 27/10/2026, conservado como foi escrito. Não foi revisto para a versão 0.4.0rc7; o estado atual está no [índice da documentação](../README.md) e nos [registos de decisão](../adr/README.md).
+
 O seguimento do percurso de revisão acrescenta filtros de execução na CLI para
 investigar grupos de problemas sem repetir os 411 documentos. A lacuna estava
 registada no [balanço anterior](../validacao/correcoes-maxqda-2026-10-16.md).

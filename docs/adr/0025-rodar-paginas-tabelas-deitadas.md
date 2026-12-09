@@ -2,7 +2,7 @@
 
 1. Estado: aceite; implementado e integrado em main (PR #56, 04/12/2026).
 2. Data da decisão: 04/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc6.
+3. Revisto para a versão 0.4.0rc7.
 
 ## Contexto
 

@@ -16,7 +16,7 @@ documento com sigla por confirmar não é nomeado nem convertido. Com intervenç
 frequente, o lote de 2026 ficava parado à espera de decisões que, em grande parte, uma
 regra estável resolve.
 
-Na estação, a equipa não deve editar ficheiros derivados: uma actualização da aplicação
+Na estação, a equipa não deve editar ficheiros derivados: uma atualização da aplicação
 tem de trazer a lista nova sem apagar as decisões já tomadas.
 
 ## Decisão
@@ -26,7 +26,7 @@ tem de trazer a lista nova sem apagar as decisões já tomadas.
    `scripts/gerar_siglas_da_lista_global.py` e não se edita à mão; um teste garante que
    coincide com o que a lista gera.
 2. **Conflitos na lista** (27/11/2026):
-   1. o mesmo nome com várias siglas: fica a da entidade activa, as extintas saem; se
+   1. o mesmo nome com várias siglas: fica a da entidade ativa, as extintas saem; se
       todas estão extintas, saem todas; uma entidade `Desativada` não entra;
    2. freguesias com nomes semelhantes levam o distrito na sigla, ou o concelho quando o
       distrito coincide (`JF-LOUSA-BRAGANCA`, `JF-TRAVASSOS-FAFE`);

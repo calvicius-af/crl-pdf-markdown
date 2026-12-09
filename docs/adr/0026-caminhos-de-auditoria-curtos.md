@@ -2,7 +2,7 @@
 
 1. Estado: aceite; implementado e integrado em main (issue #58, PR #59, 09/12/2026).
 2. Data da decisão: 07/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc6 com as alterações deste ADR.
+3. Revisto para a versão 0.4.0rc7, que é a primeira com as alterações deste ADR.
 
 ## Contexto
 
@@ -79,9 +79,10 @@ alguma pasta passar 247.
    decisões e histórico de ocorrências.
 3. A auditoria de cada documento continua a usar o nome completo
    (`_auditoria/documentos/<família>/<nome>.*`): é o que permite identificar os ficheiros
-   sem abrir o JSON. Com o nome mais longo, a pasta de saída pode ter até 141
-   caracteres; a pasta de reauditoria, mais 15, obriga a uma pasta de saída com até
-   126. Convém que a pasta de saída fique o mais perto possível da raiz da biblioteca.
+   sem abrir o JSON. Com o nome mais longo que a nomeação admite (63 caracteres,
+   `MAX_NOME`), a pasta de saída pode ter até 139 caracteres; a pasta de reauditoria,
+   mais 15, obriga a uma pasta de saída com até 124. A medição acima usou o nome mais
+   longo do índice de 2026 (61 caracteres), o que dava 141 e 126. Convém que a pasta de saída fique o mais perto possível da raiz da biblioteca.
 
 ## Onde se aplica
 

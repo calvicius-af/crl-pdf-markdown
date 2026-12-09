@@ -2,8 +2,12 @@
 
 - Estado: em desenvolvimento; implementação integrada em main, aceitação pendente.
 - Data: 13/10/2026; atualizada a 03/12/2026 e a 09/12/2026. Revista para a versão 0.4.0rc7.
-- Decisões: [registos de decisão](../docs/adr/README.md) (ADR-0023 e seguintes, e os ADR 0017,
-  0018, 0019 e 0022 trazidos do `crl-app-cct`).
+- Decisões: [registos de decisão](../docs/adr/README.md) (ADR-0023 e seguintes). Trazidos do
+  `crl-app-cct` (issue #42): [ADR-0017](../docs/adr/0017-regra-de-desambiguacao-de-siglas.md),
+  [ADR-0018](../docs/adr/0018-familias-documentais-em-pastas-separadas.md),
+  [ADR-0019](../docs/adr/0019-lista-do-ine-como-sinal-de-ambito.md),
+  [ADR-0022](../docs/adr/0022-esquema-de-nomes-comum-as-tres-familias.md) e
+  [SPEC-0004](0004-esquema-de-nomes-comum-as-tres-familias.md).
 - Repositório responsável: `crl-pdf-markdown`.
 - Origem: nota ditada e seis orientações adicionais de António Fula.
 - Contexto: fork do `crl-app-cct`, que fornece regras e vocabulários.
