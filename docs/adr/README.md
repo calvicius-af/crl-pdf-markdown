@@ -21,6 +21,7 @@ com uma nota de estado no início; os restantes ficam no
 | [0026](0026-caminhos-de-auditoria-curtos.md)              | Caminhos de auditoria curtos (SharePoint e MAX_PATH)     | Aceite 07/12/2026                |
 | [0027](0027-siglas-fonte-unica-e-diario.md)               | Siglas com fonte única, resolução por regra e diário     | Aceite 26/11, 27/11 e 02/12/2026 |
 | [0028](0028-comparacao-com-a-versao-completa-anterior.md) | Comparação com a versão completa anterior                | Aceite 27/11/2026                |
+| [0029](0029-auditoria-sem-custo-quadratico.md)           | Auditoria sem custo quadrático e PDF lido uma vez        | Proposto 09/12/2026              |
 
 A SPEC-0004 do `crl-app-cct`, que acompanha o ADR-0022, está em
 [specs](../../specs/0004-esquema-de-nomes-comum-as-tres-familias.md).
