@@ -575,6 +575,13 @@ class ReviewWindow:
         self.on_error = on_error
         self.approve.configure(state='disabled')
         self.status.set('A auditar a correção; o original é conservado…')
+        # Widgets Tk destruídos só podem ser recolhidos na thread principal: no Windows,
+        # uma recolha na thread de trabalho aborta o processo (Tcl, código 0x80000003).
+        # Recolhe-se agora e a recolha automática fica suspensa até ao fim do trabalho.
+        import gc
+        gc.collect()
+        self.gc_was_enabled = gc.isenabled()
+        gc.disable()
         def worker():
             try:
                 result = work()
@@ -587,6 +594,10 @@ class ReviewWindow:
         while not self.events.empty():
             callback, result, error = self.events.get_nowait()
             self.busy = False
+            if getattr(self, 'gc_was_enabled', False):
+                import gc
+                gc.enable()
+                self.gc_was_enabled = False
             on_error, self.on_error = getattr(self, 'on_error', None), None
             if error and on_error:
                 on_error(error)
