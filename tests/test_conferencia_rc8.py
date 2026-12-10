@@ -14,6 +14,16 @@ from tests.test_desktop_distribution import (
 from tests.test_revisions import damaged_output  # noqa: F401
 from tests.test_validation import reviewed_output  # noqa: F401
 
+@pytest.fixture(autouse=True)
+def sem_dialogos_bloqueantes(monkeypatch):
+    """Um diálogo real bloqueia o ensaio; cada teste diz que respostas espera."""
+    def inesperado(*args, **kwargs):
+        raise AssertionError(f'Diálogo inesperado: {args[:2]}')
+    for nome in ('askyesno', 'askyesnocancel', 'showinfo', 'showerror', 'showwarning',
+                 'askokcancel'):
+        monkeypatch.setattr(f'tkinter.messagebox.{nome}', inesperado)
+
+
 tk_explicito = pytest.mark.skipif(os.environ.get('CRL_TEST_TK') != '1',
                                   reason='Ensaio Tk explícito numa sessão gráfica')
 
@@ -89,5 +99,47 @@ def test_correcao_publicada_depois_da_aprovacao_volta_a_por_decidir(
         audit_revision(revision)
         view.filter_documents()
         assert list(view.choices['values']) == ['source.pdf']
+    finally:
+        root.destroy()
+
+
+def _evidencia(view):
+    return view.evidence.get('1.0', 'end-1c')
+
+
+@tk_explicito
+def test_ao_carregar_um_documento_o_primeiro_aviso_fica_selecionado(
+        damaged_output, monkeypatch):  # noqa: F811
+    monkeypatch.setattr('tkinter.messagebox.askyesno', lambda *a, **k: True)
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        root.update()
+        primeiro = view.findings.get_children()[0]
+        assert view.findings.selection() == (primeiro,)
+        assert view.findings.item(primeiro)['values'][3] in _evidencia(view)
+        # «Marcar todos…» continua a ser o caminho para todos os alertas, com confirmação.
+        view.reviewer.set('Pessoa de ensaio')
+        view.resolve_all()
+        _esperar(root, view)
+        assert view.current[2]['quality_status'] == 'passed'
+        assert not view.findings.get_children()
+        assert _evidencia(view) == ''
+    finally:
+        root.destroy()
+
+
+@tk_explicito
+def test_falso_alarme_com_o_primeiro_selecionado_marca_so_esse(damaged_output, monkeypatch):  # noqa: F811
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        antes = len(view.findings.get_children())
+        if antes < 2:
+            pytest.skip('O ensaio precisa de pelo menos dois alertas.')
+        view.reviewer.set('Pessoa de ensaio')
+        view.resolve()
+        _esperar(root, view)
+        assert len(view.findings.get_children()) == antes - 1
     finally:
         root.destroy()

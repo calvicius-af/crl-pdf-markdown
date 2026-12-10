@@ -162,6 +162,7 @@ class ReviewWindow:
         for label, action in [('Abrir PDF no leitor do sistema', self.open_pdf),
                               ('Abrir Markdown no editor do sistema', self.open_markdown),
                               ('Relatório deste documento', self.open_evidence),
+                              ('Marcar todos os alertas como falso alarme…', self.resolve_all),
                               ('Aprovar todos os documentos sem alertas desta lista…', self.approve_clean),
                               ('Reler páginas com OCR…', self.ocr_pages),
                               ('Rodar páginas e reextrair (tabela deitada)…', self.rotate_pages),
@@ -289,6 +290,7 @@ class ReviewWindow:
         self.position.set(f'{values.index(self.selected.get()) + 1} de {len(values)}'
                           if self.selected.get() in values else '')
         self.findings.delete(*self.findings.get_children())
+        self.show_evidence('')
         self.approve.configure(state='disabled')
         if not self.selected.get():
             self.status.set('Sem documentos para os filtros escolhidos.')
@@ -323,6 +325,12 @@ class ReviewWindow:
             severity = {'error': 'Erro', 'warning': 'Aviso'}
             self.findings.insert('', 'end', iid=str(i), values=(severity.get(finding['severity'], finding['severity']), rule_label(finding['rule']),
                                  finding.get('page', '—'), finding.get('message', '')))
+        if self.findings.get_children():
+            # O primeiro aviso fica selecionado e a descrição aparece logo (issue #73).
+            first = self.findings.get_children()[0]
+            self.findings.selection_set(first)
+            self.findings.focus(first)
+            self.show_finding()
         from .validation import _key
         drafts = []
         for path in (self.output / '_auditoria/notas' / _key(self.shown_document)).glob('*.json'):
@@ -534,9 +542,12 @@ class ReviewWindow:
         line = finding.get('line', 0)
         if line:
             details.extend(lines[max(0, line-2):line+2])
+        self.show_evidence('\n'.join(details))
+
+    def show_evidence(self, text):
         self.evidence.configure(state='normal')
         self.evidence.delete('1.0', 'end')
-        self.evidence.insert('1.0', '\n'.join(details))
+        self.evidence.insert('1.0', text)
         self.evidence.configure(state='disabled')
 
     def task(self, work, done):
@@ -724,13 +735,22 @@ class ReviewWindow:
                 # Uma versão ativa de A é a base de B, não o rascunho de B.
                 self.revision = None
 
-    def resolve(self):
-        """Marcar como falso alarme a ocorrência selecionada ou, sem seleção, todas as pendentes."""
+    def resolve_all(self):
+        """Marcar como falso alarme, com confirmação, todos os alertas pendentes (issue #73)."""
+        self.resolve(every=True)
+
+    def resolve(self, every=False):
+        """Marcar como falso alarme a ocorrência selecionada ou, com `every`, todas as pendentes."""
         if not self.current or self.busy:
             return
         from .revisions import audit_revision, create_revision
         findings = self.current[2]['findings']
-        if self.findings.selection():
+        if not every:
+            if not self.findings.selection():
+                messagebox.showinfo('Está correto', 'Selecione o aviso que conferiu. Para todos os '
+                                    'alertas, use «Mais opções» > «Marcar todos os alertas como '
+                                    'falso alarme…».', parent=self.window)
+                return
             chosen = [findings[int(self.findings.selection()[0])]]
         else:
             chosen = [f for f in findings if f.get('severity') != 'info']
