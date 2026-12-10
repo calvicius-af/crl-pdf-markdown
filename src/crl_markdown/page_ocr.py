@@ -215,8 +215,43 @@ def check_ocr_models(models, *, ocr=True):
                          + '; '.join(problems) + f'. Pasta indicada: {display(folder)}')
 
 
+class CorrecaoAtiva(ValueError):
+    """O documento tem uma correção ativa e a pessoa ainda não aceitou pô-la de lado."""
+
+
+MENSAGEM_CORRECAO_ATIVA = (
+    'Este documento tem uma correção ativa. Para rodar ou reler páginas, a correção é posta '
+    'de lado: fica guardada, com o seu nome e a data, e pode ser consultada em «Histórico de '
+    'ocorrências…». As páginas são reextraídas a partir da extração original, nesta mesma '
+    'pasta. As correções que ainda forem precisas têm de ser refeitas depois.')
+
+
 def reextract_pages(output, relative_source, reviewer, models, pages, *, progress=print,
-                    rotation=0, ocr=True):
+                    rotation=0, ocr=True, discard_active=False):
+    """Reextrair páginas; com `discard_active`, a correção ativa é posta de lado (ADR-0031)."""
+    from .revisions import current_pointer, restore_active, set_aside_active
+
+    if not pages or any(isinstance(p, bool) or not isinstance(p, int) or p < 1 for p in pages):
+        raise ValueError('Indique números de página positivos.')
+    if rotation not in ROTATIONS or not (rotation or ocr):
+        raise ValueError('Indique OCR, uma rotação de 90, 180 ou 270 graus, ou ambos.')
+    check_ocr_models(models, ocr=ocr)
+    set_aside = None
+    if current_pointer(longpath(output).resolve(), relative_source).exists():
+        if not discard_active:
+            raise CorrecaoAtiva(MENSAGEM_CORRECAO_ATIVA)
+        set_aside = set_aside_active(output, relative_source, reviewer,
+                                     'rotacao_de_paginas' if rotation else 'ocr_de_paginas')
+    try:
+        return _reextract_pages(output, relative_source, reviewer, models, pages,
+                                progress=progress, rotation=rotation, ocr=ocr)
+    except BaseException:
+        restore_active(output, relative_source, set_aside)
+        raise
+
+
+def _reextract_pages(output, relative_source, reviewer, models, pages, *, progress=print,
+                     rotation=0, ocr=True):
     """Reextrair as páginas indicadas, com OCR e ou rodadas; devolve a publicação e o relatório.
 
     O relatório devolvido traz `markdown_changed`: diz a quem pediu se o

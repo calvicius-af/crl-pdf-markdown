@@ -80,6 +80,7 @@ class ReviewWindow:
         self.shown_document = ''
         self.saved_notes = ''
         self.decision_head = None
+        self.discard_active = False
         self.window = tk.Toplevel(root)
         self.window.title('Rever documentos')
         self.window.geometry('1150x780')
@@ -411,6 +412,8 @@ class ReviewWindow:
         frame.pack(fill='both', expand=True)
         ttk.Label(frame, text='Uma ocorrência ausente após reauditoria mantém-se por confirmar. '
                   'A confirmação histórica não dispensa erros atuais.', wraplength=950).pack(anchor='w')
+        set_aside = tk.StringVar()
+        ttk.Label(frame, textvariable=set_aside, wraplength=950).pack(anchor='w')
         tree = ttk.Treeview(frame, columns=('status', 'rule', 'message'), show='headings', height=12)
         for key, label, width in [('status', 'Situação', 330), ('rule', 'Regra', 160),
                                   ('message', 'Ocorrência', 450)]:
@@ -429,6 +432,10 @@ class ReviewWindow:
                 messagebox.showerror('Histórico indisponível', str(error), parent=window)
                 return
             tree.delete(*tree.get_children())
+            set_aside.set('\n'.join(
+                f"Correção posta de lado por {r['reviewer']} em {r['at_utc'][:16].replace('T', ' ')} "
+                f"(revisão {r.get('revision_id')}), para reextrair páginas; a pasta da revisão "
+                'conserva o texto corrigido.' for r in data.get('set_aside', [])))
             for row in data['occurrences']:
                 finding = row['finding']
                 tree.insert('', 'end', iid=row['occurrence_id'], values=(row['status_label'],
@@ -771,10 +778,13 @@ class ReviewWindow:
         if not self.reviewer.get().strip():
             messagebox.showinfo('Responsável', 'Indique o responsável pela nova extração.', parent=self.window)
             return
+        self.discard_active = False
         if self.current[2].get('revision'):
-            messagebox.showinfo('Correção ativa', 'Existe uma edição humana ativa. Para a conservar, '
-                'a nova extração deve ser ensaiada numa reauditoria separada do original.', parent=self.window)
-            return
+            from .page_ocr import MENSAGEM_CORRECAO_ATIVA
+            if not messagebox.askyesno('Correção ativa', MENSAGEM_CORRECAO_ATIVA + '\n\nContinuar?',
+                                       parent=self.window):
+                return
+            self.discard_active = True  # ADR-0031: na mesma pasta, a partir da extração original
         dialog = tk.Toplevel(self.window)
         dialog.title(title)
         frame = ttk.Frame(dialog, padding=14)
@@ -838,6 +848,7 @@ class ReviewWindow:
                 return
             folder, relative, reviewer, model_folder = self.output, self.selected.get(), self.reviewer.get(), Path(models.get())
             rotation, ocr = (angles[angle.get()] if rotate else 0), use_ocr.get()
+            discard = self.discard_active
             dialog.destroy()
 
             def finished(result):
@@ -854,7 +865,8 @@ class ReviewWindow:
                                else 'Se a tabela está deitada, use «Rodar páginas e reextrair».'))
                 messagebox.showinfo(title, text, parent=self.window)
             self.task(lambda: reextract_pages(folder, relative, reviewer, model_folder, selected,
-                                              rotation=rotation, ocr=ocr), finished)
+                                              rotation=rotation, ocr=ocr, discard_active=discard),
+                      finished)
         ttk.Button(frame, text='Rodar e reextrair sem rede' if rotate else 'Executar OCR sem rede',
                    command=start).pack(pady=10)
 

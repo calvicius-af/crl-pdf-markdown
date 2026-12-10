@@ -330,3 +330,34 @@ def test_erro_na_verificacao_aparece_na_janela_de_correcao(damaged_output, monke
         assert all(str(b['state']) == 'normal' for b in editor.buttons)
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_rodar_com_correcao_ativa_pergunta_se_a_poe_de_lado(damaged_output, monkeypatch):  # noqa: F811
+    import tkinter as tk
+
+    from crl_markdown.revisions import audit_revision, create_revision
+    revision = create_revision(damaged_output, 'source.pdf', 'Pessoa de ensaio')
+    draft = revision / 'correcao.md'
+    draft.write_text(draft.read_text(encoding='utf-8').replace('125,00', '-125,00'),
+                     encoding='utf-8')
+    audit_revision(revision)
+    perguntas, respostas = [], [False, True]
+    monkeypatch.setattr('tkinter.messagebox.askyesno',
+                        lambda t, m, **k: perguntas.append(m) or respostas.pop(0))
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        view.decision.set('Todas')
+        view.filter_documents()
+        view.reviewer.set('Pessoa de ensaio')
+
+        def dialogos():
+            return [w for w in view.window.winfo_children() if isinstance(w, tk.Toplevel)]
+
+        view.rotate_pages()
+        assert 'posta de lado' in perguntas[0] and not dialogos()
+        view.rotate_pages()
+        assert len(dialogos()) == 1 and view.discard_active
+    finally:
+        root.destroy()
