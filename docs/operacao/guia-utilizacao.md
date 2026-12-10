@@ -383,7 +383,7 @@ e aparece na folha `Revisao` de cada XLSX, com o motivo.
 | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Falhou                                 | Leia «O que fazer» no relatório; confirme ficheiro, modelos, acesso e instalação.             |
 | Bloqueado por erros                    | Confira no PDF; corrija e verifique, ou marque os alertas como falso alarme; depois aprove.   |
-| Por siglas pendentes                   | Na janela principal, **Aprovar siglas pendentes…**; as decisões aplicam-se e a organização continua. |
+| Por siglas pendentes                   | Use **Aprovar siglas pendentes…**; as decisões aplicam-se e a organização continua.           |
 | Rever                                  | Confira as páginas e os avisos. Registe o resultado mesmo quando o aviso for falso positivo.  |
 | Sem alertas automáticos                | Aplique a amostragem/revisão definida no método; não equivale a aprovação humana.             |
 | Sigla por confirmar                    | O apoio verifica o nome no CSV, confirma a fonte e regista a decisão antes de repetir `name`. |
