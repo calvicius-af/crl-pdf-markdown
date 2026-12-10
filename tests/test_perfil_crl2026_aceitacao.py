@@ -111,3 +111,39 @@ def test_catalogo_continua_a_ter_precedencia_sobre_o_nome_crl2026(tmp_path, monk
     relatorio = _converter(pasta, PORTARIA, monkeypatch)
     assert relatorio["profile_origin"] == "catalogo_rnc"
     assert relatorio["document_profile"] == "convencao_privada"
+
+
+# Issue #68: avisos de alteração de acordos da Administração Pública anunciam no rótulo
+# do artigo as cláusulas que se seguem.
+ANUNCIOS = ("2026_03_A_C_035_EP002-2026_MUNICIPIOX-STAL", [
+    "Aviso n.º 4/2026 - Alteração ao acordo coletivo de empregador público n.º 2/2026",
+    "Artigo 1.º - São alteradas as seguintes cláusulas:",
+    "Cláusula 15.ª",
+    "O período normal de trabalho é de sete horas por dia.",
+    "Artigo 2.º - São aditadas as seguintes cláusulas:",
+    "Cláusula 30.ª",
+    "O trabalhador tem direito a um dia de descanso no dia de aniversário.",
+    "Artigo 3.º - São republicadas as seguintes cláusulas:",
+    "Cláusula 31.ª",
+    "A presente cláusula aplica-se a todos os trabalhadores.",
+])
+ANUNCIO_SEM_CLAUSULA = ("2026_03_A_C_036_EP003-2026_MUNICIPIOY-STAL", [
+    "Aviso n.º 5/2026 - Alteração ao acordo coletivo de empregador público n.º 3/2026",
+    "Artigo 1.º - São alteradas as seguintes cláusulas:",
+    "Artigo 2.º",
+    "O presente acordo entra em vigor no dia seguinte ao da publicação.",
+])
+
+
+def _sem_corpo(relatorio):
+    return [m for m in _mensagens(relatorio) if "sem corpo válido" in m]
+
+
+def test_artigo_que_anuncia_clausulas_alteradas_aditadas_ou_republicadas_e_aceite(
+        tmp_path, monkeypatch):
+    assert _sem_corpo(_converter(tmp_path, ANUNCIOS, monkeypatch)) == []
+
+
+def test_anuncio_sem_clausula_a_seguir_continua_assinalado(tmp_path, monkeypatch):
+    avisos = _sem_corpo(_converter(tmp_path, ANUNCIO_SEM_CLAUSULA, monkeypatch))
+    assert len(avisos) == 1 and "Artigo 1.º" in avisos[0]

@@ -35,7 +35,11 @@ _TIPOS_COM_CORPO = ("clausula", "artigo")
 # o texto que anuncia vem nos nós seguintes, e não por estar truncado.
 RE_ANUNCIO = re.compile(
     r"(reda[çc][ãa]o|termos seguintes|forma seguinte|seguinte teor"
-    r"|aditad[oa]s?|republicad[oa]s?)\b[^:]*:$", re.IGNORECASE)
+    r"|alterad[oa]s?|aditad[oa]s?|republicad[oa]s?)\b[^:]*:$", re.IGNORECASE)
+# No rótulo («Artigo 1.º - São alteradas as seguintes cláusulas:») a estrutura já
+# perdeu os dois pontos finais; o anúncio é a parte depois do travessão (issue #68).
+RE_ANUNCIO_ROTULO = re.compile(RE_ANUNCIO.pattern.replace(":$", ":?$").replace(
+    "(reda", r"\s[-–—]\s.*(reda", 1), re.IGNORECASE)
 
 
 def clausulas_sem_corpo(doc: dict, texto: str,
@@ -67,6 +71,10 @@ def clausulas_sem_corpo(doc: dict, texto: str,
         # a primeira linha é o próprio rótulo
         corpo = "\n".join(bruto.split("\n")[1:]).strip()
         if not corpo:
+            # «Artigo 1.º - São alteradas as seguintes cláusulas:»: o anúncio ficou
+            # no rótulo e as cláusulas vêm a seguir (issue #68).
+            if _anuncia_o_que_segue(no, bruto.split("\n")[0], comecos, RE_ANUNCIO_ROTULO):
+                continue
             if re.search(r' - \(?\s*(?:Eliminar|Eliminad[oa]|Revogad[oa])\s*\)?\.?$', no['rotulo'], re.IGNORECASE):
                 continue
             falhas.append(f"{no['rotulo']}: sem conteúdo")
@@ -119,12 +127,12 @@ def _dois_pontos_como_no_pdf(no: dict, corpo: str, comecos: dict,
                for i in range(len(referencia) - n + 1) if referencia[i] == esperado[0])
 
 
-def _anuncia_o_que_segue(no: dict, corpo: str, comecos: dict) -> bool:
+def _anuncia_o_que_segue(no: dict, corpo: str, comecos: dict, anuncio=RE_ANUNCIO) -> bool:
     """Artigo que anuncia cláusulas e é seguido, logo a seguir, por uma."""
     seguinte = comecos.get(no["char_end"])
     return (no.get("tipo") == "artigo"
             and seguinte is not None and seguinte.get("tipo") == "clausula"
-            and bool(RE_ANUNCIO.search(corpo.split("\n")[-1].strip())))
+            and bool(anuncio.search(corpo.split("\n")[-1].strip())))
 
 
 def deposito_no_fim(texto: str, e_retificacao: bool = False) -> str | None:
