@@ -22,6 +22,16 @@ RE_ACEP_TITULO = re.compile(r"acordo coletivo de [ec]mpregador publico")
 # designação do acordo: um ACEP municipal pode referir os trabalhadores das carreiras gerais.
 RE_ACCG_CONTEXTO = re.compile(r"acordo colec?tivo de carreiras gerais|\baccg\b")
 RE_AVISO = re.compile(r"^aviso\s+n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
+# Nome crl2026 (ADR-0023): ano, BTE, âmbito, família, SEQ, OBRA e, nas retificações e
+# deliberações, a versão abrangida (`_537-2024`) antes das siglas.
+RE_NOME_CRL2026 = re.compile(
+    r"^\d{4}_\d{2}_(?P<ambito>[PSA])_(?P<familia>[CEDXJV])_\d{3}_[^_]+(?P<versao>_\d{3}-\d{4})?_")
+PERFIL_FAMILIA_CRL2026 = {"E": "portaria", "X": "cessacao_vigencia", "V": "aviso",
+                          "D": "adesao", "J": "acordao"}
+# Título do documento, nas primeiras linhas: o nome crl2026 não distingue uma
+# retificação de uma deliberação, nem uma convenção da sua alteração (issue #67).
+RE_TITULO_RETIFICACAO = re.compile(r"\bre(?:c)?tificacao\b")
+RE_TITULO_ALTERACAO = re.compile(r"\baltera(?:cao|coes)\b")
 
 
 def normalizar(texto):
@@ -29,8 +39,33 @@ def normalizar(texto):
                    if unicodedata.category(c) != "Mn")
 
 
-def perfil_documental(doc_id, metadata=None):
-    """Tipologia/operação/âmbito explícitos, com fallback do nome canónico."""
+def _perfil_crl2026(doc_id, titulo):
+    """Perfil pelo nome crl2026, com o título como recurso onde o nome não basta."""
+    match = RE_NOME_CRL2026.match(doc_id)
+    if not match:
+        return None
+    if match["familia"] in PERFIL_FAMILIA_CRL2026:
+        return PERFIL_FAMILIA_CRL2026[match["familia"]]
+    titulo = normalizar(titulo).lower()
+    if match["versao"]:  # na família C, só retificações e deliberações levam versão
+        return "retificacao" if RE_TITULO_RETIFICACAO.search(titulo) else \
+            "deliberacao_comissao_paritaria"
+    alteracao = bool(RE_TITULO_ALTERACAO.search(titulo))
+    if match["ambito"] == "A":
+        return "alteracao_publica" if alteracao else "convencao_publica"
+    return "alteracao_privada" if alteracao else "convencao_privada"
+
+
+def perfil_documental(doc_id, metadata=None, titulo=""):
+    """Tipologia/operação/âmbito explícitos, com fallback do nome canónico.
+
+    `titulo`: as primeiras linhas do documento, usadas só com nomes crl2026 e sem
+    metadados, onde o nome não distingue a operação.
+    """
+    if not metadata:
+        perfil = _perfil_crl2026(str(doc_id), titulo)
+        if perfil:
+            return perfil
     record = metadata or {}
     kind = str(record.get('tipo_documental') or record.get('tipo') or '').upper()
     family = record.get('familia', '')

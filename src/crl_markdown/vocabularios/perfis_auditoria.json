@@ -1,5 +1,5 @@
 {
-  "versao": "2026-11-27.1",
+  "versao": "2026-12-10.1",
   "avisos_informativos": {
     "nota": "Avisos que descrevem a forma da saída e não pedem ação humana; ficam registados como informação.",
     "regras": ["TABLE_SPAN", "TABLE_WIDE", "LIST_MARKER"]

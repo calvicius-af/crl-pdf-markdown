@@ -11,7 +11,15 @@ from .caminhos import longpath, open_with_system
 from .models import _sha256
 from .pipeline import atomic_write
 from .report import STATUS
-from .ui_labels import CATEGORIES, FAMILIES, PROFILES, category, family, rule_label
+from .ui_labels import (
+    CATEGORIES,
+    FAMILIES,
+    PROFILE_ORIGINS,
+    PROFILES,
+    category,
+    family,
+    rule_label,
+)
 from .validation import _load, _verified, decide, review_head
 
 FALSE_ALARM = 'está correto (falso alarme)'
@@ -286,6 +294,9 @@ class ReviewWindow:
             self.revision = target.parent.parent
         state = report['quality_status']
         profile = PROFILES.get(report.get('document_profile'), 'Não identificado')
+        origin = PROFILE_ORIGINS.get(report.get('profile_origin'))
+        if origin:
+            profile += f' ({origin})'
         self.status.set(f'{STATUS.get(state, state)} · {profile} · '
                         + ('Corrija o Markdown ou marque os alertas como falso alarme antes de aprovar.'
                            if state == 'blocked' else 'Confira e aprove ou rejeite.'))

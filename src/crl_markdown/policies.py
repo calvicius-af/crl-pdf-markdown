@@ -65,8 +65,12 @@ def model_fingerprint(models):
     return hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else 'unverified'
 
 
-def profile_context(pdf):
-    """Preferir o catálogo selecionado; o nome canónico é o fallback explícito."""
+def profile_context(pdf, titulo=''):
+    """Preferir o catálogo selecionado; o nome canónico é o fallback explícito.
+
+    `titulo` (primeiras linhas do documento) desfaz, sem catálogo, o que o nome
+    crl2026 não distingue.
+    """
     from .tipologias import perfil_documental
 
     pdf = Path(pdf)
@@ -80,4 +84,4 @@ def profile_context(pdf):
             if matches:
                 raise ValueError(f'Perfil documental ambíguo no catálogo: {pdf.name}')
             break
-    return perfil_documental(pdf.stem), 'nome_canonico'
+    return perfil_documental(pdf.stem, titulo=titulo), 'nome_canonico'
