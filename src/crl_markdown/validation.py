@@ -108,6 +108,25 @@ def review_head(output, relative_source):
     return _latest_decision(output, relative_source)[0]
 
 
+def decision_state(output, document):
+    """Decisão humana sobre a versão atual, para a lista de conferência (issue #74).
+
+    Devolve `(estado, registo)`: `aprovado` ou `rejeitado` quando a última decisão é
+    sobre o PDF e o Markdown atuais; `por_decidir` quando não há decisão ou quando
+    ela é de outra versão (por exemplo, antes de uma correção publicada);
+    `concorrente` quando há decisões por reconciliar. A entrega volta a verificar
+    a decisão com o relatório completo.
+    """
+    try:
+        _, record = _latest_decision(output, document['relative_source'])
+    except ValueError:
+        return 'concorrente', None
+    if (not record or record.get('markdown_sha256') != document.get('markdown_sha256')
+            or record.get('source_sha256') != document.get('source_sha256')):
+        return 'por_decidir', None
+    return record['decision'], record
+
+
 def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
            scope: str, notes: str = '', expected: dict | None = None,
            expected_decision=_UNSPECIFIED, reconcile_heads=None) -> Path:

@@ -20,9 +20,12 @@ from .ui_labels import (
     family,
     rule_label,
 )
-from .validation import _load, _verified, decide, review_head
+from .validation import _load, _verified, decide, decision_state, review_head
 
 FALSE_ALARM = 'está correto (falso alarme)'
+# Decisão humana sobre a versão atual, separada do estado de qualidade (issue #74).
+DECISIONS = {'por_decidir': 'Por decidir', 'aprovado': 'Aprovado', 'rejeitado': 'Rejeitado'}
+DECISION_FILTER = ['Por decidir', 'Aprovado', 'Rejeitado', 'Todas']
 BATCH_NOTE = 'Aprovação em lote: documento sem alertas automáticos.'
 APPROVAL_NOTE = 'Avisos conferidos no PDF; o Markdown está correto.'
 FALSE_ALARM_NOTE = 'Conferido no PDF: o Markdown está correto; o alerta automático não corresponde a um erro.'
@@ -53,7 +56,11 @@ def current_inventory(output):
         if _sha256(path) != data['identity']['report_sha256']:
             raise ValueError('O relatório da versão ativa perdeu integridade.')
         report = json.loads(path.read_text(encoding='utf-8'))
-        document.update(quality_status=report['quality_status'], findings=report.get('findings', []))
+        document.update(quality_status=report['quality_status'], findings=report.get('findings', []),
+                        markdown_sha256=report.get('markdown_sha256'),
+                        source_sha256=report.get('source_sha256'))
+    for document in manifest['documents']:
+        document['decision'], document['decision_record'] = decision_state(output, document)
     return manifest
 
 
@@ -92,6 +99,7 @@ class ReviewWindow:
         filters = ttk.Frame(frame)
         filters.pack(fill='x')
         self.state = tk.StringVar(value='Todos')
+        self.decision = tk.StringVar(value='Por decidir')
         self.family = tk.StringVar(value='Todas')
         self.rule = tk.StringVar(value='Todas')
         families = sorted({family(d) for d in self.documents})
@@ -99,12 +107,14 @@ class ReviewWindow:
         self.rule_values = {label: code for code, label in CATEGORIES.items()}
         self.filter_boxes = {}
         for label, variable, choices in [
+            ('Decisão', self.decision, DECISION_FILTER),
             ('Estado', self.state, ['Todos', *(STATUS[k] for k in ('blocked', 'review', 'passed', 'falhou'))]),
             ('Família', self.family, ['Todas', *self.family_values]),
             ('Problema', self.rule, ['Todas', *self.rule_values]),
         ]:
             ttk.Label(filters, text=label).pack(side='left', padx=(0, 4))
-            box = ttk.Combobox(filters, textvariable=variable, values=choices, state='readonly', width=22)
+            box = ttk.Combobox(filters, textvariable=variable, values=choices, state='readonly',
+                               width=14 if label == 'Decisão' else 22)
             box.pack(side='left', padx=(0, 12))
             self.filter_boxes[label] = box
             box.bind('<<ComboboxSelected>>', self.filter_documents)
@@ -236,6 +246,9 @@ class ReviewWindow:
         for d in self.documents:
             if self.family.get() != 'Todas' and family(d) != self.family_values.get(self.family.get()):
                 continue
+            if (self.decision.get() != 'Todas'
+                    and DECISIONS.get(d.get('decision'), 'Por decidir') != self.decision.get()):
+                continue
             if (self.state.get() != 'Todos'
                     and STATUS.get(d.get('quality_status', d.get('state', 'review'))) != self.state.get()):
                 continue
@@ -297,7 +310,7 @@ class ReviewWindow:
         origin = PROFILE_ORIGINS.get(report.get('profile_origin'))
         if origin:
             profile += f' ({origin})'
-        self.status.set(f'{STATUS.get(state, state)} · {profile} · '
+        self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)} · '
                         + ('Corrija o Markdown ou marque os alertas como falso alarme antes de aprovar.'
                            if state == 'blocked' else 'Confira e aprove ou rejeite.'))
         if document.get('latest_attempt'):
@@ -323,6 +336,16 @@ class ReviewWindow:
             # Uma nota recuperada nunca equivale a uma nova conferência integral.
             self.status.set(self.status.get() + f" · Notas de {draft['reviewer']} recuperadas (não é aprovação). "
                             'Indique quem está a rever.')
+
+    @staticmethod
+    def decision_label(document):
+        record = document.get('decision_record')
+        if document.get('decision') == 'concorrente':
+            return 'Decisões concorrentes (use «Reconciliar decisões…»)'
+        if not record:
+            return 'Por decidir'
+        return (f"{DECISIONS[record['decision']]} por {record['reviewer']} "
+                f"em {record['date_utc'][:10]}")
 
     def open_file(self, path):
         try:
@@ -893,8 +916,15 @@ class ReviewWindow:
         self.notes.delete('1.0', 'end')
         self.saved_notes = ''
         before = self.selected.get()
-        self.step(1)
-        if self.selected.get() == before:
-            self.status.set(f'{label}: {before}. Era o último documento desta lista.')
+        values = list(self.choices['values'])
+        following = values[values.index(before) + 1:] if before in values else []
+        if following:
+            self.selected.set(following[0])
+        self.filter_documents()  # com o filtro «Por decidir», o documento decidido sai da lista
+        saved = (f'{label} e gravado: {before}. '
+                 + ('A aprovação já está gravada; «Entregar aprovados…», na janela principal, '
+                    'cria a entrega quando quiser. ' if decision == 'aprovado' else ''))
+        if not following:
+            self.status.set(saved + 'Era o último documento desta lista.')
         else:
-            self.status.set(f'{label}: {before}. ' + self.status.get())
+            self.status.set(saved + self.status.get())
