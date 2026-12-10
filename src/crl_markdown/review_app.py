@@ -638,7 +638,7 @@ class ReviewWindow:
             state['total'] = page_count(source)
         except Exception as error:  # Sem PDF ou sem PDFium: a correção continua possível.
             ttk.Label(parent, text=f'Não foi possível mostrar o PDF: {error}', wraplength=600).pack()
-            return
+            return None
         import tempfile
         folder = Path(tempfile.mkdtemp(prefix='crl-paginas-'))
 
@@ -673,8 +673,30 @@ class ReviewWindow:
         ttk.Button(bar, text='Página seguinte', command=lambda: move(1)).pack(side='left')
         ttk.Button(bar, text='Ampliar', command=lambda: zoom(1.25)).pack(side='left', padx=(12, 0))
         ttk.Button(bar, text='Reduzir', command=lambda: zoom(.8)).pack(side='left', padx=4)
+        wanted = tk.StringVar()
+
+        def go_to(value):
+            """Saltar para uma página escrita pela pessoa (issue #76)."""
+            try:
+                page = int(str(value).strip())
+            except ValueError:
+                page = 0
+            if not 1 <= page <= state['total']:
+                label.set(f'Escreva uma página entre 1 e {state["total"]}.')
+                return False
+            state['page'] = page
+            show()
+            return True
+
+        ttk.Label(bar, text='Ir para a página').pack(side='left', padx=(12, 4))
+        entry = ttk.Entry(bar, textvariable=wanted, width=6)
+        entry.pack(side='left')
+        entry.bind('<Return>', lambda _e: go_to(wanted.get()))
+        ttk.Button(bar, text='Ir', command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
         canvas.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, 'units'))
         show()
+        from types import SimpleNamespace
+        return SimpleNamespace(go_to=go_to, label=label)
 
     def check_revision_author(self):
         reviewer = self.reviewer.get().strip()
@@ -903,6 +925,12 @@ class ReviewWindow:
             self.status.set(saved + self.status.get())
 
 
+def _fold(text):
+    """Minúsculas sem acentos, carácter a carácter, para as posições coincidirem com o Tk."""
+    import unicodedata
+    return ''.join((unicodedata.normalize('NFD', c)[:1] or c).lower()[:1] or c for c in text)
+
+
 class CorrectionEditor:
     """Janela «Corrigir (PDF e Markdown lado a lado)»: PDF à esquerda, Markdown à direita."""
 
@@ -921,7 +949,7 @@ class CorrectionEditor:
         edit_body = ttk.Frame(panes)
         panes.add(pdf_side, weight=1)
         panes.add(edit_body, weight=1)
-        view.pdf_panel(pdf_side, int((finding or {}).get('page') or 1))
+        self.pdf = view.pdf_panel(pdf_side, int((finding or {}).get('page') or 1))
         ttk.Label(edit_body, text='Markdown (cópia de trabalho; o original é conservado)').grid(
             row=0, column=0, sticky='w', padx=4, pady=4)
         edit_body.rowconfigure(1, weight=1)
@@ -934,6 +962,24 @@ class CorrectionEditor:
         self.text.configure(yscrollcommand=vertical.set)
         self.text.insert('1.0', self.session.text)
         self.text.tag_configure('ocorrencia', background='#fff2a8')
+        self.text.tag_configure('procura', background='#c9e7ff')
+        self.text.tag_configure('procura_atual', background='#6fb7ff')
+        # Procurar no Markdown (issue #76), também por Ctrl+F.
+        finder = ttk.Frame(edit_body)
+        finder.grid(row=2, column=0, columnspan=2, sticky='ew', pady=(4, 0))
+        self.search_term = tk.StringVar()
+        self.search_count = tk.StringVar()
+        self._match = -1
+        ttk.Label(finder, text='Procurar').pack(side='left', padx=(4, 4))
+        search_entry = ttk.Entry(finder, textvariable=self.search_term, width=30)
+        search_entry.pack(side='left')
+        search_entry.bind('<Return>', lambda _e: self.find(1))
+        ttk.Button(finder, text='Anterior', command=lambda: self.find(-1)).pack(side='left', padx=4)
+        ttk.Button(finder, text='Seguinte', command=lambda: self.find(1)).pack(side='left')
+        ttk.Label(finder, textvariable=self.search_count).pack(side='left', padx=8)
+        self.search_term.trace_add('write', lambda *_: setattr(self, '_match', -1))
+        editor.bind('<Control-f>', lambda _e: search_entry.focus_set())
+        editor.bind('<Control-F>', lambda _e: search_entry.focus_set())
         line = int((finding or {}).get('line') or 0)
         if line:
             self.mark_line(line)
@@ -952,6 +998,34 @@ class CorrectionEditor:
 
     def show_code(self):
         """Mostra o código Markdown, onde se fazem as correções."""
+
+    def find(self, delta):
+        """Ocorrências do termo, sem distinguir maiúsculas nem acentos; salta para a seguinte."""
+        widget = self.text
+        widget.tag_remove('procura', '1.0', 'end')
+        widget.tag_remove('procura_atual', '1.0', 'end')
+        term = _fold(self.search_term.get().strip())
+        if not term:
+            self.search_count.set('')
+            return
+        content = _fold(widget.get('1.0', 'end-1c'))
+        starts, at = [], content.find(term)
+        while at >= 0:
+            starts.append(at)
+            at = content.find(term, at + 1)
+        if not starts:
+            self._match = -1
+            self.search_count.set('sem ocorrências')
+            return
+        for start in starts:
+            widget.tag_add('procura', f'1.0+{start}c', f'1.0+{start + len(term)}c')
+        self._match = (0 if self._match < 0 and delta > 0 else
+                       len(starts) - 1 if self._match < 0 else (self._match + delta) % len(starts))
+        start = starts[self._match]
+        widget.tag_add('procura_atual', f'1.0+{start}c', f'1.0+{start + len(term)}c')
+        widget.mark_set('insert', f'1.0+{start}c')
+        widget.see('insert')
+        self.search_count.set(f'{self._match + 1} de {len(starts)}')
 
     def mark_line(self, line):
         self.text.tag_remove('ocorrencia', '1.0', 'end')

@@ -188,3 +188,42 @@ def test_markdown_da_correcao_quebra_as_linhas_sem_as_gravar(damaged_output):  #
         assert gravado.endswith('\n' + longo)
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_procurar_termo_sem_distinguir_maiusculas_nem_acentos(damaged_output):  # noqa: F811
+    root = tk_root()
+    try:
+        _view, editor = _abrir_editor(root, damaged_output)
+        editor.show_code()
+        editor.text.delete('1.0', 'end')
+        editor.text.insert('1.0', 'Cláusula 1.ª\nA retribuição base.\n\nRetribuicao mínima.\nOutro texto.')
+        editor.search_term.set('RETRIBUIÇÃO')
+        editor.find(1)
+        assert editor.search_count.get() == '1 de 2'
+        assert editor.text.index('insert') == '2.2'
+        assert len(editor.text.tag_ranges('procura')) == 4  # duas ocorrências destacadas
+        editor.find(1)
+        assert editor.search_count.get() == '2 de 2'
+        assert editor.text.index('insert') == '4.0'
+        editor.find(-1)
+        assert editor.search_count.get() == '1 de 2'
+        editor.search_term.set('inexistente')
+        editor.find(1)
+        assert editor.search_count.get() == 'sem ocorrências'
+    finally:
+        root.destroy()
+
+
+@tk_explicito
+def test_ir_para_uma_pagina_do_pdf(damaged_output):  # noqa: F811
+    root = tk_root()
+    try:
+        _view, editor = _abrir_editor(root, damaged_output)
+        assert editor.pdf.go_to('1')
+        assert editor.pdf.label.get() == 'Página 1 de 1'
+        assert not editor.pdf.go_to('5')
+        assert 'entre 1 e 1' in editor.pdf.label.get()
+        assert not editor.pdf.go_to('abc')
+    finally:
+        root.destroy()
