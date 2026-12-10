@@ -1,7 +1,8 @@
 # Tipologias documentais: avisos públicos e cessações de vigência
 
 Decisão funcional do utilizador em 16/10/2026. Aplicada através de
-`tipologias_documentais.json`, versão `2026-10-16.1`. Esta convenção interna
+`tipologias_documentais.json`, versão `2026-12-09.1` (regras do ACCG, issue #45,
+acrescentadas a 09/12/2026). Esta convenção interna
 não altera a designação publicada pela DGERT/DGAEP nem afirma que essas
 entidades tenham adotado novos códigos.
 
@@ -21,6 +22,8 @@ acordo ou uma deliberação. Não implica que o PDF seja apenas metadados.
 | Alteração de acordo de carreira especial                             | ACCE-ALT                | convencao / convencoes/APU    |
 | Deliberação da comissão paritária de ACEP                            | ACEP-DELI               | convencao / convencoes/APU    |
 | Deliberação da comissão paritária de ACCE                            | ACCE-DELI               | convencao / convencoes/APU    |
+| Alteração de acordo coletivo de carreiras gerais                     | ACCG-ALT                | convencao / convencoes/APU    |
+| Deliberação da comissão paritária de ACCG                            | ACCG-DELI               | convencao / convencoes/APU    |
 | Cessação/caducidade de vigência, expressa no tipo ou título do aviso | CES-VIG                 | cessacao / cessacoes_vigencia |
 | Outro aviso, sem evidência suficiente para os casos anteriores       | AVISO/AV                | aviso / avisos                |
 
@@ -33,15 +36,20 @@ automaticamente uma alteração no texto do acordo de base.
 ## Critérios e precedência
 
 As regras exigem a ação no título e contexto público explícito nos metadados:
-município, freguesia, empregador público, ACEP, carreira especial ou ACCE.
-Também exigem que o título se refira a um acordo coletivo. A regra de ACCE
-precede a de ACEP, para não classificar uma carreira especial como acordo de
-um empregador público singular. «Aviso de alteração do horário de atendimento
+município, freguesia, empregador público, ACEP, carreira especial, ACCE,
+acordo coletivo de carreiras gerais ou ACCG.
+Também exigem que o título se refira a um acordo coletivo. As regras de ACCE
+e de ACCG precedem as de ACEP, para não classificar um acordo de carreira como
+acordo de um empregador público singular. Uma pasta de trabalho com a versão
+anterior destas regras não tem as do ACCG; nesse caso o código converte em ACCG
+o aviso que a regra de ACEP classificou, quando o contexto tem a designação
+«acordo coletivo de carreiras gerais». A simples menção de «carreiras gerais» não
+basta, e um título com «acordo coletivo de empregador público» é sempre ACEP. «Aviso de alteração do horário de atendimento
 do Município» e projetos de portaria não são alterações de ACEP.
 
 O número/ano do acordo é retirado de título, documento alterado ou documento
 em vigor, por essa ordem. Aceitam-se as grafias coletivo/colectivo. Sem código
-DGERT, usa-se uma referência legível como `ACEP53-2016` ou `ACCE57-2025`,
+DGERT, usa-se uma referência legível como `ACEP53-2016`, `ACCE57-2025` ou `ACCG1-2009`,
 conservando o campo do código DGERT vazio. O ID da nova publicação continua
 no nome; não é substituído pelo ID da base.
 
@@ -58,7 +66,7 @@ como `DGERT:25859`, ou pela referência pública, como `APU:ACEP:53/2016`.
 
 `relacoes_documentais` conserva cada referência e a sua origem. Para referências
 BTE, a ligação local exige tipo e ID/ano exatos. Para acordos públicos usa-se
-a referência publicada e o tipo ACEP/ACCE; para avisos anteriores pode usar-se
+a referência publicada e o tipo ACEP/ACCE/ACCG; para avisos anteriores pode usar-se
 o número/ano publicado no título. Nunca se escolhe arbitrariamente entre dois
 documentos candidatos.
 
@@ -78,7 +86,7 @@ documento presente no registo.
 
 ## Conversão e auditoria
 
-Na GUI, as alterações/deliberações entram em **Convenções (inclui ACEP/ACCE)**.
+Na GUI, as alterações/deliberações entram em **Convenções (inclui ACEP/ACCE/ACCG)**.
 As cessações podem ser escolhidas em **Cessações de vigência**. **Todos os
 documentos IRCT** inclui todas as famílias. Na CLI, usar `convert --workspace
 PASTA --familia cessacao` ou `--familia todos`.

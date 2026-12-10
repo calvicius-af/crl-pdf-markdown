@@ -243,9 +243,9 @@ O nome tem até 63 caracteres (limite do MAXQDA) e os campos
    adesão, `X` cessação de vigência, `J` acórdão, `V` aviso;
 4. SEQ, o número do documento no ano atribuído pela DGCP, com 3 dígitos;
 5. obra: o código DGERT com 6 dígitos (`027251`), ou, na Administração Pública,
-   `EP` + número do acordo e ano (`EP001-2026`) e `CE` nos acordos coletivos de
-   carreira especial (`CE057-2025`). A regra `CG` para os acordos coletivos de
-   carreiras gerais está aprovada mas ainda não implementada (issue #45);
+   `EP` + número do acordo e ano (`EP001-2026`), `CE` nos acordos coletivos de
+   carreira especial (`CE057-2025`) e `CG` nos acordos coletivos de carreiras
+   gerais (`CG001-2009`, issue #45);
 6. versão abrangida, só nas extensões, adesões, retificações e deliberações de
    comissão paritária: SEQ e ano da versão a que o ato se aplica (`193-2025`);
 7. as siglas da primeira entidade empregadora e do primeiro sindicato. As
