@@ -159,3 +159,32 @@ def test_documento_bloqueado_diz_que_acoes_o_desbloqueiam(damaged_output):  # no
         assert 'Bloqueado por erros' in view.filter_boxes['Estado']['values']
     finally:
         root.destroy()
+
+
+def _abrir_editor(root, output):
+    view = ReviewWindow(root, output)
+    view.reviewer.set('Pessoa de ensaio')
+    view.edit_revision()
+    root.update()
+    window, _guarda = view.editors[view.revision]
+    return view, window.correction
+
+
+@tk_explicito
+def test_markdown_da_correcao_quebra_as_linhas_sem_as_gravar(damaged_output):  # noqa: F811
+    root = tk_root()
+    try:
+        view, editor = _abrir_editor(root, damaged_output)
+        editor.show_code()
+        longo = 'Parágrafo muito longo ' * 80
+        editor.text.insert('end', '\n' + longo)
+        root.update()
+        assert editor.text.xview() == (0.0, 1.0)  # nada para lá da largura visível
+        linha = int(editor.text.index('end-1c').split('.')[0])
+        editor.mark_line(linha)
+        assert editor.text.tag_ranges('ocorrencia')[0].string == f'{linha}.0'
+        assert editor.save()
+        gravado = (view.revision / 'correcao.md').read_text(encoding='utf-8')
+        assert gravado.endswith('\n' + longo)
+    finally:
+        root.destroy()

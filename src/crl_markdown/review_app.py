@@ -589,7 +589,7 @@ class ReviewWindow:
     def edit_revision(self):
         if not self.current or self.busy:
             return
-        from .revisions import audit_revision, create_revision
+        from .revisions import create_revision
         try:
             self.check_revision_author()
             if self.revision is None:
@@ -614,67 +614,10 @@ class ReviewWindow:
         if revision in self.editors and self.editors[revision][0].winfo_exists():
             self.editors[revision][0].lift()
             return
-        from .drafts import DraftSession, confirm_discard_or_save
-        session = DraftSession(revision / 'correcao.md')
-        editor = tk.Toplevel(self.window)
-        editor.title('Corrigir: ' + self.selected.get())
-        editor.geometry('1400x860')
-        panes = ttk.PanedWindow(editor, orient='horizontal')
-        panes.pack(fill='both', expand=True)
-        pdf_side = ttk.Frame(panes)
-        edit_body = ttk.Frame(panes)
-        panes.add(pdf_side, weight=1)
-        panes.add(edit_body, weight=1)
         finding = None
         if self.findings.selection():
             finding = self.current[2]['findings'][int(self.findings.selection()[0])]
-        self.pdf_panel(pdf_side, int((finding or {}).get('page') or 1))
-        ttk.Label(edit_body, text='Markdown (cópia de trabalho; o original é conservado)').grid(
-            row=0, column=0, sticky='w', padx=4, pady=4)
-        edit_body.rowconfigure(1, weight=1)
-        edit_body.columnconfigure(0, weight=1)
-        text = tk.Text(edit_body, wrap='none', undo=True)
-        text.grid(row=1, column=0, sticky='nsew')
-        vertical = ttk.Scrollbar(edit_body, orient='vertical', command=text.yview)
-        horizontal = ttk.Scrollbar(edit_body, orient='horizontal', command=text.xview)
-        vertical.grid(row=1, column=1, sticky='ns')
-        horizontal.grid(row=2, column=0, sticky='ew')
-        text.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-        text.insert('1.0', session.text)
-        line = int((finding or {}).get('line') or 0)
-        if line:
-            text.tag_configure('ocorrencia', background='#fff2a8')
-            text.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
-            text.see(f'{line}.0')
-            text.mark_set('insert', f'{line}.0')
-        def save():
-            try:
-                session.save(text.get('1.0', 'end-1c'))
-            except (ValueError, OSError, RuntimeError) as error:
-                messagebox.showerror('Não foi possível guardar a correção', str(error), parent=editor)
-                return False
-            return True
-        def can_close():
-            return confirm_discard_or_save(editor,
-                                          text.get('1.0', 'end-1c') != session.text, save)
-        def close():
-            if can_close():
-                editor.destroy()
-        self.editors[revision] = (editor, can_close)
-        editor.protocol('WM_DELETE_WINDOW', close)
-        def audit():
-            if not self.busy and save():
-                def done(_result):
-                    if editor.winfo_exists():
-                        editor.destroy()
-                    self.refresh()
-                self.task(lambda: audit_revision(revision), done)
-        controls = ttk.Frame(edit_body)
-        controls.grid(row=3, column=0, columnspan=2, sticky='ew', pady=8)
-        ttk.Button(controls, text='Guardar e verificar', command=audit).pack(side='left', padx=4)
-        ttk.Button(controls, text='Guardar sem verificar', command=save).pack(side='left', padx=4)
-        ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.').pack(
-            side='left', padx=8)
+        CorrectionEditor(self, revision, finding)
 
     def pdf_panel(self, parent, first_page):
         """Página do PDF desenhada na própria janela, para comparar sem trocar de aplicação."""
@@ -958,3 +901,87 @@ class ReviewWindow:
             self.status.set(saved + 'Era o último documento desta lista.')
         else:
             self.status.set(saved + self.status.get())
+
+
+class CorrectionEditor:
+    """Janela «Corrigir (PDF e Markdown lado a lado)»: PDF à esquerda, Markdown à direita."""
+
+    def __init__(self, view, revision, finding):
+        from .drafts import DraftSession
+        self.view = view
+        self.revision = revision
+        self.session = DraftSession(revision / 'correcao.md')
+        self.window = editor = tk.Toplevel(view.window)
+        editor.correction = self
+        editor.title('Corrigir: ' + view.selected.get())
+        editor.geometry('1400x860')
+        panes = ttk.PanedWindow(editor, orient='horizontal')
+        panes.pack(fill='both', expand=True)
+        pdf_side = ttk.Frame(panes)
+        edit_body = ttk.Frame(panes)
+        panes.add(pdf_side, weight=1)
+        panes.add(edit_body, weight=1)
+        view.pdf_panel(pdf_side, int((finding or {}).get('page') or 1))
+        ttk.Label(edit_body, text='Markdown (cópia de trabalho; o original é conservado)').grid(
+            row=0, column=0, sticky='w', padx=4, pady=4)
+        edit_body.rowconfigure(1, weight=1)
+        edit_body.columnconfigure(0, weight=1)
+        # Quebra por palavra (issue #72): só visual; os avisos apontam para linhas lógicas.
+        self.text = tk.Text(edit_body, wrap='word', undo=True)
+        self.text.grid(row=1, column=0, sticky='nsew')
+        vertical = ttk.Scrollbar(edit_body, orient='vertical', command=self.text.yview)
+        vertical.grid(row=1, column=1, sticky='ns')
+        self.text.configure(yscrollcommand=vertical.set)
+        self.text.insert('1.0', self.session.text)
+        self.text.tag_configure('ocorrencia', background='#fff2a8')
+        line = int((finding or {}).get('line') or 0)
+        if line:
+            self.mark_line(line)
+        view.editors[revision] = (editor, self.can_close)
+        editor.protocol('WM_DELETE_WINDOW', self.close)
+        controls = ttk.Frame(edit_body)
+        controls.grid(row=3, column=0, columnspan=2, sticky='ew', pady=8)
+        self.buttons = [
+            ttk.Button(controls, text='Guardar e verificar', command=self.audit),
+            ttk.Button(controls, text='Guardar sem verificar', command=self.save),
+        ]
+        for button in self.buttons:
+            button.pack(side='left', padx=4)
+        ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.').pack(
+            side='left', padx=8)
+
+    def show_code(self):
+        """Mostra o código Markdown, onde se fazem as correções."""
+
+    def mark_line(self, line):
+        self.text.tag_remove('ocorrencia', '1.0', 'end')
+        self.text.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
+        self.text.see(f'{line}.0')
+        self.text.mark_set('insert', f'{line}.0')
+
+    def save(self):
+        try:
+            self.session.save(self.text.get('1.0', 'end-1c'))
+        except (ValueError, OSError, RuntimeError) as error:
+            messagebox.showerror('Não foi possível guardar a correção', str(error), parent=self.window)
+            return False
+        return True
+
+    def can_close(self):
+        from .drafts import confirm_discard_or_save
+        return confirm_discard_or_save(self.window,
+                                       self.text.get('1.0', 'end-1c') != self.session.text, self.save)
+
+    def close(self):
+        if self.can_close():
+            self.window.destroy()
+
+    def audit(self):
+        from .revisions import audit_revision
+        view, revision = self.view, self.revision
+        if not view.busy and self.save():
+            def done(_result):
+                if self.window.winfo_exists():
+                    self.window.destroy()
+                view.refresh()
+            view.task(lambda: audit_revision(revision), done)
