@@ -1063,6 +1063,7 @@ class CorrectionEditor:
             self.mark_line(line)
         view.editors[revision] = (editor, self.can_close)
         editor.protocol('WM_DELETE_WINDOW', self.close)
+        editor.bind('<Destroy>', self._forget, add='+')
         controls = ttk.Frame(edit_body)
         controls.grid(row=3, column=0, columnspan=2, sticky='ew', pady=8)
         self.buttons = [
@@ -1173,6 +1174,16 @@ class CorrectionEditor:
     def close(self):
         if self.can_close():
             self.window.destroy()
+
+    def _forget(self, event):
+        """Desfazer os ciclos com a janela destruída, para a recolha não esperar por uma
+        thread de trabalho: aí, o Tcl do Windows aborta o processo."""
+        if event.widget is not self.window:
+            return
+        entry = self.view.editors.get(self.revision)
+        if entry and entry[0] is self.window:
+            del self.view.editors[self.revision]
+        self.window.__dict__.pop('correction', None)
 
     def set_working(self, working):
         self.working = working
