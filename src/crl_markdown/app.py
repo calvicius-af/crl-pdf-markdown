@@ -415,9 +415,9 @@ def main(argv=None):
                 counts = Counter(row["estado"] for row in results)
                 events.put(("log", "Organização local terminada: " + ", ".join(
                     f"{n} {state}" for state, n in sorted(counts.items()))))
-                for row in results:
-                    if row["estado"] == "por_confirmar":
-                        events.put(("log", f"Pendente {row['chave']}: {row['motivo']}"))
+                from .naming import resumo_pendentes
+                for line in resumo_pendentes(results):
+                    events.put(("log", line))
                 events.put(("log", f"Catálogo: {workspace / '0_gestao/catalogo/nomeacao.csv'}"))
             except (ValueError, OSError) as error:
                 events.put(("failure", error))

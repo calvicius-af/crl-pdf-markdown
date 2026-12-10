@@ -1,8 +1,10 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc7 (09/12/2026), com a rotação de páginas do ADR-0025 (04/12/2026), os
-caminhos de auditoria curtos do ADR-0026 (07/12/2026) e as variáveis MAXQDA das cinco
-tipologias do ADR-0024 (09/12/2026).
+Revisto para a versão 0.4.0rc8 (10/12/2026), com as correções da janela de conferência
+pedidas no teste da rc7 (spec #66), a reextração de páginas num documento já corrigido
+(ADR-0031), a pré-visualização do Markdown (ADR-0032) e o perfil documental pelos nomes
+`crl2026` (ADR-0033). Mantém a rotação de páginas do ADR-0025, os caminhos de auditoria
+curtos do ADR-0026 e as variáveis MAXQDA do ADR-0024.
 
 ## Utilização normal
 
@@ -16,7 +18,9 @@ tipologias do ADR-0024 (09/12/2026).
    repetir a nomeação com as regras atuais, conservando originais e nomes já
    atribuídos. O resultado e eventuais conflitos constam de
    `0_gestao/catalogo/nomeacao.csv`; o catálogo anual conserva as fontes dos dados.
-   Documentos com a sigla de uma entidade por confirmar ficam por organizar: clique
+   Documentos com a sigla de uma entidade por confirmar ficam **por siglas pendentes**
+   (é o nome deste estado, diferente de «Bloqueado por erros» na conferência), e a
+   mensagem do fim da organização diz quantos são. Clique
    em **Aprovar siglas pendentes…**, confirme ou corrija cada sigla e aplique as
    decisões. A lista de siglas da pasta é atualizada e os PDFs são organizados
    de novo (ver «Siglas por confirmar» no LEIA-PRIMEIRO).
@@ -27,11 +31,12 @@ tipologias do ADR-0024 (09/12/2026).
    indica se as publicações de base foram encontradas ou estão fora do lote.
 4. Clique em **Construir Markdown** e aguarde. Docling pode demorar; não feche
    a janela durante a extração.
-5. Clique em **Abrir relatório do lote**. Comece pelos documentos «Bloqueado»
-   e «Falhou». «Sem alertas automáticos» também exige a revisão prevista no método.
+5. Clique em **Abrir relatório do lote**. Comece pelos documentos «Bloqueado por
+   erros» e «Falhou». «Sem alertas automáticos» também exige a revisão prevista no método.
 6. Clique em **Conferir / aprovar…**. Abra PDF, Markdown e evidências. Registe
    o seu nome, o âmbito efetivamente conferido e a resolução dos avisos.
-   Documentos bloqueados não podem ser aprovados.
+   Documentos bloqueados por erros não podem ser aprovados; a janela diz que ações os
+   desbloqueiam.
    Este botão só funciona depois da conversão; não revê a nomeação dos PDFs.
 7. Clique em **Entregar aprovados…** e escolha `3_analise/corpus_aprovado`.
    É criada uma nova entrega com `documentos/`, `conformidade.md` e
@@ -51,23 +56,45 @@ de correções, que conserva o original e cria uma publicação auditada separad
    apontar para essa nova corrida quando termina; a anterior fica conservada.
 2. Abra **Conferir / aprovar…**. O nome de quem revê fica guardado neste
    computador e aparece no topo da janela; altere-o se outra pessoa rever.
-   Filtre por estado, família ou tipo de problema (**Texto**, **Números e
-   sinais**, **Tabelas** ou **Imagens**) e use **Anterior** e **Seguinte** para
-   percorrer os documentos. A lista mostra só os alertas que pedem ação.
+   Filtre pela **Decisão** (por omissão, **Por decidir**: só o trabalho que falta;
+   também **Aprovado**, **Rejeitado** ou **Todas**), pelo estado de qualidade, pela
+   família ou pelo tipo de problema (**Texto**, **Números e sinais**, **Tabelas** ou
+   **Imagens**) e use **Anterior** e **Seguinte** para percorrer os documentos. A lista
+   mostra só os alertas que pedem ação; o primeiro fica selecionado e a sua descrição
+   aparece logo por baixo. A linha de estado diz a qualidade, o perfil documental e de
+   onde veio (pelo catálogo ou pelo nome do ficheiro) e a decisão atual, com o
+   responsável e a data.
 3. Se o Markdown tem um erro, clique em **Corrigir (PDF e Markdown lado a lado)**
    ou faça duplo clique no alerta. Abre uma janela com a página do PDF à
-   esquerda e uma cópia de trabalho do Markdown à direita, posicionada na linha
-   do alerta quando ela é conhecida. Corrija e clique em **Guardar e verificar**:
-   a aplicação reaudita a cópia e o original é conservado.
+   esquerda e o Markdown à direita, posicionado na linha do alerta quando ela é
+   conhecida. O Markdown abre numa **vista formatada**, só de leitura, com títulos,
+   listas e tabelas; clique em **Editar Markdown** para corrigir o código, e em
+   **Ver formatado** para voltar. A escolha fica guardada neste computador. As linhas
+   longas quebram à largura do painel; a quebra é só visual e não muda o ficheiro.
+   Para localizar o erro, escreva um termo em **Procurar** (ou Ctrl+F) e use
+   **Seguinte** e **Anterior**; a pesquisa não distingue maiúsculas nem acentos. No
+   painel do PDF, escreva o número em **Ir para a página**. Corrija e clique em
+   **Guardar e verificar**: a aplicação reaudita a cópia e o original é conservado.
+   Enquanto verifica, a janela mostra uma barra de progresso e não pode ser fechada;
+   fecha sozinha no fim. Se a verificação falhar, o erro aparece nessa janela e o
+   texto editado fica como estava.
 4. Se conferiu no PDF que o Markdown está certo, clique em **Está correto
-   (falso alarme)**. Com um alerta selecionado, só esse é marcado; sem seleção,
-   a aplicação pede confirmação e marca todos os alertas do documento. A nota
-   é opcional; sem nota fica registado um texto padrão. Cada alerta fica no
-   histórico com o responsável, a página e a gravidade original.
-5. Clique em **Aprovar** ou **Rejeitar**. Aprovar declara que conferiu o
-   documento e é a decisão que **Entregar aprovados** aceita. A aprovação é
-   recusada enquanto houver erros por resolver. Depois de registar, a janela
-   passa ao documento seguinte.
+   (falso alarme)**: marca o alerta selecionado. Para marcar todos os alertas do
+   documento, use **Mais opções** > **Marcar todos os alertas como falso alarme…**,
+   que pede confirmação. A nota é opcional; sem nota fica registado um texto padrão.
+   Cada alerta fica no histórico com o responsável, a página e a gravidade original.
+5. Clique em **Aprovar** ou **Rejeitar**. A decisão fica gravada nesse momento. Aprovar
+   declara que conferiu o documento e é a decisão que **Entregar aprovados…** aceita;
+   esse botão, na janela principal, só cria a pasta de entrega, quando quiser. A
+   aprovação é recusada enquanto houver erros por resolver. Depois de registar, a
+   janela passa ao documento seguinte e, com o filtro **Por decidir**, o documento
+   decidido sai da lista. Uma correção publicada depois da aprovação põe o documento
+   outra vez em **Por decidir**, porque a aprovação era de outra versão.
+
+Um documento **bloqueado por erros** desbloqueia-se de uma de duas formas, e a linha de
+estado repete-as: corrigir com **Corrigir (PDF e Markdown lado a lado)** e **Guardar e
+verificar**; ou, se o PDF confirma o Markdown, marcar os alertas como falso alarme.
+Todos os erros admitem falso alarme, que fica registado com o nome de quem o marcou.
 6. Em **Mais opções** ficam as ações menos frequentes: abrir o PDF ou o
    Markdown na aplicação predefinida do sistema, o relatório do documento,
    **Aprovar todos os documentos sem alertas desta lista** (aprovação em lote,
@@ -80,6 +107,13 @@ de correções, que conserva o original e cria uma publicação auditada separad
    do texto da página; o OCR é opcional e só serve se o texto do PDF estiver mal.
    No fim, as duas opções dizem se o Markdown mudou. Se ficou igual, experimente o
    outro sentido ou corrija a tabela à mão (ADR-0025).
+   Num documento que já tem uma correção ativa, a aplicação pergunta se a quer pôr
+   de lado (ADR-0031). Se aceitar, as páginas são reextraídas a partir da extração
+   original, nesta mesma pasta; a correção posta de lado fica guardada na pasta da
+   revisão e registada no **Histórico de ocorrências…**, com o seu nome e a data. As
+   correções que ainda forem precisas têm de ser refeitas. Se a reextração falhar, a
+   correção volta a ser a versão ativa. Na linha de comandos, é a opção
+   `ocr-pages --por-de-lado-correcao`.
 7. Os avisos que descrevem só a forma da saída (células unidas, tabelas com
    mais de oito colunas e itens de lista sem marcador) ficam registados como
    informação e não pedem revisão.
@@ -207,6 +241,9 @@ uma regra deixa de emitir o alerta. As situações são distintas:
   confirmação anterior para essa fonte.
 - **Versão atual por verificar:** faltam originais ou há uma falha de integridade;
   o histórico continua visível, mas não pode ser confirmado como atual.
+
+No topo da janela aparecem as correções postas de lado para reextrair páginas, com
+quem o fez, a data e a revisão onde o texto corrigido ficou guardado.
 
 Para uma ocorrência ausente, **Confirmar resolução histórica…** exige responsável
 e evidência da conferência atual. Não permite dispensar um erro que continue na
@@ -345,7 +382,8 @@ e aparece na folha `Revisao` de cada XLSX, com o motivo.
 | Situação                               | Próximo passo                                                                                 |
 | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Falhou                                 | Leia «O que fazer» no relatório; confirme ficheiro, modelos, acesso e instalação.             |
-| Bloqueado                              | Abra o PDF original e confira as passagens/tabelas indicadas; não aprove esse texto ainda.    |
+| Bloqueado por erros                    | Confira no PDF; corrija e verifique, ou marque os alertas como falso alarme; depois aprove.   |
+| Por siglas pendentes                   | Use **Aprovar siglas pendentes…**; as decisões aplicam-se e a organização continua.           |
 | Rever                                  | Confira as páginas e os avisos. Registe o resultado mesmo quando o aviso for falso positivo.  |
 | Sem alertas automáticos                | Aplique a amostragem/revisão definida no método; não equivale a aprovação humana.             |
 | Sigla por confirmar                    | O apoio verifica o nome no CSV, confirma a fonte e regista a decisão antes de repetir `name`. |

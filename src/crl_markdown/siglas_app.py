@@ -117,7 +117,7 @@ class SiglasWindow:
             return
         self.sigla.set(linha["sigla"])
         documentos = linha["documentos"].split()
-        texto = "Documentos bloqueados: " + (", ".join(documentos) if documentos else "não indicados")
+        texto = "Documentos por siglas pendentes: " + (", ".join(documentos) if documentos else "não indicados")
         if linha["id_entidade"]:
             texto += f"\nEntidade na lista de siglas: {linha['id_entidade']}"
         if linha["atencao"]:

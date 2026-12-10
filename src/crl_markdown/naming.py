@@ -370,3 +370,24 @@ def name_records(registry, root, siglas, scopes_path=None, *, apply=False, schem
                            scheme=scheme, families=families, named_root=named_root,
                            progress_event=progress_event,
                            sources={"siglas": siglas, "ambitos": scopes_path})
+
+
+def resumo_pendentes(results) -> list[str]:
+    """Linhas do fim da organização para os documentos que ficaram por nomear (issue #79).
+
+    Os documentos à espera de uma sigla têm nome próprio, «Por siglas pendentes», distinto
+    do «Bloqueado por erros» da conferência, e remetem para a ação que os desbloqueia.
+    """
+    linhas, por_siglas = [], 0
+    for row in results:
+        if row.get("estado") != "por_confirmar":
+            continue
+        if "sigla" in row.get("motivo", "").lower():
+            por_siglas += 1
+            linhas.append(f"Por siglas pendentes {row['chave']}: {row['motivo']}")
+        else:
+            linhas.append(f"Por confirmar {row['chave']}: {row['motivo']}")
+    if por_siglas:
+        linhas.append(f"{por_siglas} documento(s) por siglas pendentes: use «Aprovar siglas "
+                      "pendentes…», nesta janela; as decisões aplicam-se e a organização continua.")
+    return linhas

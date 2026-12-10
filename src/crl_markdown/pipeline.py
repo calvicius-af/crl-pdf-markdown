@@ -229,6 +229,14 @@ def check_output_paths(target: Path, audit_dir: Path | None, *, overwrite=False)
         raise FileExistsError(f"Saída já existente: {target}; usar --overwrite para substituir.")
 
 
+def titulo_do_documento(markdown: str) -> str:
+    """Primeiras linhas do documento, antes do primeiro cabeçalho estrutural."""
+    from .legacy.sanidade import _linhas_do_titulo
+
+    texto = "\n".join(linha.lstrip("#").strip() for linha in markdown.splitlines())
+    return " ".join(_linhas_do_titulo(texto))
+
+
 def convert_pdf(
     pdf: Path,
     target: Path,
@@ -250,7 +258,8 @@ def convert_pdf(
         raise RuntimeError(f"Conversão incompleta ({status}): {pdf.name}")
     raw = result.document.export_to_markdown(image_placeholder="<!-- image -->")
     doc_id = logical_name or pdf.stem
-    subtype, profile_origin = profile_context(pdf.with_name(doc_id + pdf.suffix))
+    subtype, profile_origin = profile_context(pdf.with_name(doc_id + pdf.suffix),
+                                              titulo=titulo_do_documento(raw))
     reference = None
     reference_words = []
     try:

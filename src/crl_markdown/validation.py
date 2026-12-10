@@ -108,6 +108,25 @@ def review_head(output, relative_source):
     return _latest_decision(output, relative_source)[0]
 
 
+def decision_state(output, document):
+    """Decisão humana sobre a versão atual, para a lista de conferência (issue #74).
+
+    Devolve `(estado, registo)`: `aprovado` ou `rejeitado` quando a última decisão é
+    sobre o PDF e o Markdown atuais; `por_decidir` quando não há decisão ou quando
+    ela é de outra versão (por exemplo, antes de uma correção publicada);
+    `concorrente` quando há decisões por reconciliar. A entrega volta a verificar
+    a decisão com o relatório completo.
+    """
+    try:
+        _, record = _latest_decision(output, document['relative_source'])
+    except ValueError:
+        return 'concorrente', None
+    if (not record or record.get('markdown_sha256') != document.get('markdown_sha256')
+            or record.get('source_sha256') != document.get('source_sha256')):
+        return 'por_decidir', None
+    return record['decision'], record
+
+
 def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
            scope: str, notes: str = '', expected: dict | None = None,
            expected_decision=_UNSPECIFIED, reconcile_heads=None) -> Path:
@@ -139,10 +158,11 @@ def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
         if expected is not None and current != expected:
             raise ValueError('O documento mudou desde que abriu a revisão. Feche e reabra a conferência; reveja a versão atual.')
         if decision == 'aprovado' and report['quality_status'] == 'blocked':
-            raise ValueError('Documento bloqueado: consulte as ocorrências na conferência. '
-                             'Use Criar / editar correção e Reauditar correção; '
-                             'para regras antigas, use Reauditar lote. A aprovação exige '
-                             'uma versão atual sem erros por resolver.')
+            raise ValueError('Documento bloqueado por erros: consulte os avisos na conferência. '
+                             'Use «Corrigir (PDF e Markdown lado a lado)» e «Guardar e verificar», '
+                             'ou marque os alertas conferidos como falso alarme; para regras '
+                             'antigas, use Reauditar lote. A aprovação exige uma versão atual '
+                             'sem erros por resolver.')
         if decision == 'aprovado' and report['quality_status'] == 'review' and not notes.strip():
             raise ValueError('Há avisos. Registe o que conferiu e como resolveu cada aviso nas notas.')
         record = {

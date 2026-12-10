@@ -109,6 +109,45 @@ def active_version(output, document):
     return target, report_path, report
 
 
+def set_aside_active(output, relative_source, reviewer, reason):
+    """Põe de lado a correção ativa: a extração original volta a ser a base (ADR-0031).
+
+    A correção não se apaga: a pasta da revisão fica como está, a versão corrigida já
+    está no histórico de ocorrências, e fica um registo com responsável, data e motivo.
+    Devolve o que `restore_active` precisa para desfazer, se a operação seguinte falhar.
+    """
+    from .occurrences import _folder
+
+    if not reviewer.strip():
+        raise ValueError('Indique o responsável.')
+    output = longpath(output).resolve()
+    with exclusive(output / '_auditoria/.operacao.lock'):
+        pointer = current_pointer(output, relative_source)
+        if not pointer.exists():
+            return None
+        data = json.loads(pointer.read_text(encoding='utf-8'))
+        record = {'schema': 1, 'relative_source': relative_source, 'reviewer': reviewer.strip(),
+                  'at_utc': datetime.now(timezone.utc).isoformat(), 'reason': reason,
+                  'revision_id': data.get('revision_id'), 'publication': data.get('publication'),
+                  'markdown_sha256': data['identity']['markdown_sha256'], 'pointer': data}
+        path = _folder(output, relative_source) / 'postas_de_lado' / (uuid4().hex[:12] + '.json')
+        atomic_write(path, json.dumps(record, ensure_ascii=False, indent=2) + '\n')
+        pointer.unlink()
+        return path, data
+
+
+def restore_active(output, relative_source, set_aside):
+    """Repõe a correção posta de lado quando a operação que a pediu não terminou."""
+    if set_aside is None:
+        return
+    path, data = set_aside
+    output = longpath(output).resolve()
+    with exclusive(output / '_auditoria/.operacao.lock'):
+        atomic_write(current_pointer(output, relative_source),
+                     json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+        Path(path).unlink(missing_ok=True)
+
+
 def create_revision(output, relative_source, reviewer):
     from .validation import _key, _verified
 

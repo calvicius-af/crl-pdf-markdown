@@ -1,6 +1,6 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc8 (09/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc8 (10/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
@@ -9,6 +9,14 @@ offline**, com Python, bibliotecas e modelos incluídos. Consulte
 A versão **0.4.0rc8** torna a auditoria depois do Docling mais rápida, com o
 mesmo resultado ([ADR-0029](docs/adr/0029-auditoria-sem-custo-quadratico.md)); muda a
 impressão digital da conversão, por isso converta para uma pasta de saída nova.
+Traz também as correções pedidas no teste da rc7 (spec #66): o perfil documental pelos
+nomes `crl2026` ([ADR-0033](docs/adr/0033-perfil-documental-pelos-nomes-crl2026.md)),
+os anúncios de cláusulas alteradas, e, na conferência, o filtro **Decisão**, o primeiro
+aviso selecionado, os passos para desbloquear, a vista formatada do Markdown
+([ADR-0032](docs/adr/0032-pre-visualizacao-do-markdown-por-omissao.md)), a pesquisa, o
+salto para página, o progresso de **Guardar e verificar** e a reextração de páginas num
+documento já corrigido ([ADR-0031](docs/adr/0031-reextrair-documento-com-correcao-ativa.md)).
+Ver o [guia de utilização](docs/operacao/guia-utilizacao.md).
 A versão **0.4.0rc7** junta à 0.4.0rc6 (janela **Aprovar siglas pendentes…**) a
 rotação de páginas com tabelas deitadas ([ADR-0025](docs/adr/0025-rodar-paginas-tabelas-deitadas.md)),
 os caminhos de auditoria curtos para o SharePoint

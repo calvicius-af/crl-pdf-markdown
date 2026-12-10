@@ -131,6 +131,10 @@ def main(argv=None):
                                 'para tabelas impressas deitadas')
     ocr_pages.add_argument('--no-ocr', dest='ocr', action='store_false',
                            help='Reextrair sem OCR (só com --rotate)')
+    ocr_pages.add_argument('--por-de-lado-correcao', dest='discard_active',
+                           action='store_true',
+                           help='Com uma correção ativa: pô-la de lado (fica no histórico) e '
+                                'reextrair a partir da extração original (ADR-0031)')
     evaluation = commands.add_parser('evaluate', help='Comparar auditorias e casos de referência anotados')
     evaluation.add_argument('--baseline', type=Path, required=True)
     evaluation.add_argument('--candidate', type=Path, required=True)
@@ -195,7 +199,8 @@ def main(argv=None):
             _, _, report = _verified(args.out, _record(args.out, args.document))
             selected = parse_pages(args.pages, report['pages'])
             destination, report = reextract_pages(args.out, args.document, args.reviewer, args.models, selected,
-                                                  rotation=args.rotate, ocr=args.ocr)
+                                                  rotation=args.rotate, ocr=args.ocr,
+                                                  discard_active=args.discard_active)
             changed = 'Markdown alterado' if report['markdown_changed'] else 'Markdown igual ao anterior'
             print(f'Reextração dirigida: {destination} ({report["quality_status"]}; {changed})')
             return int(report['quality_status'] == 'blocked')

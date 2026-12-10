@@ -11,4 +11,4 @@ def test_shape_warnings_become_information_but_errors_and_other_warnings_stay():
         Finding('TABLE_OVERLAP', 0, 'sobreposição', 'error'),
     ])
     assert [f.severity for f in findings] == ['info', 'info', 'info', 'warning', 'error']
-    assert policy()['versao'] == '2026-11-27.1'
+    assert policy()['versao'] == '2026-12-10.1'

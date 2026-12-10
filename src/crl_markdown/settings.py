@@ -188,3 +188,28 @@ def remember_reviewer(name, path=None):
         atomic_write(path, json.dumps({'schema': 1, 'reviewer': name}, ensure_ascii=False) + '\n')
     except OSError:
         pass  # Uma preferência local nunca impede a conferência.
+
+
+MARKDOWN_VIEWS = ('formatado', 'codigo')
+
+
+def markdown_view(path=None):
+    """Como abre o painel do Markdown na correção: formatado (omissão) ou código (ADR-0032)."""
+    path = path or user_folder() / 'preferencias.json'
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return MARKDOWN_VIEWS[0]
+    value = data.get('markdown_view') if isinstance(data, dict) else None
+    return value if value in MARKDOWN_VIEWS else MARKDOWN_VIEWS[0]
+
+
+def remember_markdown_view(value, path=None):
+    from .diagnostics import atomic_write
+    if value not in MARKDOWN_VIEWS:
+        return
+    path = path or user_folder() / 'preferencias.json'
+    try:
+        atomic_write(path, json.dumps({'schema': 1, 'markdown_view': value}) + '\n')
+    except OSError:
+        pass  # Uma preferência local nunca impede a correção.

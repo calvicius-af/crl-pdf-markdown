@@ -167,7 +167,7 @@ def check(pdfs: Path, out: Path, *, models=None, steps=None, converter=None, ocr
             view.refresh()
             root.update()
             if view.current[2]['quality_status'] != 'passed':
-                view.resolve()
+                view.resolve_all()  # todos os alertas, como «Marcar todos…» (issue #73)
                 _wait(root, view)
             if errors:
                 raise RuntimeError('Falso alarme: ' + '; '.join(errors))
@@ -184,6 +184,11 @@ def check(pdfs: Path, out: Path, *, models=None, steps=None, converter=None, ocr
         step('aprovacao_em_lote')
     finally:
         root.destroy()
+        # Recolher já, na thread principal, os ciclos dos widgets destruídos: se a recolha
+        # calhar numa thread de trabalho (reauditoria, cópia de revisão), o Tcl do Windows
+        # aborta o processo (código 0x80000003).
+        import gc
+        gc.collect()
 
     from .validation import decide, deliver, review_head
     for relative in relatives:

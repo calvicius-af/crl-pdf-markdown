@@ -139,8 +139,12 @@ def _history(output, relative):
         elif confirmed:
             row['resolution'] = confirmed
         row['status_label'] = LABELS[row['status']]
+    set_aside = sorted((json.loads(p.read_text(encoding='utf-8'))
+                        for p in (folder / 'postas_de_lado').glob('*.json')),
+                       key=lambda record: record['at_utc'])
     return {'relative_source': relative, 'current_version_id': current_key,
-            'verification_error': verification_error, 'occurrences': list(rows.values())}
+            'verification_error': verification_error, 'occurrences': list(rows.values()),
+            'set_aside': set_aside}
 
 
 def history(output, relative):

@@ -199,7 +199,7 @@ def test_false_alarm_for_all_alerts_unblocks_and_approval_moves_on(damaged_outpu
         assert set(view.rule_values) == {'Texto', 'Números e sinais', 'Tabelas', 'Imagens'}
         assert all('(' not in view.findings.item(i)['values'][1] for i in view.findings.get_children())
         view.reviewer.set('Pessoa de ensaio')
-        view.resolve()
+        view.resolve_all()
         deadline = time.monotonic() + 10
         while view.busy and time.monotonic() < deadline:
             root.update()
