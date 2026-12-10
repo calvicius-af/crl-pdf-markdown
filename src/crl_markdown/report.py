@@ -13,7 +13,7 @@ from .quality import normalize
 STATUS = {
     "passed": "Sem alertas automáticos",
     "review": "Rever",
-    "blocked": "Bloqueado",
+    "blocked": "Bloqueado por erros",
     "falhou": "Falhou",
     "nao_processado": "Não processado",
 }

@@ -144,3 +144,18 @@ def test_falso_alarme_com_o_primeiro_selecionado_marca_so_esse(damaged_output, m
         assert len(view.findings.get_children()) == antes - 1
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_documento_bloqueado_diz_que_acoes_o_desbloqueiam(damaged_output):  # noqa: F811
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        estado = view.status.get()
+        assert 'Bloqueado por erros' in estado
+        assert 'Para desbloquear' in estado
+        assert '«Corrigir (PDF e Markdown lado a lado)»' in estado
+        assert '«Marcar todos os alertas como falso alarme…»' in estado
+        assert 'Bloqueado por erros' in view.filter_boxes['Estado']['values']
+    finally:
+        root.destroy()

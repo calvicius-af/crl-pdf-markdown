@@ -313,8 +313,8 @@ class ReviewWindow:
         if origin:
             profile += f' ({origin})'
         self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)} · '
-                        + ('Corrija o Markdown ou marque os alertas como falso alarme antes de aprovar.'
-                           if state == 'blocked' else 'Confira e aprove ou rejeite.'))
+                        + (self.unblock_steps(report) if state == 'blocked'
+                           else 'Confira e aprove ou rejeite.'))
         if document.get('latest_attempt'):
             self.status.set(self.status.get() + ' · A última tentativa não terminou; '
                             'está a conferir a versão anterior verificada.')
@@ -344,6 +344,16 @@ class ReviewWindow:
             # Uma nota recuperada nunca equivale a uma nova conferência integral.
             self.status.set(self.status.get() + f" · Notas de {draft['reviewer']} recuperadas (não é aprovação). "
                             'Indique quem está a rever.')
+
+    @staticmethod
+    def unblock_steps(report):
+        """O que desbloqueia um documento com erros (issue #79)."""
+        errors = sum(f.get('severity') == 'error' for f in report.get('findings', []))
+        return (f'Para desbloquear os {errors} erro(s): (1) «Corrigir (PDF e Markdown lado a lado)» '
+                'e «Guardar e verificar»; ou (2), se o PDF confirma o Markdown, «Está correto '
+                '(falso alarme)» no aviso selecionado, ou «Mais opções» > «Marcar todos os alertas '
+                'como falso alarme…». Todos os erros admitem falso alarme, que fica registado com o '
+                'seu nome. Depois, «Aprovar».')
 
     @staticmethod
     def decision_label(document):

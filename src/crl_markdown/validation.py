@@ -158,10 +158,11 @@ def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
         if expected is not None and current != expected:
             raise ValueError('O documento mudou desde que abriu a revisão. Feche e reabra a conferência; reveja a versão atual.')
         if decision == 'aprovado' and report['quality_status'] == 'blocked':
-            raise ValueError('Documento bloqueado: consulte as ocorrências na conferência. '
-                             'Use Criar / editar correção e Reauditar correção; '
-                             'para regras antigas, use Reauditar lote. A aprovação exige '
-                             'uma versão atual sem erros por resolver.')
+            raise ValueError('Documento bloqueado por erros: consulte os avisos na conferência. '
+                             'Use «Corrigir (PDF e Markdown lado a lado)» e «Guardar e verificar», '
+                             'ou marque os alertas conferidos como falso alarme; para regras '
+                             'antigas, use Reauditar lote. A aprovação exige uma versão atual '
+                             'sem erros por resolver.')
         if decision == 'aprovado' and report['quality_status'] == 'review' and not notes.strip():
             raise ValueError('Há avisos. Registe o que conferiu e como resolveu cada aviso nas notas.')
         record = {
