@@ -1,11 +1,14 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc8 (09/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
+A versão **0.4.0rc8** torna a auditoria depois do Docling mais rápida, com o
+mesmo resultado ([ADR-0029](docs/adr/0029-auditoria-sem-custo-quadratico.md)); muda a
+impressão digital da conversão, por isso converta para uma pasta de saída nova.
 A versão **0.4.0rc7** junta à 0.4.0rc6 (janela **Aprovar siglas pendentes…**) a
 rotação de páginas com tabelas deitadas ([ADR-0025](docs/adr/0025-rodar-paginas-tabelas-deitadas.md)),
 os caminhos de auditoria curtos para o SharePoint
@@ -92,7 +95,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc7**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc8**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.
@@ -491,7 +494,8 @@ com saída existente continua a exigir `--overwrite`. As conversões feitas com
 versões antigas, que tinham `_auditoria` em cada pasta, passam os seus ficheiros
 de auditoria para `_auditoria/documentos/`. A partir da 0.4.0rc7, as extrações
 anteriores não são reaproveitadas e as correções e decisões de pastas antigas não
-são lidas (ADR-0026): converta para uma pasta nova. Na interface, fechar a janela durante uma conversão
+são lidas (ADR-0026): converta para uma pasta nova. O mesmo vale ao passar da rc7
+para a rc8 (ADR-0029). Na interface, fechar a janela durante uma conversão
 pede confirmação.
 
 O Docling corre num processo separado, com os modelos carregados uma vez e

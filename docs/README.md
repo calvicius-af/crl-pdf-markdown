@@ -1,6 +1,6 @@
 # Documentação do CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões ficam nos
+Revisto para a versão 0.4.0rc8 (09/12/2026). As decisões ficam nos
 [registos de decisão](adr/README.md), incluindo os ADR 0017, 0018, 0019 e 0022 trazidos do
 `crl-app-cct` (issue #42). Cada guia indica a versão para a qual foi revisto; os registos
 datados de `validacao`, `revisoes` e `desenvolvimento` são históricos (issue #46), com

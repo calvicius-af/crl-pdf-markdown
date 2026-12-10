@@ -14,7 +14,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import models
-from .audit import audit_pdf
+from .audit import abrir_duas_copias, audit_pdf
 from .caminhos import display, longpath
 from .document import plain_markdown, prepare
 from .isolamento import ConversorIsolado, FalhaArranque
@@ -254,7 +254,11 @@ def convert_pdf(
     reference = None
     reference_words = []
     try:
-        reference = completude.ler_referencia(pdf)
+        plumber_referencia, plumber_auditoria = abrir_duas_copias(pdf)
+    except Exception:
+        plumber_referencia = plumber_auditoria = None  # cada passo abre o PDF e reporta a falha
+    try:
+        reference = completude.ler_referencia(pdf, plumber_referencia)
         cleaned = completude._juntar_paginas(
             [completude.sem_mobiliario(completude._normalizar(page))[0] for page in reference[0]]
         )
@@ -262,46 +266,54 @@ def convert_pdf(
     except Exception:
         # A auditoria reportará a indisponibilidade; não inventar reparações.
         pass
-    from .table_repair import recover_tables
+    finally:
+        if plumber_referencia is not None:
+            plumber_referencia.close()  # já não serve; não fica em memória até ao fim
     try:
-        table_repairs = recover_tables(pdf, result.document)
-    except Exception:
-        table_repairs = {}  # Conservar a extração e os seus bloqueios se não houver prova auxiliar.
-    prepared = prepare(result.document, doc_id, subtype=subtype, reference_words=reference_words,
-                       table_repairs=table_repairs)
-    markdown = prepared.markdown
-    if markdown_override is not None:
-        from .quality import normalize
-        from .revisions import correction_structure
-        markdown = normalize(markdown_override)
-        prepared.generated_headings = list(generated_headings_override or ())
-        prepared.structure, prepared.structured_text = correction_structure(
-            markdown, prepared.generated_headings, doc_id, subtype)
-        prepared.tables = sum(t.type == 'table_open' for t in parser().parse(markdown))
-        prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT']
-        prepared.transformations.append({'stage': 'correcao_humana',
-            'reason': 'Versão editada separadamente; nova auditoria de conteúdo e estrutura.'})
-    title_added = not any(
-        token.type == "heading_open" and token.tag == "h1" for token in parser().parse(markdown)
-    )
-    if title_added:
-        title = doc_id.replace("_", " ")
-        # Nome de ficheiro usado como texto, sem permitir sintaxe Markdown.
-        for char in "\\`*_{}[]<>()#!|":
-            title = title.replace(char, "\\" + char)
-        heading = "# " + title.replace("\n", " ").replace("\r", " ")
-        markdown = heading + "\n\n" + markdown
-        prepared.generated_headings.append(heading)
-    findings = lint(markdown) + prepared.findings
-    audit, audit_findings, diagnostic = audit_pdf(
-        pdf,
-        plain_markdown(markdown, prepared.generated_headings),
-        prepared.structure,
-        prepared.structured_text,
-        prepared.tables,
-        reference=reference,
-        docling_document=result.document,
-    )
+        from .table_repair import recover_tables
+        try:
+            table_repairs = recover_tables(pdf, result.document)
+        except Exception:
+            table_repairs = {}  # Conservar a extração e os seus bloqueios se não houver prova auxiliar.
+        prepared = prepare(result.document, doc_id, subtype=subtype, reference_words=reference_words,
+                           table_repairs=table_repairs)
+        markdown = prepared.markdown
+        if markdown_override is not None:
+            from .quality import normalize
+            from .revisions import correction_structure
+            markdown = normalize(markdown_override)
+            prepared.generated_headings = list(generated_headings_override or ())
+            prepared.structure, prepared.structured_text = correction_structure(
+                markdown, prepared.generated_headings, doc_id, subtype)
+            prepared.tables = sum(t.type == 'table_open' for t in parser().parse(markdown))
+            prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT']
+            prepared.transformations.append({'stage': 'correcao_humana',
+                'reason': 'Versão editada separadamente; nova auditoria de conteúdo e estrutura.'})
+        title_added = not any(
+            token.type == "heading_open" and token.tag == "h1" for token in parser().parse(markdown)
+        )
+        if title_added:
+            title = doc_id.replace("_", " ")
+            # Nome de ficheiro usado como texto, sem permitir sintaxe Markdown.
+            for char in "\\`*_{}[]<>()#!|":
+                title = title.replace(char, "\\" + char)
+            heading = "# " + title.replace("\n", " ").replace("\r", " ")
+            markdown = heading + "\n\n" + markdown
+            prepared.generated_headings.append(heading)
+        findings = lint(markdown) + prepared.findings
+        audit, audit_findings, diagnostic = audit_pdf(
+            pdf,
+            plain_markdown(markdown, prepared.generated_headings),
+            prepared.structure,
+            prepared.structured_text,
+            prepared.tables,
+            reference=reference,
+            docling_document=result.document,
+            plumber_document=plumber_auditoria,
+        )
+    finally:
+        if plumber_auditoria is not None:
+            plumber_auditoria.close()  # também quando a conversão falha a meio
     findings.extend(audit_findings)
     findings = informative(findings)
     state = "rever" if any(f.severity != "info" for f in findings) else "sem_alertas_automaticos"

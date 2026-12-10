@@ -111,7 +111,7 @@ def paginas_de_referencia(pdf: Path) -> list[str]:
     return ler_referencia(pdf)[0]
 
 
-def ler_referencia(pdf: Path) -> tuple[list[str], list[int]]:
+def ler_referencia(pdf: Path, plumber_aberto=None) -> tuple[list[str], list[int]]:
     """Texto de cada página e as páginas em que o PDFium não serve.
 
     Nessas páginas (o PDFium lê menos de metade dos caracteres que o pdfplumber
@@ -119,16 +119,16 @@ def ler_referencia(pdf: Path) -> tuple[list[str], list[int]]:
     sentido certo. A comparação aí deixa de ser independente, e o diagnóstico
     di-lo; mas as palavras invertidas continuam a ser apanhadas pela forma.
     """
-    import pdfplumber
     import pypdfium2 as pdfium
 
+    from ..audit import abrir_pdf
     from .extractor import normalizar_pagina
     from .recorte import letras_escondidas, texto_visivel, tirar_escondidas
 
     documento = pdfium.PdfDocument(str(pdf))
     paginas, cegas = [], []
     try:
-        with pdfplumber.open(pdf) as plumber:
+        with abrir_pdf(pdf, plumber_aberto) as plumber:
             for i in range(len(documento)):
                 pp = plumber.pages[i]
                 pagina = documento[i]

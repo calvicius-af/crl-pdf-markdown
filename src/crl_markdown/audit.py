@@ -42,13 +42,42 @@ def amounts(text: str) -> Counter:
     return Counter(canonical_number(v) for v in AMOUNT.findall(text))
 
 
+class _PorIdentidade(list):
+    """Lista cujo `index` é O(1); o resultado é o mesmo que o de `list.index`.
+
+    O `dedupe_chars` do pdfplumber 0.11 termina com `sorted(..., key=chars.index)`,
+    quadrático no número de caracteres: numa página densa do BTE passa de um
+    segundo. Os caracteres repetidos (mesmo texto e posição) caem todos no mesmo
+    grupo e só um sobrevive, por isso a primeira ocorrência por identidade dá a
+    mesma ordem que a primeira ocorrência por igualdade.
+    """
+
+    def __init__(self, items):
+        super().__init__(items)
+        self._posicao = {}
+        for posicao, item in enumerate(self):
+            self._posicao.setdefault(id(item), posicao)
+
+    def index(self, item, *args):
+        return self._posicao[id(item)]
+
+
+def dedupe_chars(page):
+    """`page.dedupe_chars()` com o mesmo resultado, em tempo quase linear."""
+    from pdfplumber.page import FilteredPage
+    from pdfplumber.utils import dedupe_chars as dedupe
+
+    filtrada = FilteredPage(page, lambda x: True)
+    filtrada._objects = dict(page.objects)
+    filtrada._objects["char"] = dedupe(_PorIdentidade(page.chars))
+    return filtrada
+
+
 def _pdf_numeric_tokens(pdf: Path, document=None):
     """Agrupa sinais/milhares contíguos; não concatena colunas afastadas."""
-    import pdfplumber
-
-    with (nullcontext(document) if document is not None else pdfplumber.open(pdf)) as document:
+    with abrir_pdf(pdf, document) as document:
         for page in document.pages:
-            words = page.dedupe_chars().extract_words(
+            words = dedupe_chars(page).extract_words(
                 x_tolerance=1, y_tolerance=1, line_dir_rotated="ltr", char_dir_rotated="btt"
             )
             tokens, grouped = [], []
@@ -150,13 +179,48 @@ def pdf_amounts(pdf: Path) -> Counter:
     return result
 
 
-def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None, docling_document=None):
+def abrir_pdf(pdf: Path, documento=None):
+    """O documento pdfplumber já aberto, que fica por fechar a quem o abriu, ou o PDF aberto agora."""
     import pdfplumber
+
+    return nullcontext(documento) if documento is not None else pdfplumber.open(pdf)
+
+
+def abrir_duas_copias(pdf: Path):
+    """Dois documentos pdfplumber do mesmo PDF, com cada página interpretada uma só vez.
+
+    A referência da completude e a auditoria mexem nos objetos das páginas
+    (sentido das letras, traços, letras escondidas) e por isso precisam cada
+    uma da sua cópia. Antes, cada uma abria e interpretava o PDF de novo; a
+    interpretação é a parte cara. Aqui interpreta-se uma vez e o segundo
+    documento recebe uma cópia rasa de cada objeto, que é o que essas
+    correções alteram. Quem chama fecha os dois.
+    """
+    import pdfplumber
+
+    primeiro = pdfplumber.open(pdf)
     try:
-        document = pdfplumber.open(pdf)
+        segundo = pdfplumber.open(pdf)
+    except BaseException:
+        primeiro.close()
+        raise
+    try:
+        for origem, copia in zip(primeiro.pages, segundo.pages):
+            copia._objects = {tipo: [dict(o) for o in lista] for tipo, lista in origem.objects.items()}
+    except BaseException:
+        primeiro.close()
+        segundo.close()
+        raise
+    return primeiro, segundo
+
+
+def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
+              docling_document=None, plumber_document=None):
+    try:
+        aberto = abrir_pdf(pdf, plumber_document)
     except Exception:
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables, reference=reference)
-    with document:
+    with aberto as document:
         try:
             signed, monetary = Counter(), Counter()
             for value in _pdf_numeric_tokens(pdf, document):

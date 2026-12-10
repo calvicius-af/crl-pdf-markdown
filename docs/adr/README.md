@@ -1,6 +1,6 @@
 # Registos de decisão (ADR)
 
-Revisto para a versão 0.4.0rc7 (09/12/2026).
+Revisto para a versão 0.4.0rc8 (09/12/2026).
 
 As decisões de desenho e de domínio deste repositório ficam registadas aqui, com o
 contexto necessário para as perceber mais tarde. A numeração própria começa em 0023 para
@@ -21,6 +21,7 @@ com uma nota de estado no início; os restantes ficam no
 | [0026](0026-caminhos-de-auditoria-curtos.md)              | Caminhos de auditoria curtos (SharePoint e MAX_PATH)     | Aceite 07/12/2026                |
 | [0027](0027-siglas-fonte-unica-e-diario.md)               | Siglas com fonte única, resolução por regra e diário     | Aceite 26/11, 27/11 e 02/12/2026 |
 | [0028](0028-comparacao-com-a-versao-completa-anterior.md) | Comparação com a versão completa anterior                | Aceite 27/11/2026                |
+| [0029](0029-auditoria-sem-custo-quadratico.md)           | Auditoria sem custo quadrático e PDF interpretado uma vez | Proposto 09/12/2026              |
 | [0030](0030-preambulo-so-quando-o-pdf-o-tem.md)          | Título «Preâmbulo» só quando o PDF o tem                 | Aceite 10/12/2026, por implementar |
 | [0031](0031-reextrair-documento-com-correcao-ativa.md)    | Reextrair páginas de um documento já corrigido           | Aceite 10/12/2026, por implementar |
 | [0032](0032-pre-visualizacao-do-markdown-por-omissao.md)  | Pré-visualização do Markdown por omissão na conferência  | Aceite 10/12/2026, por implementar |

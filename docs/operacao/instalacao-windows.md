@@ -1,6 +1,6 @@
 # CRL — instalar e abrir no Windows
 
-Revisto para a versão 0.4.0rc7 (09/12/2026).
+Revisto para a versão 0.4.0rc8 (09/12/2026).
 
 ## O que receber
 
@@ -104,7 +104,9 @@ partir da 0.4.0rc7 os nomes dentro de `_auditoria` são curtos (ADR-0026):
 1. mantenha a pasta de saída perto da raiz da biblioteca, com até 139 caracteres,
    ou 124 se for reauditar para uma pasta ao lado;
 2. converta para uma pasta de saída nova depois de instalar a 0.4.0rc7: as
-   correções e decisões de pastas criadas antes não são lidas;
+   correções e decisões de pastas criadas antes não são lidas; faça o mesmo depois
+   de instalar a 0.4.0rc8, cuja auditoria mais rápida muda a impressão digital da
+   conversão (ADR-0029);
 3. os nomes dos PDF seguem o esquema crl2026 (até 63 caracteres) em pastas sem
    subpastas de âmbito, desde a 0.4.0rc5.
 
@@ -148,7 +150,7 @@ branch como atualização.
 
 ## Estado da distribuição
 
-A 0.4.0rc7 é candidata e está sujeita a construção e validação. O instalador e o
+A 0.4.0rc8 é candidata e está sujeita a construção e validação. O instalador e o
 pacote de atualização saem do workflow **Instalador Windows completo** (separador
 Actions do repositório), nos artefactos `instalador-windows-candidato` e
 `pacote-atualizacao`, guardados durante 30 dias. A aceitação na estação está no
