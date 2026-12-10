@@ -262,9 +262,8 @@ def test_doc_base_le_as_referencias_como_a_nomeacao():
     assert nomeacao.referencias_dgcp(entrada["altera"]) == [(295, 2025), (21, 2024)]
 
 def test_estados_com_nome_tem_uma_so_fonte():
-    from crl_markdown import comparacoes, naming
+    from crl_markdown import naming
     assert naming.ASSIGNED is nomeacao.ESTADOS_COM_NOME
-    assert comparacoes.NOMEADOS is nomeacao.ESTADOS_COM_NOME
 
 
 @pytest.mark.parametrize("campo, variavel", [

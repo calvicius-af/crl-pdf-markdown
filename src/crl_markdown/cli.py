@@ -29,15 +29,6 @@ def main(argv=None):
     naming.add_argument("--ambitos", type=Path)
     naming.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     naming.add_argument("--aplicar", action="store_true")
-    migration = commands.add_parser(
-        "migrate-names",
-        help="Renomear de uma vez para crl2026 os PDFs nomeados num esquema anterior")
-    migration.add_argument("--workspace", required=True, type=Path)
-    migration.add_argument("--registo", type=Path)
-    migration.add_argument("--siglas", type=Path)
-    migration.add_argument("--ambitos", type=Path)
-    migration.add_argument("--aplicar", action="store_true",
-                           help="Renomear; sem esta opção só simula e escreve a tabela proposta")
     maxqda = commands.add_parser(
         "maxqda-variables",
         help="Regenerar os XLSX de variáveis de documento para o MAXQDA, sem renomear")
@@ -46,21 +37,6 @@ def main(argv=None):
     maxqda.add_argument("--siglas", type=Path)
     maxqda.add_argument("--ambitos", type=Path)
     maxqda.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
-    preparation = commands.add_parser(
-        "prepare-comparisons",
-        help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
-    preparation.add_argument("--workspace", required=True, type=Path)
-    preparation.add_argument("--registo", type=Path)
-    preparation.add_argument("--aplicar", action="store_true",
-                             help="Criar as pastas e o pendentes.csv; sem esta opção só simula")
-    comparison = commands.add_parser(
-        "compare", help="Comparar a versão actual com a versão completa anterior (Excel por pasta)")
-    comparison.add_argument("--workspace", required=True, type=Path)
-    comparison.add_argument("--pasta", help="Só esta pasta de 3_analise/comparacoes (nome ou caminho)")
-    comparison.add_argument("--anterior", type=Path,
-                            help="PDF da versão anterior a usar, com --pasta")
-    comparison.add_argument("--substituir", action="store_true",
-                            help="Refazer comparações já existentes")
     doctor = commands.add_parser("doctor", help="Verificar instalação e guardar instruções de reparação")
     doctor.add_argument("--models", type=Path)
     doctor.add_argument("--out", type=Path, default=Path("assistencia"))
@@ -74,6 +50,8 @@ def main(argv=None):
     convert.add_argument("--models", type=Path, help="Pasta de modelos Docling")
     convert.add_argument("--offline", action="store_true", help="Usar apenas modelos locais")
     convert.add_argument("--timeout", type=float, default=900)
+    convert.add_argument("--layout", choices=["torch", "onnx"], default="torch",
+                         help="Motor do modelo de layout; onnx é mais rápido em CPU (experimental)")
     convert.add_argument("--overwrite", action="store_true")
     convert.add_argument(
         "--docling-cache",
@@ -88,147 +66,8 @@ def main(argv=None):
     check = commands.add_parser("lint", help="Validar Markdown existente, sem o modificar")
     check.add_argument("source", type=Path)
     check.add_argument("--strict", action="store_true")
-    review = commands.add_parser("review", help="Registar a conferência humana de um documento")
-    review.add_argument("--out", type=Path, required=True, help="Pasta da conversão")
-    review.add_argument("--document", required=True, help="Caminho relativo do PDF no relatório")
-    review.add_argument("--reviewer", required=True)
-    review.add_argument("--decision", choices=["aprovado", "rejeitado"], required=True)
-    review.add_argument("--scope", choices=["integral", "amostra"], required=True)
-    review.add_argument("--notes", default="")
-    delivery = commands.add_parser("deliver", help="Entregar Markdown aprovado e relatório metodológico")
-    delivery.add_argument("--out", type=Path, required=True, help="Pasta da conversão")
-    delivery.add_argument("--destination", type=Path, required=True, help="Nova pasta de entrega")
-    audit_again = commands.add_parser('reaudit', help='Reauditar uma extração verificada numa pasta nova')
-    audit_again.add_argument('--out', type=Path, required=True)
-    audit_again.add_argument('--destination', type=Path)
-    audit_again.add_argument('--document')
-    audit_again.add_argument('--family', action='append', default=[],
-                             help='Primeira subpasta do PDF, por exemplo convencoes; repetível; . para a raiz')
-    audit_again.add_argument('--rule', action='append', default=[],
-                             help='Regra presente na corrida anterior, por exemplo AMOUNTS; repetível')
-    audit_again.add_argument('--status', action='append', default=[],
-                             choices=['passed', 'review', 'blocked'],
-                             help='Estado automático na corrida anterior; repetível')
-    audit_again.add_argument('--dry-run', action='store_true',
-                             help='Listar a seleção em JSON sem criar saídas nem carregar modelos')
-    audit_again.add_argument('--jobs', type=int, choices=[1, 2], default=2)
-    audit_again.add_argument('--history', action='store_true', help='Selecionar também documentos de corridas anteriores')
-    revision = commands.add_parser('revise', help='Criar uma correção separada do original')
-    revision.add_argument('--out', type=Path, required=True)
-    revision.add_argument('--document', required=True)
-    revision.add_argument('--reviewer', required=True)
-    revision_audit = commands.add_parser('audit-revision', help='Auditar e publicar uma correção guardada')
-    revision_audit.add_argument('revision', type=Path)
-    revision_audit.add_argument('--resolutions', type=Path)
-    ocr_pages = commands.add_parser('ocr-pages', help='Reextrair só as páginas indicadas com OCR local')
-    ocr_pages.add_argument('--out', type=Path, required=True)
-    ocr_pages.add_argument('--document', required=True)
-    ocr_pages.add_argument('--reviewer', required=True)
-    ocr_pages.add_argument('--models', type=Path, required=True)
-    ocr_pages.add_argument('--pages', required=True)
-    ocr_pages.add_argument('--rotate', type=int, choices=(0, 90, 180, 270), default=0,
-                           help='Rodar as páginas (graus, sentido horário) antes de reextrair, '
-                                'para tabelas impressas deitadas')
-    ocr_pages.add_argument('--no-ocr', dest='ocr', action='store_false',
-                           help='Reextrair sem OCR (só com --rotate)')
-    evaluation = commands.add_parser('evaluate', help='Comparar auditorias e casos de referência anotados')
-    evaluation.add_argument('--baseline', type=Path, required=True)
-    evaluation.add_argument('--candidate', type=Path, required=True)
-    evaluation.add_argument('--out', type=Path, required=True)
-    evaluation.add_argument('--reference', type=Path)
-    occurrence_history = commands.add_parser('occurrences', help='Consultar o histórico de ocorrências de um documento')
-    occurrence_history.add_argument('--out', type=Path, required=True)
-    occurrence_history.add_argument('--document', required=True)
-    confirmation = commands.add_parser('confirm-absence', help='Registar conferência de ocorrência histórica ausente')
-    confirmation.add_argument('--out', type=Path, required=True)
-    confirmation.add_argument('--document', required=True)
-    confirmation.add_argument('--occurrence', required=True)
-    confirmation.add_argument('--version', required=True)
-    confirmation.add_argument('--reviewer', required=True)
-    confirmation.add_argument('--notes', required=True)
-    export = commands.add_parser('export-review', help='Preparar uma cópia completa para revisão noutra máquina')
-    export.add_argument('--out', type=Path, required=True)
-    export.add_argument('--destination', type=Path, required=True)
-    export.add_argument('--reviewer', required=True)
-    merge = commands.add_parser('merge-review', help='Incorporar revisão recebida sem sobrepor alterações concorrentes')
-    merge.add_argument('--out', type=Path, required=True)
-    merge.add_argument('--from', dest='branch', type=Path, required=True)
-    merge.add_argument('--reviewer')
-    merge.add_argument('--dry-run', action='store_true')
-    recovery = commands.add_parser('recover-review-import', help='Recuperar uma importação de revisão interrompida')
-    recovery.add_argument('--out', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'recover-review-import':
-            from .review_exchange import recover_imports
-            print(json.dumps(recover_imports(args.out), ensure_ascii=False, indent=2))
-            return 0
-        if args.command == 'export-review':
-            from .review_exchange import export_review
-            print(export_review(args.out, args.destination, reviewer=args.reviewer))
-            return 0
-        if args.command == 'merge-review':
-            from .review_exchange import merge_review, plan_merge
-            result = (plan_merge(args.out, args.branch) if args.dry_run else
-                      merge_review(args.out, args.branch, reviewer=args.reviewer or ''))
-            print(json.dumps(result, ensure_ascii=False, indent=2))
-            return int(bool(result.get('conflicts') or result.get('conflicted_documents')))
-        if args.command == 'occurrences':
-            from .occurrences import history
-            print(json.dumps(history(args.out, args.document), ensure_ascii=False, indent=2))
-            return 0
-        if args.command == 'confirm-absence':
-            from .occurrences import confirm_absence
-            print(confirm_absence(args.out, args.document, args.occurrence,
-                                 reviewer=args.reviewer, notes=args.notes, expected_version=args.version))
-            return 0
-        if args.command == 'evaluate':
-            from .evaluation import evaluate
-            data = evaluate(args.baseline, args.candidate, args.out, reference=args.reference)
-            print(f'Comparação: {args.out / "comparacao.md"}')
-            return int(not data['comparable_complete_corpus'] or any(d['status'] != 'passed'
-                       for d in data.get('reference_checks', {}).get('documents', [])))
-        if args.command == 'ocr-pages':
-            from .page_ocr import parse_pages, reextract_pages
-            from .revisions import _record
-            from .validation import _verified
-            _, _, report = _verified(args.out, _record(args.out, args.document))
-            selected = parse_pages(args.pages, report['pages'])
-            destination, report = reextract_pages(args.out, args.document, args.reviewer, args.models, selected,
-                                                  rotation=args.rotate, ocr=args.ocr)
-            changed = 'Markdown alterado' if report['markdown_changed'] else 'Markdown igual ao anterior'
-            print(f'Reextração dirigida: {destination} ({report["quality_status"]}; {changed})')
-            return int(report['quality_status'] == 'blocked')
-        if args.command == 'revise':
-            from .revisions import create_revision
-            print(create_revision(args.out, args.document, args.reviewer))
-            return 0
-        if args.command == 'audit-revision':
-            from .revisions import audit_revision
-            resolutions = json.loads(args.resolutions.read_text(encoding='utf-8')) if args.resolutions else []
-            publication, report = audit_revision(args.revision, resolutions=resolutions)
-            print(f'Correção auditada: {publication} ({report["quality_status"]})')
-            return int(report['quality_status'] == 'blocked')
-        if args.command == 'reaudit':
-            from .reaudit import plan_reaudit, reaudit
-            filters = dict(relative_source=args.document, families=args.family,
-                           rules=args.rule, statuses=args.status, include_history=args.history)
-            if args.dry_run:
-                _, _, selection = plan_reaudit(args.out, **filters)
-                print(json.dumps(selection, ensure_ascii=False, indent=2))
-                return 0
-            destination, reports = reaudit(args.out, args.destination, **filters, jobs=args.jobs)
-            print(f'Reauditoria: {destination}')
-            return int(any(r.get('quality_status') == 'blocked' or r.get('state') == 'falhou' for r in reports))
-        if args.command == "review":
-            from .validation import decide
-            print(decide(args.out, args.document, reviewer=args.reviewer,
-                         decision=args.decision, scope=args.scope, notes=args.notes))
-            return 0
-        if args.command == "deliver":
-            from .validation import deliver
-            print(deliver(args.out, args.destination))
-            return 0
         if args.command == "doctor":
             from .doctor import check as check_installation
             ok = check_installation(args.models, args.out)
@@ -236,24 +75,6 @@ def main(argv=None):
             return 0 if ok else 1
         if args.command == "init":
             print(f"Pastas prontas: {initialize(args.workspace, relatar=print).resolve()}")
-            return 0
-        if args.command == "prepare-comparisons":
-            from .comparacoes import preparar, texto_resumo
-            initialize(args.workspace, relatar=print)
-            linhas = preparar(args.workspace, args.registo, aplicar=args.aplicar)
-            print(texto_resumo(linhas, aplicar=args.aplicar))
-            if args.aplicar:
-                print(f"Pendentes: {args.workspace / '3_analise/comparacoes/pendentes.csv'}")
-            return 0
-        if args.command == "compare":
-            from .comparacoes import comparar_tudo, preparar
-            if args.anterior and not args.pasta:
-                raise ValueError("--anterior só se usa com --pasta.")
-            results = comparar_tudo(args.workspace, pasta=args.pasta, anterior=args.anterior,
-                                    substituir=args.substituir)
-            print(json.dumps(results, ensure_ascii=False, indent=2))
-            if (args.workspace / "0_gestao/catalogo/registo_bte.jsonl").is_file():
-                preparar(args.workspace, aplicar=True, copiar=False)  # estados do pendentes.csv
             return 0
         if args.command == "name":
             initialize(args.workspace, relatar=print)
@@ -266,16 +87,6 @@ def main(argv=None):
             print(json.dumps(results, ensure_ascii=False, indent=2))
             print(f"Relatório: {args.workspace / '0_gestao/catalogo/nomeacao.csv'}")
             return 1 if any(row["estado"] == "por_confirmar" for row in results) else 0
-        if args.command == "migrate-names":
-            from .migracao_nomes import SIMULACAO, TABELA, migrar_registo, resumo
-            initialize(args.workspace)
-            siglas = args.siglas or args.workspace / "0_gestao/vocabularios/siglas.csv"
-            ambitos = args.ambitos or args.workspace / "0_gestao/vocabularios/empregadores_ambito.csv"
-            linhas = migrar_registo(args.registo or args.workspace / "0_gestao/catalogo/registo_bte.jsonl",
-                                    args.workspace, siglas, ambitos, apply=args.aplicar)
-            print(json.dumps(resumo(linhas), ensure_ascii=False, indent=2))
-            print(f"Tabela: {args.workspace / (TABELA if args.aplicar else SIMULACAO)}")
-            return 1 if any(linha["estado"] == "por_confirmar" for linha in linhas) else 0
         if args.command == "maxqda-variables":
             from . import variaveis_maxqda
             initialize(args.workspace)
@@ -307,9 +118,9 @@ def main(argv=None):
             reports = run(
                 args.source,
                 args.out,
-                Options(args.ocr, args.models, args.offline, args.timeout),
+                Options(args.ocr, args.models, args.offline, args.timeout, args.layout),
                 overwrite=args.overwrite,
-                converter=CachedConverter(args.docling_cache, Options(args.ocr, args.models, args.offline, args.timeout)) if args.docling_cache else None,
+                converter=CachedConverter(args.docling_cache, Options(args.ocr, args.models, args.offline, args.timeout, args.layout)) if args.docling_cache else None,
             )
         if any(
             r.get("state") == "falhou"
@@ -323,9 +134,6 @@ def main(argv=None):
             return 2
         return 0
     except (ValueError, OSError, ImportError, RuntimeError) as exc:
-        if args.command in {'reaudit', 'merge-review'} and args.dry_run:
-            print(f'Erro: {exc}', file=sys.stderr)
-            return 1
         from tempfile import gettempdir
 
         from .diagnostics import save_failure

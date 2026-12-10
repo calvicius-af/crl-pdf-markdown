@@ -1,3 +1,9 @@
+> **AVISO: RAMO EXPERIMENTAL `experiencia/RADICAL-enxuto-NAO-INTEGRAR`. NÃO INTEGRAR EM MAIN.**
+> Experiência de corte radical e aceleração (09/12/2026). Retira funções em uso
+> (conferência humana, correções, reauditoria, comparações, atualização). Não fazer
+> merge sem testes suficientes num corpus real e numa estação CRL. Ver [AVISO.md](AVISO.md)
+> e [o relatório da experiência](docs/experiencias/enxuto-2026-12-09.md).
+
 # CRL — PDF para Markdown
 
 Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões estão nos
