@@ -14,6 +14,7 @@ from tests.test_desktop_distribution import (
 from tests.test_revisions import damaged_output  # noqa: F401
 from tests.test_validation import reviewed_output  # noqa: F401
 
+
 @pytest.fixture(autouse=True)
 def sem_dialogos_bloqueantes(monkeypatch):
     """Um diálogo real bloqueia o ensaio; cada teste diz que respostas espera."""
