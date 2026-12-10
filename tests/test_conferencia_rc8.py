@@ -227,3 +227,48 @@ def test_ir_para_uma_pagina_do_pdf(damaged_output):  # noqa: F811
         assert not editor.pdf.go_to('abc')
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_painel_abre_na_pre_visualizacao_e_a_escolha_persiste(damaged_output,  # noqa: F811
+                                                              monkeypatch):
+    from crl_markdown import settings
+    root = tk_root()
+    try:
+        view, editor = _abrir_editor(root, damaged_output)
+        rascunho = view.revision / 'correcao.md'
+        antes = rascunho.read_bytes()
+        assert editor.mode == 'formatado'
+        assert str(editor.preview['state']) == 'disabled'
+        assert editor.preview.winfo_ismapped() and not editor.text.winfo_ismapped()
+        primeira = editor.text.get('1.0', '1.end')
+        assert primeira.startswith('# ')
+        assert editor.preview.get('1.0', '1.end') == primeira[2:]  # título sem o código
+        assert 'titulo1' in editor.preview.tag_names('1.0')
+        editor.mark_line(3)  # «## Preâmbulo»
+        assert editor.preview.tag_ranges('ocorrencia')[0].string == '3.0'
+        assert rascunho.read_bytes() == antes  # a pré-visualização não grava
+
+        editor.show_code()  # botão «Editar Markdown»
+        root.update()
+        assert editor.mode == 'codigo' and editor.text.winfo_ismapped()
+        assert settings.markdown_view() == 'codigo'
+        editor.window.destroy()
+        monkeypatch.setattr('tkinter.messagebox.askyesnocancel', lambda *a, **k: True)  # retomar
+        view, editor = _abrir_editor(root, damaged_output)
+        assert editor.mode == 'codigo'
+    finally:
+        root.destroy()
+
+
+def test_pre_visualizacao_formata_titulos_listas_tabelas_e_negrito():
+    from crl_markdown.review_app import preview_lines
+    linhas = preview_lines('# Título\n\n## Cláusula 1.ª\n- item\n| A | B |\n|---|---|\n'
+                           '| 1 | 2 |\nTexto **forte** e \\* asterisco.\n<!-- image -->')
+    textos = [texto for texto, _ in linhas]
+    assert textos[:5] == ['Título', '', 'Cláusula 1.ª', '• item', 'A │ B']
+    assert textos[6] == '1 │ 2'
+    assert textos[7] == 'Texto forte e * asterisco.'
+    assert ('negrito', 6, 11) in linhas[7][1]
+    assert textos[8] == '[imagem]'
+    assert len(linhas) == 9  # uma linha por linha do Markdown, para os avisos apontarem certo

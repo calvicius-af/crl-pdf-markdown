@@ -2,6 +2,7 @@
 
 import json
 import queue
+import re
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -925,6 +926,56 @@ class ReviewWindow:
             self.status.set(saved + self.status.get())
 
 
+_HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
+_TABLE_RULE = re.compile(r'^\s*\|?[\s:|-]+\|?\s*$')
+_BULLET = re.compile(r'^(\s*)[-*+]\s+(.*)$')
+_BOLD = re.compile(r'\*\*(.+?)\*\*|__(.+?)__')
+_ESCAPED = re.compile(r'\\([\\`*_{}\[\]()#+\-.!|<>])')
+
+
+def _inline(text):
+    """Tira a marcação em linha e devolve (texto, [(etiqueta, início, fim)])."""
+    tags, out, last = [], '', 0
+    for match in _BOLD.finditer(text):
+        out += _ESCAPED.sub(r'\1', text[last:match.start()])
+        inner = _ESCAPED.sub(r'\1', match.group(1) or match.group(2))
+        tags.append(('negrito', len(out), len(out) + len(inner)))
+        out += inner
+        last = match.end()
+    return out + _ESCAPED.sub(r'\1', text[last:]), tags
+
+
+def preview_lines(markdown):
+    """Pré-visualização só de leitura (ADR-0032): uma linha por linha do Markdown.
+
+    Manter a correspondência linha a linha deixa os avisos apontar para a linha certa
+    também na vista formatada.
+    """
+    lines = []
+    for raw in markdown.split('\n'):
+        heading = _HEADING.match(raw)
+        if heading:
+            text, tags = _inline(heading[2])
+            lines.append((text, [(f'titulo{min(len(heading[1]), 3)}', 0, len(text)), *tags]))
+        elif raw.lstrip().startswith('|'):
+            if _TABLE_RULE.match(raw):
+                lines.append(('', []))
+            else:
+                cells = [_inline(c.strip())[0] for c in raw.strip().strip('|').split('|')]
+                text = ' │ '.join(cells)
+                lines.append((text, [('tabela', 0, len(text))]))
+        elif raw.strip() == '<!-- image -->':
+            lines.append(('[imagem]', [('discreto', 0, 8)]))
+        elif _BULLET.match(raw):
+            bullet = _BULLET.match(raw)
+            text, tags = _inline(bullet[2])
+            prefix = bullet[1] + '• '
+            lines.append((prefix + text, [(t, a + len(prefix), b + len(prefix)) for t, a, b in tags]))
+        else:
+            lines.append(_inline(raw))
+    return lines
+
+
 def _fold(text):
     """Minúsculas sem acentos, carácter a carácter, para as posições coincidirem com o Tk."""
     import unicodedata
@@ -950,20 +1001,31 @@ class CorrectionEditor:
         panes.add(pdf_side, weight=1)
         panes.add(edit_body, weight=1)
         self.pdf = view.pdf_panel(pdf_side, int((finding or {}).get('page') or 1))
-        ttk.Label(edit_body, text='Markdown (cópia de trabalho; o original é conservado)').grid(
-            row=0, column=0, sticky='w', padx=4, pady=4)
+        header = ttk.Frame(edit_body)
+        header.grid(row=0, column=0, columnspan=2, sticky='ew', padx=4, pady=4)
+        ttk.Label(header, text='Markdown (cópia de trabalho; o original é conservado)').pack(side='left')
+        self.toggle = ttk.Button(header, command=self.toggle_view)
+        self.toggle.pack(side='right')
         edit_body.rowconfigure(1, weight=1)
         edit_body.columnconfigure(0, weight=1)
         # Quebra por palavra (issue #72): só visual; os avisos apontam para linhas lógicas.
         self.text = tk.Text(edit_body, wrap='word', undo=True)
-        self.text.grid(row=1, column=0, sticky='nsew')
-        vertical = ttk.Scrollbar(edit_body, orient='vertical', command=self.text.yview)
-        vertical.grid(row=1, column=1, sticky='ns')
-        self.text.configure(yscrollcommand=vertical.set)
+        self.preview = tk.Text(edit_body, wrap='word', font=('Segoe UI', 10), padx=8, pady=6)
+        self.vertical = ttk.Scrollbar(edit_body, orient='vertical')
+        self.vertical.grid(row=1, column=1, sticky='ns')
         self.text.insert('1.0', self.session.text)
-        self.text.tag_configure('ocorrencia', background='#fff2a8')
-        self.text.tag_configure('procura', background='#c9e7ff')
-        self.text.tag_configure('procura_atual', background='#6fb7ff')
+        for widget in (self.text, self.preview):
+            widget.tag_configure('ocorrencia', background='#fff2a8')
+            widget.tag_configure('procura', background='#c9e7ff')
+            widget.tag_configure('procura_atual', background='#6fb7ff')
+        for name, size in (('titulo1', 15), ('titulo2', 13), ('titulo3', 11)):
+            self.preview.tag_configure(name, font=('Segoe UI', size, 'bold'), spacing1=6)
+        self.preview.tag_configure('negrito', font=('Segoe UI', 10, 'bold'))
+        self.preview.tag_configure('tabela', font=('Consolas', 9), background='#f3f3f3')
+        self.preview.tag_configure('discreto', foreground='#777777')
+        from . import settings
+        self.mode = None
+        self.show_code() if settings.markdown_view() == 'codigo' else self.show_preview()
         # Procurar no Markdown (issue #76), também por Ctrl+F.
         finder = ttk.Frame(edit_body)
         finder.grid(row=2, column=0, columnspan=2, sticky='ew', pady=(4, 0))
@@ -996,12 +1058,48 @@ class CorrectionEditor:
         ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.').pack(
             side='left', padx=8)
 
+    def visible(self):
+        return self.text if self.mode == 'codigo' else self.preview
+
+    def _show(self, mode):
+        from . import settings
+        self.mode = mode
+        hidden = self.preview if mode == 'codigo' else self.text
+        shown = self.visible()
+        hidden.grid_remove()
+        shown.grid(row=1, column=0, sticky='nsew')
+        self.vertical.configure(command=shown.yview)
+        shown.configure(yscrollcommand=self.vertical.set)
+        self.toggle.configure(text='Ver formatado' if mode == 'codigo' else 'Editar Markdown')
+        settings.remember_markdown_view(mode)
+
     def show_code(self):
-        """Mostra o código Markdown, onde se fazem as correções."""
+        """Mostra o código Markdown, onde se fazem as correções (botão «Editar Markdown»)."""
+        self._show('codigo')
+
+    def show_preview(self):
+        """Vista formatada só de leitura, refeita a partir do texto atual (ADR-0032)."""
+        widget = self.preview
+        widget.configure(state='normal')
+        widget.delete('1.0', 'end')
+        for number, (line, tags) in enumerate(preview_lines(self.text.get('1.0', 'end-1c')), 1):
+            if number > 1:
+                widget.insert('end', '\n')
+            widget.insert('end', line)
+            for tag, start, end in tags:
+                widget.tag_add(tag, f'{number}.{start}', f'{number}.{end}')
+        for start, end in zip(*[iter(self.text.tag_ranges('ocorrencia'))] * 2):
+            widget.tag_add('ocorrencia', f'{start.string.split(".")[0]}.0',
+                           f'{end.string.split(".")[0]}.end')
+        widget.configure(state='disabled')
+        self._show('formatado')
+
+    def toggle_view(self):
+        self.show_preview() if self.mode == 'codigo' else self.show_code()
 
     def find(self, delta):
         """Ocorrências do termo, sem distinguir maiúsculas nem acentos; salta para a seguinte."""
-        widget = self.text
+        widget = self.visible()
         widget.tag_remove('procura', '1.0', 'end')
         widget.tag_remove('procura_atual', '1.0', 'end')
         term = _fold(self.search_term.get().strip())
@@ -1028,10 +1126,11 @@ class CorrectionEditor:
         self.search_count.set(f'{self._match + 1} de {len(starts)}')
 
     def mark_line(self, line):
-        self.text.tag_remove('ocorrencia', '1.0', 'end')
-        self.text.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
-        self.text.see(f'{line}.0')
-        self.text.mark_set('insert', f'{line}.0')
+        for widget in (self.text, self.preview):
+            widget.tag_remove('ocorrencia', '1.0', 'end')
+            widget.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
+            widget.see(f'{line}.0')
+            widget.mark_set('insert', f'{line}.0')
 
     def save(self):
         try:
