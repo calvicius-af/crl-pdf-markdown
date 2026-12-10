@@ -71,7 +71,7 @@ COLUNAS_PROVENIENCIA = ("Tipologia", "Grupo do documento", "Nome do documento", 
 
 # Tipo publicado no índice (primeiro segmento) → Tipo_conv da folha `Listas`.
 TIPO_CONV_CONVENCOES = {"CCT": "CC", "AE": "AE", "ACT": "AC", "ACEP": "ACEP", "ACCE": "ACC",
-                        "ACC": "ACC"}
+                        "ACCG": "ACC", "ACC": "ACC"}
 TIPO_CONV_OUTROS = {"ADESAO": ("B", "ADESÃO"), "PE": ("C", "PE"), "PCT": ("C", "PCT"),
                     "AVISO": ("D", "AVISO"), "AV": ("D", "AV"), "ACORDAO": ("E", "ACÓRDÃO")}
 # Acordos coletivos do setor público: sem código DGERT (depositados na DGAEP).
@@ -320,11 +320,12 @@ def _tipo_conv(entrada: dict, tip: str) -> tuple[str | None, str, str]:
     if tip != "A":
         valor = TIPO_CONV_OUTROS[prefixo][1]
         return valor, f"regra: tipo publicado {prefixo}", ""
+    # Antes do ACEP: o título de um acordo de carreira refere «empregadores públicos».
+    if entrada.get("tipo_acordo_base") in {"ACCE", "ACCG"}:
+        return "ACC", "regra: acordo coletivo de carreira", ""
     e_acep, origem, motivo = _acep(entrada)
     if prefixo in {"ACT", "ACEP"} and e_acep:
         return "ACEP", origem, motivo
-    if entrada.get("tipo_acordo_base") == "ACCE":
-        return "ACC", "regra: acordo coletivo de carreira", ""
     valor = TIPO_CONV_CONVENCOES.get(prefixo)
     if not valor:
         return None, "", "tipo publicado sem correspondência na tabela 3.1"
@@ -334,7 +335,10 @@ def _tipo_conv(entrada: dict, tip: str) -> tuple[str | None, str, str]:
 def _sem_codigo_dgert(tip: str, tipo_conv: str | None, entrada: dict) -> bool:
     """Documentos em que a ausência de código DGERT é esperada (ADR-0024, decisão 9)."""
     if tip == "A":
-        return tipo_conv == "ACEP"
+        # ACEP e acordos de carreira (ACCE, ACCG) são depositados na DGAEP
+        # (ADR-0024, decisão 9; acordos de carreira decididos a 09/12/2026, issue #45).
+        return tipo_conv == "ACEP" or (tipo_conv == "ACC"
+                                       and entrada.get("tipo_acordo_base") in {"ACCE", "ACCG"})
     return tip == "D" and _acordo_publico(entrada)
 
 
@@ -350,9 +354,9 @@ def _codigo(entrada: dict, tip: str, tipo_conv: str | None) -> tuple[str | None,
         return codigos[0], origem, ""
     if not codigos:
         if _sem_codigo_dgert(tip, tipo_conv, entrada):
-            return None, "", ""  # ACEP sem código DGERT: vazio (ADR-0024, decisão 9)
+            return None, "", ""  # acordo público sem código DGERT: vazio (ADR-0024, decisão 9)
         if tip == "A":
-            return None, "", "índice sem CodigoGEPDGERT numa convenção que não é ACEP"
+            return None, "", "índice sem CodigoGEPDGERT numa convenção que não é ACEP nem ACC"
         return None, "", "índice sem CodigoGEPDGERT"
     return None, "", f"código DGERT ambíguo ou inválido no índice ({bruto})"
 

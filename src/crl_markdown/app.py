@@ -72,7 +72,7 @@ def main(argv=None):
         if values:
             apply_settings(values)
 
-    family_labels = {"Convenções (inclui ACEP/ACCE)": "convencao", "Portarias": "extensao",
+    family_labels = {"Convenções (inclui ACEP/ACCE/ACCG)": "convencao", "Portarias": "extensao",
                      "Adesões": "adesao", "Acórdãos": "acordao", "Cessações de vigência": "cessacao",
                      "Outros avisos": "aviso", "Todos os documentos IRCT": "todos"}
     selected_family = tk.StringVar(value="Todos os documentos IRCT")

@@ -1,5 +1,5 @@
 {
-  "versao": "2026-10-16.1",
+  "versao": "2026-12-09.1",
   "fonte": "Regras documentais fornecidas pelo utilizador em 16/10/2026; metadados dos índices DGERT/DGAEP",
   "criterio": "Conservar o tipo publicado e classificar separadamente a natureza documental. Aviso não implica documento apenas de metadados.",
   "regras": [
@@ -30,6 +30,28 @@
       "familia": "convencao",
       "tipo_documental": "ACCE-ALT",
       "tipo_acordo_base": "ACCE",
+      "ambito_documental": "APU",
+      "operacao_documental": "alteracao"
+    },
+    {
+      "id": "aviso_accg_deliberacao",
+      "tipo_regex": "^(?:AVISO|AV)$",
+      "titulo_regex": "^(?!.*empregador publico).*comissao paritaria",
+      "contexto_regex": "acordo colec?tivo de carreiras gerais|\\baccg\\b",
+      "familia": "convencao",
+      "tipo_documental": "ACCG-DELI",
+      "tipo_acordo_base": "ACCG",
+      "ambito_documental": "APU",
+      "operacao_documental": "deliberacao_comissao_paritaria"
+    },
+    {
+      "id": "aviso_accg_alteracao",
+      "tipo_regex": "^(?:AVISO|AV)$",
+      "titulo_regex": "^(?!.*empregador publico).*alteracao",
+      "contexto_regex": "acordo colec?tivo de carreiras gerais|\\baccg\\b",
+      "familia": "convencao",
+      "tipo_documental": "ACCG-ALT",
+      "tipo_acordo_base": "ACCG",
       "ambito_documental": "APU",
       "operacao_documental": "alteracao"
     },
