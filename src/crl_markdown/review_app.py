@@ -561,10 +561,11 @@ class ReviewWindow:
         self.evidence.insert('1.0', text)
         self.evidence.configure(state='disabled')
 
-    def task(self, work, done):
+    def task(self, work, done, on_error=None):
         if self.busy:
             return
         self.busy = True
+        self.on_error = on_error
         self.approve.configure(state='disabled')
         self.status.set('A auditar a correção; o original é conservado…')
         def worker():
@@ -579,7 +580,10 @@ class ReviewWindow:
         while not self.events.empty():
             callback, result, error = self.events.get_nowait()
             self.busy = False
-            if error:
+            on_error, self.on_error = getattr(self, 'on_error', None), None
+            if error and on_error:
+                on_error(error)
+            elif error:
                 self.refresh()
                 messagebox.showerror('Ação não concluída', str(error), parent=self.window)
             elif callback:
@@ -1055,8 +1059,13 @@ class CorrectionEditor:
         ]
         for button in self.buttons:
             button.pack(side='left', padx=4)
-        ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.').pack(
-            side='left', padx=8)
+        self.hint = ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.')
+        self.hint.pack(side='left', padx=8)
+        # Indicação de trabalho em curso na própria janela (issue #75).
+        self.working = False
+        self.progress_text = tk.StringVar()
+        self.progress = ttk.Progressbar(controls, mode='indeterminate', length=160)
+        self.progress_label = ttk.Label(controls, textvariable=self.progress_text)
 
     def visible(self):
         return self.text if self.mode == 'codigo' else self.preview
@@ -1142,6 +1151,10 @@ class CorrectionEditor:
 
     def can_close(self):
         from .drafts import confirm_discard_or_save
+        if self.working:
+            messagebox.showinfo('Verificação em curso', 'Aguarde o fim da verificação; a janela '
+                                'fecha sozinha quando terminar.', parent=self.window)
+            return False
         return confirm_discard_or_save(self.window,
                                        self.text.get('1.0', 'end-1c') != self.session.text, self.save)
 
@@ -1149,12 +1162,40 @@ class CorrectionEditor:
         if self.can_close():
             self.window.destroy()
 
+    def set_working(self, working):
+        self.working = working
+        for button in self.buttons:
+            button.configure(state='disabled' if working else 'normal')
+        if working:
+            self.hint.pack_forget()
+            self.progress_text.set('A verificar a correção…')
+            self.progress.pack(side='left', padx=8)
+            self.progress_label.pack(side='left')
+            self.progress.start(12)
+        else:
+            self.progress.stop()
+            self.progress.pack_forget()
+            self.progress_label.pack_forget()
+            self.progress_text.set('')
+            self.hint.pack(side='left', padx=8)
+
     def audit(self):
-        from .revisions import audit_revision
+        from . import revisions
         view, revision = self.view, self.revision
-        if not view.busy and self.save():
-            def done(_result):
-                if self.window.winfo_exists():
-                    self.window.destroy()
-                view.refresh()
-            view.task(lambda: audit_revision(revision), done)
+        if view.busy or self.working or not self.save():
+            return
+
+        def done(_result):
+            self.working = False
+            if self.window.winfo_exists():
+                self.window.destroy()
+            view.refresh()
+
+        def failed(error):
+            view.refresh()
+            if self.window.winfo_exists():
+                self.set_working(False)
+                messagebox.showerror('Verificação não concluída', str(error), parent=self.window)
+
+        self.set_working(True)
+        view.task(lambda: revisions.audit_revision(revision), done, failed)

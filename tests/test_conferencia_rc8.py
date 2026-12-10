@@ -272,3 +272,61 @@ def test_pre_visualizacao_formata_titulos_listas_tabelas_e_negrito():
     assert ('negrito', 6, 11) in linhas[7][1]
     assert textos[8] == '[imagem]'
     assert len(linhas) == 9  # uma linha por linha do Markdown, para os avisos apontarem certo
+
+
+@tk_explicito
+def test_guardar_e_verificar_mostra_progresso_e_nao_deixa_fechar(damaged_output,  # noqa: F811
+                                                                  monkeypatch):
+    import threading
+    libertar = threading.Event()
+    verdadeira = __import__('crl_markdown.revisions', fromlist=['audit_revision']).audit_revision
+
+    def lenta(revision, **kwargs):
+        libertar.wait(10)
+        return verdadeira(revision, **kwargs)
+
+    monkeypatch.setattr('crl_markdown.revisions.audit_revision', lenta)
+    avisos = []
+    monkeypatch.setattr('tkinter.messagebox.showinfo', lambda t, m, **k: avisos.append(m))
+    root = tk_root()
+    try:
+        view, editor = _abrir_editor(root, damaged_output)
+        editor.audit()
+        root.update()
+        assert editor.progress.winfo_ismapped()
+        assert editor.progress_text.get() == 'A verificar a correção…'
+        assert all(str(b['state']) == 'disabled' for b in editor.buttons)
+        editor.close()
+        root.update()
+        assert editor.window.winfo_exists() and avisos  # fecho recusado, com mensagem
+        libertar.set()
+        _esperar(root, view)
+        assert not editor.window.winfo_exists()
+    finally:
+        libertar.set()
+        root.destroy()
+
+
+@tk_explicito
+def test_erro_na_verificacao_aparece_na_janela_de_correcao(damaged_output, monkeypatch):  # noqa: F811
+    def avaria(revision, **kwargs):
+        raise ValueError('verificação recusada')
+
+    monkeypatch.setattr('crl_markdown.revisions.audit_revision', avaria)
+    erros = []
+    monkeypatch.setattr('tkinter.messagebox.showerror',
+                        lambda t, m, **k: erros.append((m, k.get('parent'))))
+    root = tk_root()
+    try:
+        view, editor = _abrir_editor(root, damaged_output)
+        editor.show_code()
+        editor.text.insert('end', '\nTexto editado')
+        editor.audit()
+        _esperar(root, view)
+        assert editor.window.winfo_exists()
+        assert erros == [('verificação recusada', editor.window)]
+        assert editor.text.get('1.0', 'end-1c').endswith('Texto editado')
+        assert not editor.progress.winfo_ismapped()
+        assert all(str(b['state']) == 'normal' for b in editor.buttons)
+    finally:
+        root.destroy()
