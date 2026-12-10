@@ -1,8 +1,8 @@
 # ADR-0032: Pré-visualização do Markdown por omissão na conferência
 
-1. Estado: aceite; por implementar (issue #77).
+1. Estado: aceite; implementado na 0.4.0rc8 (issue #77).
 2. Data da decisão: 10/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc7.
+3. Revisto para a versão 0.4.0rc8.
 
 ## Contexto
 
@@ -26,4 +26,13 @@ A equipa está habituada a editores formatados (spec #66, observação 14).
 
 ## Aplicação
 
-Issue #77, depois do #72 (quebra de linha no painel).
+Issue #77, depois do #72 (quebra de linha no painel), na 0.4.0rc8:
+
+1. A vista formatada tem uma linha por linha do Markdown, para que os avisos apontem
+   para a mesma linha nas duas vistas. Formata títulos, listas, tabelas (células
+   separadas por `│`), negrito e as imagens (`[imagem]`).
+2. A preferência fica em `preferencias.json`, na pasta do utilizador.
+3. A pesquisa (issue #76) procura na vista que está à vista.
+
+`src/crl_markdown/review_app.py` (`preview_lines`, `CorrectionEditor`),
+`src/crl_markdown/settings.py`, `tests/test_conferencia_rc8.py`.

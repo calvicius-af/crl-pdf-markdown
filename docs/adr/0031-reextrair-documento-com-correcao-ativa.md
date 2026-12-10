@@ -1,8 +1,8 @@
 # ADR-0031: Reextrair páginas de um documento já corrigido
 
-1. Estado: aceite; por implementar (issue #78).
+1. Estado: aceite; implementado na 0.4.0rc8 (issue #78).
 2. Data da decisão: 10/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc7.
+3. Revisto para a versão 0.4.0rc8.
 4. Completa o [ADR-0025](0025-rodar-paginas-tabelas-deitadas.md).
 
 ## Contexto
@@ -35,4 +35,16 @@ sítio.
 
 ## Aplicação
 
-Issue #78.
+Issue #78, na 0.4.0rc8:
+
+1. `reextract_pages(..., discard_active=True)` põe a correção de lado antes de
+   reextrair; sem essa confirmação, recusa com a mensagem `MENSAGEM_CORRECAO_ATIVA`.
+2. O registo fica em `_auditoria/ocorrencias/<chave>/postas_de_lado/`, com responsável,
+   data, motivo, revisão e identidade da versão corrigida, e aparece no topo do
+   **Histórico de ocorrências…**. A pasta da revisão não é apagada.
+3. Se a reextração falhar, a correção volta a ser a versão ativa e o registo é retirado.
+4. Na linha de comandos: `crl-md ocr-pages … --por-de-lado-correcao`.
+
+`src/crl_markdown/page_ocr.py`, `src/crl_markdown/revisions.py`,
+`src/crl_markdown/occurrences.py`, `src/crl_markdown/review_app.py`,
+`tests/test_reextrair_com_correcao_aceitacao.py`.
