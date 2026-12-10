@@ -18,6 +18,9 @@ RE_BTE = re.compile(
     r"^\s*([A-Z][A-Z-]*)\.\s*(\d{8}|\d{2}/\d{2}/\d{4})\.(\d+)/(\d{4})\s*$")
 # ACEP pelo título, tolerando a gralha «cmpregador» que ocorre no índice (130/2026).
 RE_ACEP_TITULO = re.compile(r"acordo coletivo de [ec]mpregador publico")
+# Acordo coletivo de carreiras gerais (ACCG) pelo título ou contexto (issue #45). Só a
+# designação do acordo: um ACEP municipal pode referir os trabalhadores das carreiras gerais.
+RE_ACCG_CONTEXTO = re.compile(r"acordo colec?tivo de carreiras gerais|\baccg\b")
 RE_AVISO = re.compile(r"^aviso\s+n\.?\s*[º°o]?\s*(\d+)/(\d{4})", re.I)
 
 
@@ -35,7 +38,7 @@ def perfil_documental(doc_id, metadata=None):
     operation = record.get('operacao_documental', '')
     if "_CES-VIG_" in identity or family == 'cessacao' or operation == 'cessacao_vigencia':
         return "cessacao_vigencia"
-    if re.search(r"_(?:ACEP|ACCE)-DELI_", identity) or operation == 'deliberacao_comissao_paritaria':
+    if re.search(r"_(?:ACEP|ACCE|ACCG)-DELI_", identity) or operation == 'deliberacao_comissao_paritaria':
         return "deliberacao_comissao_paritaria"
     if "-RECT_" in identity or kind == 'RECT' or operation == 'retificacao':
         return "retificacao"
@@ -48,7 +51,7 @@ def perfil_documental(doc_id, metadata=None):
     if family == 'aviso' or re.search(r'_(?:AVISO|AV)_', identity):
         return 'aviso'
     scope = record.get('ambito_documental') or record.get('nomeacao', {}).get('ambito')
-    public = scope == 'APU' if scope else bool(re.search(r'_APU_|_(?:ACEP|ACCE)(?:-|_)', identity))
+    public = scope == 'APU' if scope else bool(re.search(r'_APU_|_(?:ACEP|ACCE|ACCG)(?:-|_)', identity))
     alteration = operation == 'alteracao' or '-ALT_' in identity
     if public:
         return 'alteracao_publica' if alteration else 'convencao_publica'
@@ -89,12 +92,16 @@ def classificar(entrada, regras=None):
               "tipologia_versao": regras["versao"], "tipo_acordo_base": "",
               "referencia_acordo_base": "", "operacao_documental": "",
               "texto_consolidado": "texto consolidado" in titulo}
-    if tipo.startswith(("ACEP", "ACCE")):
+    if tipo.startswith(("ACEP", "ACCE", "ACCG")):
         result.update(familia="convencao", ambito_documental="APU", tipo_acordo_base=tipo.split("-")[0])
         if "-ALT" in tipo:
             result["operacao_documental"] = "alteracao"
         elif "-DELI" in tipo:
             result["operacao_documental"] = "deliberacao_comissao_paritaria"
+    elif (tipo.startswith("ACT") and RE_ACCG_CONTEXTO.search(titulo)
+          and not RE_ACEP_TITULO.search(titulo)):
+        result.update(ambito_documental="APU", tipo_acordo_base="ACCG",
+                      regra_tipologia="titulo_carreiras_gerais")
     elif tipo.startswith("ACT") and RE_ACEP_TITULO.search(titulo):
         result.update(ambito_documental="APU", tipo_acordo_base="ACEP",
                       regra_tipologia="titulo_empregador_publico")
@@ -114,6 +121,13 @@ def classificar(entrada, regras=None):
             result.update({k: v for k, v in regra.items() if k in CAMPOS})
             result["regra_tipologia"] = regra["id"]
             break
+    if (result["regra_tipologia"].startswith("aviso_acep_") and RE_ACCG_CONTEXTO.search(contexto)
+            and not RE_ACEP_TITULO.search(titulo)):
+        # Uma pasta com regras anteriores a 2026-12-09 não tem as do ACCG e
+        # classificaria o aviso como ACEP (o título refere «empregadores públicos»).
+        result["tipo_documental"] = result["tipo_documental"].replace("ACEP", "ACCG", 1)
+        result["tipo_acordo_base"] = "ACCG"
+        result["regra_tipologia"] += "+carreiras_gerais"
     if result["tipo_acordo_base"]:
         for campo in ("titulo", "altera", "em_vigor"):
             match = RE_ACORDO.search(normalizar(entrada.get(campo, "")))

@@ -825,12 +825,13 @@ RE_REF_DGCP = re.compile(r"\.(\d+)/(\d{4})\b|\((\d+)/(\d{4})\)")
 def obra(codigo: str) -> str:
     """Identificador da convenção no esquema crl2026.
 
-    `27251` → `027251`; `ACEP1-2026` → `EP001-2026`; `ACCE57-2025` → `CE057-2025`.
+    `27251` → `027251`; `ACEP1-2026` → `EP001-2026`; `ACCE57-2025` → `CE057-2025`;
+    `ACCG1-2009` → `CG001-2009` (issue #45).
     Outros identificadores ficam como estão."""
     codigo = str(codigo).strip()
     if re.fullmatch(r"\d+", codigo):
         return f"{int(codigo):06d}"
-    m = re.fullmatch(r"AC(EP|CE)(\d+)-(\d{4})", codigo)
+    m = re.fullmatch(r"AC(EP|CE|CG)(\d+)-(\d{4})", codigo)
     if m:
         return f"{m[1]}{int(m[2]):03d}-{m[3]}"
     return codigo
@@ -996,7 +997,7 @@ def nome_documento(
     seq = int(identificador[1])
     if fam not in {*PASTA_FAMILIA, "aviso"}:
         raise NomeRNCInvalido("Família documental desconhecida; confirme o índice.")
-    if fam == "convencao" and not re.fullmatch(r"(?:CCT|ACT|ACTV|AE|ACEP|ACCE|DA)(?:-[A-Z]+)*", tipo):
+    if fam == "convencao" and not re.fullmatch(r"(?:CCT|ACT|ACTV|AE|ACEP|ACCE|ACCG|DA)(?:-[A-Z]+)*", tipo):
         raise NomeRNCInvalido("Tipo de convenção inválido; confirme o índice.")
 
     amb, origem, aviso_amb = ambito_documento(entrada, vocabulario_ambito)

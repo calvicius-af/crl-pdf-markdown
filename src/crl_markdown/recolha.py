@@ -58,7 +58,7 @@ TENTATIVAS = 3
 # codificá-los como se fossem contamina qualquer contagem por cláusula.
 # A família mantém a classificação usada pelo AppCCT.
 #
-#   convencao   o articulado em si: CCT, ACT, AE, ACEP, e as decisões arbitrais,
+#   convencao   o articulado em si: CCT, ACT, AE, ACEP, ACCE, ACCG, e as decisões arbitrais,
 #               que substituem a convenção e têm cláusulas como ela
 #   extensao    PE, PCT, PRT — actos do Governo que alargam o âmbito de outro
 #   adesao      AA — uma parte adere a uma convenção existente
@@ -79,6 +79,7 @@ PREFIXOS_FAMILIA = [
     ("ACTV", "convencao"),
     ("ACEP", "convencao"),
     ("ACCE", "convencao"),
+    ("ACCG", "convencao"),
     ("ACT", "convencao"),
     ("AE", "convencao"),
     ("DA", "convencao"),
