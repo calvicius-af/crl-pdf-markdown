@@ -167,7 +167,7 @@ def check(pdfs: Path, out: Path, *, models=None, steps=None, converter=None, ocr
             view.refresh()
             root.update()
             if view.current[2]['quality_status'] != 'passed':
-                view.resolve()
+                view.resolve_all()  # todos os alertas, como «Marcar todos…» (issue #73)
                 _wait(root, view)
             if errors:
                 raise RuntimeError('Falso alarme: ' + '; '.join(errors))
