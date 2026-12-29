@@ -65,7 +65,8 @@ def explain(error: BaseException) -> dict:
             "Não há espaço livre suficiente. Peça ao apoio informático para libertar espaço "
             "na pasta de saída ou escolha uma unidade local com espaço e tente novamente."
         )
-    elif isinstance(error, PermissionError) or (
+    # `error_type`: a exceção original de um erro vindo do processo de conversão.
+    elif isinstance(error, PermissionError) or getattr(error, "error_type", "") == "PermissionError" or (
             isinstance(error, OSError) and error.errno == errno.EROFS):
         code, action = "CRL-PERMISSOES", (
             "Outro programa está a usar o ficheiro, ou não tem permissão para gravar nesta pasta. "

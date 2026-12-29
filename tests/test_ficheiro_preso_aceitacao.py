@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from crl_markdown import caminhos, diagnostics, pipeline, settings
+from crl_markdown.isolamento import ErroNoProcesso
 from crl_markdown.pipeline import Options, run
 from crl_markdown.workspace import initialize, workspace_root
 from tests.test_pipeline import converter  # noqa: F401
@@ -140,8 +141,12 @@ def test_zip_de_apoio_leva_registo_e_lista_de_pendentes(tmp_path):
         assert "doc2.pdf" in arquivo.read("relatorios/0-por_processar.csv").decode("utf-8")
 
 
-def test_mensagem_de_permissoes_diz_como_continuar():
-    info = diagnostics.explain(PermissionError(13, "Acesso negado"))
+@pytest.mark.parametrize("erro", [
+    PermissionError(13, "Acesso negado"),
+    ErroNoProcesso("PermissionError", "[Errno 13] Acesso negado: 'saida'"),
+])
+def test_mensagem_de_permissoes_diz_como_continuar(erro):
+    info = diagnostics.explain(erro)
     assert info["code"] == "CRL-PERMISSOES"
     assert "sincronização em pausa" in info["action"] and "reaproveitados" in info["action"]
 
