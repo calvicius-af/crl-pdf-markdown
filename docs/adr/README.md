@@ -26,6 +26,7 @@ com uma nota de estado no início; os restantes ficam no
 | [0031](0031-reextrair-documento-com-correcao-ativa.md)    | Reextrair páginas de um documento já corrigido           | Aceite 10/12/2026; na rc8        |
 | [0032](0032-pre-visualizacao-do-markdown-por-omissao.md)  | Pré-visualização do Markdown por omissão na conferência  | Aceite 10/12/2026; na rc8        |
 | [0033](0033-perfil-documental-pelos-nomes-crl2026.md)     | Perfil documental pelos nomes `crl2026`, título como recurso | Proposto 10/12/2026          |
+| [0034](0034-aplicacao-macos.md)                          | Aplicação macOS autónoma, alternativa à estação Windows  | Proposto 29/12/2026              |
 
 A SPEC-0004 do `crl-app-cct`, que acompanha o ADR-0022, está em
 [specs](../../specs/0004-esquema-de-nomes-comum-as-tres-familias.md).

@@ -6,6 +6,8 @@ Revisto para a versão 0.4.0rc8 (10/12/2026). As decisões estão nos
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
+Num Mac com processador Apple, consulte
+[instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
 A versão **0.4.0rc8** torna a auditoria depois do Docling mais rápida, com o
 mesmo resultado ([ADR-0029](docs/adr/0029-auditoria-sem-custo-quadratico.md)); muda a
 impressão digital da conversão, por isso converta para uma pasta de saída nova.

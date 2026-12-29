@@ -1,0 +1,79 @@
+name: Instalador macOS
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/macos-installer.yml'
+      - 'packaging/macos/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'requirements/**'
+      - 'pyproject.toml'
+      - 'docs/operacao/instalacao-macos.md'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Criar o ZIP do instalador
+        run: python scripts/preparar_macos.py --saida "$RUNNER_TEMP/pacote"
+      - name: Instalar a partir do ZIP, com descarga dos modelos
+        run: |
+          ditto -x -k "$RUNNER_TEMP"/pacote/*.zip "$RUNNER_TEMP/descompactado"
+          instalador="$(ls "$RUNNER_TEMP"/descompactado/*/Instalar*.command)"
+          test -x "$instalador"
+          "$instalador" --destino "$RUNNER_TEMP/Aplicações CRL"
+          app="$(ls -d "$RUNNER_TEMP/Aplicações CRL"/CRL*.app)"
+          plutil -lint "$app/Contents/Info.plist"
+          du -sh "$app"
+          echo "CRL_APP=$app" >> "$GITHUB_ENV"
+      - name: Conservar a instalação existente e substituir quando pedido
+        run: |
+          instalador="$(ls "$RUNNER_TEMP"/descompactado/*/Instalar*.command)"
+          if "$instalador" --destino "$RUNNER_TEMP/Aplicações CRL" < /dev/null; then
+            echo 'Substituiu sem confirmação'; exit 1
+          fi
+          test -d "$CRL_APP"
+          "$instalador" --destino "$RUNNER_TEMP/Aplicações CRL" --substituir
+          test "$(ls -A "$RUNNER_TEMP/Aplicações CRL" | wc -l | tr -d ' ')" = 1
+      - name: Abrir a aplicação como no Finder
+        run: |
+          open "$CRL_APP"
+          sleep 45
+          screencapture -x "$RUNNER_TEMP/janela.png" || true
+          pgrep -fl crl_markdown.desktop || { cat ~/Library/Logs/CRL-PDF-Markdown/aplicacao.txt; exit 1; }
+          pkill -f crl_markdown.desktop
+      - name: Ensaio de ponta a ponta na aplicação instalada
+        run: |
+          python scripts/amostra_ensaio.py --saida "$RUNNER_TEMP/amostra" \
+            --smoke "$CRL_APP/Contents/Resources/python/recursos/smoke.pdf"
+          "$CRL_APP/Contents/Resources/python/bin/python3" -I -X utf8 -B \
+            -m crl_markdown.ensaio_completo --pdfs "$RUNNER_TEMP/amostra" --out "$RUNNER_TEMP/ensaio"
+          cat "$RUNNER_TEMP/ensaio/ensaio_completo.json"
+          "$CRL_APP/Contents/MacOS/crl-md" --help > /dev/null
+      - name: Mostrar o registo em caso de falha
+        if: failure()
+        run: tail -n 80 ~/Library/Logs/CRL-PDF-Markdown/*.txt "$RUNNER_TEMP/ensaio/ensaio_completo.json" || true
+      - name: Guardar o ZIP do instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: instalador-macos-candidato
+          path: ${{ runner.temp }}/pacote/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Guardar evidência
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencia-instalador-macos
+          path: |
+            ${{ runner.temp }}/janela.png
+            ${{ runner.temp }}/ensaio/ensaio_completo.json
+            ~/Library/Logs/CRL-PDF-Markdown/
+          if-no-files-found: warn

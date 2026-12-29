@@ -27,6 +27,7 @@ defeitos do auditor e regista a reauditoria das 18 convenções selecionadas.
 | Organizar os dados e perceber o esquema de nomes adotado         | [Organização neste fork](organizacao-rnc.md)                                                                   |
 | Consultar o documento de organização fornecido                   | [README RNC](README_Organizacao_pastas_sharepoint.md)                                                          |
 | Instalar e atualizar na estação Windows                          | [Instalar e abrir no Windows](operacao/instalacao-windows.md)                                                  |
+| Instalar num Mac com processador Apple                           | [Instalar e abrir no macOS](operacao/instalacao-macos.md)                                                      |
 | Gerar e importar as variáveis de documento no MAXQDA             | [Tipologia e exemplos](maxqda/tipologia-e-exemplos.md) e [ADR-0024](adr/0024-variaveis-de-documento-maxqda.md) |
 | Saber porque foi tomada uma decisão                              | [Registos de decisão](adr/README.md)                                                                           |
 | Instalar sem internet e resolver falhas                          | [Instalação offline](operacao/instalacao-offline.md)                                                           |
