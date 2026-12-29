@@ -22,6 +22,9 @@ foram escritas nesse dia, mas ficaram só no Mac de trabalho.
    `_auditoria/por_processar.csv`. A conferência filtra por «Não processado».
 4. O ZIP de apoio guardado na janela de erro leva o registo e os relatórios do lote.
 5. Escolher uma subpasta de uma árvore RNC como pasta de trabalho leva à raiz.
+6. O bloqueio da pasta já não escreve antes de bloquear: no Windows, abrir uma pasta
+   nova em duas janelas ao mesmo tempo dava «Permission denied» em vez de «Esta pasta
+   está a ser usada por outra operação».
 
 ## Consequências
 
@@ -35,6 +38,6 @@ foram escritas nesse dia, mas ficaram só no Mac de trabalho.
 
 ## Aplicação
 
-`src/crl_markdown/caminhos.py`, `pipeline.py`, `report.py`, `diagnostics.py`,
+`src/crl_markdown/caminhos.py`, `locking.py`, `pipeline.py`, `report.py`, `diagnostics.py`,
 `workspace.py`, `settings.py`, `app.py`, `review_app.py`;
 `tests/test_ficheiro_preso_aceitacao.py`.

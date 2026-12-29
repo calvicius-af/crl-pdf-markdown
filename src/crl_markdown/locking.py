@@ -9,9 +9,8 @@ from pathlib import Path
 def exclusive(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('a+b') as handle:
-        if handle.tell() == 0:
-            handle.write(b'0')
-            handle.flush()
+        # Bloquear o primeiro byte, mesmo num ficheiro vazio (o Windows permite-o).
+        # Escrever antes de bloquear falha se outro processo já tiver o bloqueio.
         handle.seek(0)
         try:
             if os.name == 'nt':

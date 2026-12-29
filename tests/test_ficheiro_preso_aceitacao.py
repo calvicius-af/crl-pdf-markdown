@@ -210,3 +210,17 @@ def test_conferencia_filtra_nao_processados_e_mostra_o_motivo(tmp_path, converte
         assert "sem Markdown" in view.status.get() and "antes de chegar" in view.status.get()
     finally:
         root.destroy()
+
+
+def test_pasta_em_uso_no_primeiro_arranque_da_a_mensagem_certa(tmp_path):
+    # Escrever no ficheiro antes de o bloquear dava «Permission denied» no Windows
+    # a quem chegasse em segundo lugar a uma pasta nova (CI de 29/12/2026).
+    from crl_markdown.locking import exclusive
+    ficheiro = tmp_path / ".operacao.lock"
+    with exclusive(ficheiro):
+        assert ficheiro.stat().st_size == 0
+        with pytest.raises(RuntimeError, match="está a ser usada por outra operação"):
+            with exclusive(ficheiro):
+                pass
+    with exclusive(ficheiro):
+        pass
