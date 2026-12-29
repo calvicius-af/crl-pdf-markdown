@@ -59,6 +59,13 @@ def test_instalador_tem_sintaxe_valida_e_recusa_pasta_incompleta(tmp_path):
     assert not (tmp_path / "destino").exists()
 
 
+def test_variaveis_coladas_a_acentos_ou_aspas_levam_chavetas():
+    # O bash 3.2 do macOS junta o primeiro byte de «»» ao nome da variável
+    # (ensaio no Mac de 29/12/2026: «NOME�: unbound variable»).
+    text = INSTALLER.read_text(encoding="utf-8")
+    assert re.findall(r"\$[A-Za-z_]\w*[^\x00-\x7f]", text, re.ASCII) == []
+
+
 def test_montagem_escreve_versao_arranque_e_manifesto(tmp_path):
     module = load("montar_macos", ROOT / "packaging/macos/montar_macos.py")
     components = tmp_path / "componentes"

@@ -57,7 +57,7 @@ LIVRE_GB=$(( $(df -k "$DESTINO" | awk 'NR==2 {print $4}') / 1048576 ))
 if [ -e "$FINAL" ] && [ "$SUBSTITUIR" = "0" ]; then
   RESPOSTA=""
   if [ -t 0 ]; then
-    read -r -p "«$NOME» já está instalada. Substituir? Os documentos e as definições não mudam. (s/N) " RESPOSTA
+    read -r -p "«${NOME}» já está instalada. Substituir? Os documentos e as definições não mudam. (s/N) " RESPOSTA
   fi
   case "$RESPOSTA" in s|S|sim|Sim) SUBSTITUIR=1 ;; *) parar "a aplicação instalada foi conservada." ;; esac
 fi
@@ -67,15 +67,20 @@ mkdir -p "$REGISTOS"
 REGISTO="$REGISTOS/instalacao-$VERSAO-$(date +%Y%m%d-%H%M%S).txt"
 # Tudo se prepara numa pasta temporária ao lado; só no fim ocupa o nome final.
 TRABALHO="$(mktemp -d "$DESTINO/.crl-instalacao.XXXXXX")"
+CONCLUIDO=0
 limpar() {
-  local codigo=$?
+  # Interrompido a meio da troca: repor a aplicação anterior antes de limpar.
+  if [ -n "${ANTIGA:-}" ] && [ ! -e "$FINAL" ]; then mv "$ANTIGA" "$FINAL"; fi
   rm -rf "$TRABALHO"
-  if [ "$codigo" -ne 0 ]; then
-    echo "Registo para o apoio: $REGISTO"
+  # O bash 3.2 do macOS pode chegar aqui com código 0 depois de um erro interno:
+  # só a marca posta no fim conta como sucesso.
+  if [ "$CONCLUIDO" = "0" ]; then
+    echo "A aplicação não ficou instalada. Registo para o apoio: $REGISTO"
+    exit 1
   fi
 }
 trap limpar EXIT
-trap 'exit 130' INT TERM
+trap 'exit 1' INT TERM
 
 etapa() { echo "$1"; echo "== $(date +%H:%M:%S) $1" >> "$REGISTO"; }
 
@@ -128,7 +133,7 @@ else
 fi
 modelos_validos "$RECURSOS/modelos" || parar "os modelos ficaram incompletos."
 
-etapa "5 de 6. Montar «$NOME»"
+etapa "5 de 6. Montar «${NOME}»"
 cp "$COMPONENTES/smoke.pdf" "$COMPONENTES/LICENCA-CRL.txt" "$RECURSOS/"
 "$PY" -I -X utf8 "$COMPONENTES/montar_macos.py" aplicacao "$APP" --componentes "$COMPONENTES" >>"$REGISTO" 2>&1 \
   || parar "falhou a montagem da aplicação."
@@ -146,11 +151,11 @@ if [ -e "$FINAL" ]; then
   mv "$FINAL" "$ANTIGA" || parar "não foi possível substituir a aplicação. Feche-a e tente de novo."
 fi
 if ! mv "$APP" "$FINAL"; then
-  [ -z "$ANTIGA" ] || mv "$ANTIGA" "$FINAL"
   parar "não foi possível guardar a aplicação em $DESTINO."
 fi
+CONCLUIDO=1
 etapa "Concluído"
 echo
 echo "A aplicação está em: $FINAL"
-echo "O ensaio converteu um PDF de teste. Para abrir, faça duplo clique em «CRL $VERSAO»."
+echo "O ensaio converteu um PDF de teste. Para abrir, faça duplo clique em «CRL ${VERSAO}»."
 if [ -t 0 ] && [ -t 1 ]; then open -R "$FINAL"; fi
