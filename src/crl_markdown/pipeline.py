@@ -15,13 +15,13 @@ from pathlib import Path
 
 from . import models
 from .audit import abrir_duas_copias, audit_pdf
-from .caminhos import display, longpath
+from .caminhos import display, longpath, replace_file
 from .document import plain_markdown, prepare
 from .isolamento import ConversorIsolado, FalhaArranque
 from .legacy import completude
 from .policies import fingerprint, informative, model_fingerprint, policy, profile_context
 from .quality import lint, parser
-from .report import new_manifest, write_reports
+from .report import new_manifest, pending_documents, pending_reason, write_reports
 
 
 @dataclass(frozen=True)
@@ -146,7 +146,7 @@ def atomic_write(path: Path, content: str):
             temporary.unlink(missing_ok=True)
             raise
     try:
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -534,7 +534,12 @@ def _run(
                 + (" (já convertido, reaproveitado)" if report.get("reused") else "")
                 + (f": {report['error']}" if "error" in report else "")
             )
-            write_reports(manifest, output, atomic_write)
+            try:
+                write_reports(manifest, output, atomic_write)
+            except PermissionError as exc:
+                # O resumo é refeito a cada documento e no fim: um ficheiro
+                # preso agora não justifica deixar documentos por converter.
+                progress(f"  Aviso: relatório do lote não atualizado agora ({exc})")
         manifest["status"] = "concluida"
     except BaseException as exc:
         manifest["status"] = "interrompida"
@@ -546,14 +551,21 @@ def _run(
     finally:
         if isolated is not None:
             isolated.fechar()
-        report_path = write_reports(manifest, output, atomic_write)
-        progress(f"Relatório consolidado: {display(report_path.resolve())}")
-        log.close()
-        if native is not None:
-            faulthandler.disable()
-            native.close()
-            if (audit / "falha_nativa.log").stat().st_size == 0:
-                (audit / "falha_nativa.log").unlink()
+        try:
+            report_path = write_reports(manifest, output, atomic_write)
+            pending = pending_documents(manifest)
+            if pending:
+                progress(f"Documentos sem Markdown nesta corrida: {len(pending)}")
+                for record in pending:
+                    progress(f"  - {record['relative_source']}: {pending_reason(record)}")
+            progress(f"Relatório consolidado: {display(report_path.resolve())}")
+        finally:
+            log.close()
+            if native is not None:
+                faulthandler.disable()
+                native.close()
+                if (audit / "falha_nativa.log").stat().st_size == 0:
+                    (audit / "falha_nativa.log").unlink()
     return reports
 
 

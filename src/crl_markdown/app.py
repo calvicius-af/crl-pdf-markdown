@@ -86,10 +86,10 @@ def main(argv=None):
     ttk.Label(frame, text="Preparar documentos Markdown para importação no MAXQDA").grid(
         row=0, column=0, sticky="w")
     def use_workspace():
-        from .workspace import initialize
+        from .workspace import initialize, workspace_root
         folder = filedialog.askdirectory(title="Escolha ou crie a pasta RNC_Dados_AAAA")
         if folder:
-            workspace = initialize(Path(folder))
+            workspace = initialize(workspace_root(folder))
             values = settings.defaults(workspace)
             settings.save(values)
             apply_settings(values)
@@ -274,9 +274,12 @@ def main(argv=None):
                         f"{review} para rever ({blocked} bloqueados), {failed} falhas. Ver _auditoria.",
                     )
                 )
+                for record in reports:
+                    if record["state"] == "falhou":
+                        events.put(("log", f"Falhou: {record['relative_source']}: {record['error']}"))
                 if failed:
                     events.put(("log", "Alguns PDFs não puderam ser convertidos. Confira o relatório "
-                                "do lote ou use Guardar relatório para o apoio."))
+                                "do lote, o ficheiro por_processar.csv, ou use Guardar relatório para o apoio."))
             except Exception as exc:
                 events.put(("failure", exc))
                 from .diagnostics import save_failure
@@ -324,7 +327,8 @@ def main(argv=None):
         attachments = [report_path, report_path.with_suffix(".json")] if report_path else []
         audit = (report_path.parent if report_path and report_path.name == "diagnostico.md"
                  else Path(output.get()) / "_auditoria")
-        attachments += [audit / name for name in ("manifest.json", "progresso.log", "falha_nativa.log")]
+        attachments += [audit / name for name in (
+            "por_processar.csv", "manifest.json", "progresso.log", "falha_nativa.log")]
         try:
             export_support(target, error=last_error, context=operation_context,
                            log=log.get("1.0", "end"), attachments=attachments)
@@ -647,7 +651,11 @@ def main(argv=None):
                 from .diagnostics import support_dialog
                 last_error = text
                 operation_failed = True
-                support_dialog(root, text, "Operação pela interface")
+                audit = Path(output.get()) / "_auditoria"
+                support_dialog(root, text, "Operação pela interface", log=log.get("1.0", "end"),
+                               attachments=[audit / name for name in (
+                                   "diagnostico.md", "por_processar.csv", "manifest.json",
+                                   "progresso.log", "falha_nativa.log")])
             else:
                 follow = log.yview()[1] >= 0.99
                 log.configure(state="normal")

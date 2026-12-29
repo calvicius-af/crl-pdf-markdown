@@ -309,7 +309,7 @@ def test_success_after_failure_does_not_export_the_old_error(tmp_path, monkeypat
     target = tmp_path / "apoio.zip"
     monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **kwargs: str(target))
     monkeypatch.setattr(app.messagebox, "showinfo", lambda *args, **kwargs: None)
-    monkeypatch.setattr(diagnostics, "support_dialog", lambda *args: None)
+    monkeypatch.setattr(diagnostics, "support_dialog", lambda *args, **kwargs: None)
     calls, failures = [], []
 
     def run(*args, **kwargs):

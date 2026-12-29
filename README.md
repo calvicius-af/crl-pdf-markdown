@@ -1,6 +1,6 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc8 (10/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc9 (29/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
@@ -8,6 +8,10 @@ offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
 Num Mac com processador Apple, consulte
 [instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
+A versão **0.4.0rc9** não interrompe o lote por causa de um ficheiro preso, lista os
+documentos por converter e reconhece a pasta de trabalho a partir de uma subpasta
+([ADR-0035](docs/adr/0035-ficheiro-preso-nao-interrompe-o-lote.md)). Converta para uma
+pasta de saída nova: a impressão digital da conversão muda.
 A versão **0.4.0rc8** torna a auditoria depois do Docling mais rápida, com o
 mesmo resultado ([ADR-0029](docs/adr/0029-auditoria-sem-custo-quadratico.md)); muda a
 impressão digital da conversão, por isso converta para uma pasta de saída nova.
@@ -105,7 +109,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc8**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc9**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.

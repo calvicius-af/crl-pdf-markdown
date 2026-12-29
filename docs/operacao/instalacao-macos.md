@@ -1,6 +1,6 @@
 # CRL: instalar e abrir no macOS
 
-Revisto para a versão 0.4.0rc8 (29/12/2026).
+Revisto para a versão 0.4.0rc9 (29/12/2026).
 
 A versão macOS é a alternativa à estação Windows enquanto esta não estiver
 operacional ([ADR-0034](../adr/0034-aplicacao-macos.md)). O código é o mesmo da
@@ -43,7 +43,7 @@ registo a guardar, em `~/Library/Logs/CRL-PDF-Markdown`.
    [guia de utilização](guia-utilizacao.md), que é igual nos dois sistemas.
 
 Comece com uma pasta de saída nova: não continue no Mac uma pasta de saída criada
-por uma versão anterior à 0.4.0rc8, porque a aplicação trata-a como outra conversão.
+por uma versão anterior à 0.4.0rc9, porque a aplicação trata-a como outra conversão.
 
 Na lista de aplicações abertas pode aparecer o nome Python em vez de CRL. A versão
 em uso está sempre no título da janela.
@@ -53,7 +53,7 @@ em uso está sempre no título da janela.
 O mesmo programa tem um comando para lotes grandes:
 
 ```bash
-CRL=~/Applications/"CRL 0.4.0rc8.app"/Contents
+CRL=~/Applications/"CRL 0.4.0rc9.app"/Contents
 "$CRL/MacOS/crl-md" convert PASTA_DOS_PDF --out PASTA_DE_SAIDA \
   --models "$CRL/Resources/python/recursos/modelos" --offline
 ```

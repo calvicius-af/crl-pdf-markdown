@@ -32,6 +32,7 @@ from zipfile import BadZipFile
 
 from . import utf8_output
 from .bte_schema import validar_registo
+from .caminhos import replace_file
 
 # Anfitriões públicos do Boletim do Trabalho e Emprego. O antigo bte.gep.msess.gov.pt
 # redireciona hoje para bte.dgcp.mtsss.gov.pt; ambos ficam permitidos.
@@ -494,7 +495,7 @@ def _escrever_atomico(destino: Path, dados: bytes) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
     temp = destino.with_suffix(destino.suffix + ".part")
     temp.write_bytes(dados)
-    os.replace(temp, destino)
+    replace_file(temp, destino)
 
 
 def descarregar_item(item: dict, destino_raiz: Path, registo: Registo, *, abridor=None) -> dict:

@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PREFIX = '\\\\?\\'
@@ -82,3 +83,22 @@ def open_with_system(path) -> Path:
     command = ['open', str(path)] if sys.platform == 'darwin' else ['xdg-open', str(path)]
     subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
     return path
+
+
+# Esperas entre tentativas: cerca de 6 s no total.
+REPLACE_WAITS = (.1, .2, .4, .8, 1.6, 3)
+
+
+def replace_file(temporary, target):
+    """`os.replace` que espera por um ficheiro preso por instantes.
+
+    No Windows, a sincronização, o antivírus ou um leitor podem segurar o
+    destino por momentos e a substituição falha com WinError 5 ou 32.
+    """
+    for wait in REPLACE_WAITS:
+        try:
+            os.replace(temporary, target)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(temporary, target)

@@ -1,6 +1,7 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc8 (10/12/2026), com as correções da janela de conferência
+Revisto para a versão 0.4.0rc9 (29/12/2026), com a lista de documentos por converter
+(ADR-0035), as correções da janela de conferência
 pedidas no teste da rc7 (spec #66), a reextração de páginas num documento já corrigido
 (ADR-0031), a pré-visualização do Markdown (ADR-0032) e o perfil documental pelos nomes
 `crl2026` (ADR-0033). Mantém a rotação de páginas do ADR-0025, os caminhos de auditoria
@@ -32,7 +33,10 @@ curtos do ADR-0026 e as variáveis MAXQDA do ADR-0024.
 4. Clique em **Construir Markdown** e aguarde. Docling pode demorar; não feche
    a janela durante a extração.
 5. Clique em **Abrir relatório do lote**. Comece pelos documentos «Bloqueado por
-   erros» e «Falhou». «Sem alertas automáticos» também exige a revisão prevista no método.
+   erros» e «Falhou». A secção «Documentos sem Markdown» diz o que ficou por
+   converter e porquê; a mesma lista está em `_auditoria/por_processar.csv`. Para os
+   completar, repita a conversão da mesma pasta, sem substituir as saídas: os
+   documentos já convertidos são reaproveitados. «Sem alertas automáticos» também exige a revisão prevista no método.
 6. Clique em **Conferir / aprovar…**. Abra PDF, Markdown e evidências. Registe
    o seu nome, o âmbito efetivamente conferido e a resolução dos avisos.
    Documentos bloqueados por erros não podem ser aprovados; a janela diz que ações os

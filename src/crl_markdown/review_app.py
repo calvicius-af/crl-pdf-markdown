@@ -110,7 +110,7 @@ class ReviewWindow:
         self.filter_boxes = {}
         for label, variable, choices in [
             ('Decisão', self.decision, DECISION_FILTER),
-            ('Estado', self.state, ['Todos', *(STATUS[k] for k in ('blocked', 'review', 'passed', 'falhou'))]),
+            ('Estado', self.state, ['Todos', *(STATUS[k] for k in ('blocked', 'review', 'passed', 'falhou', 'nao_processado'))]),
             ('Família', self.family, ['Todas', *self.family_values]),
             ('Problema', self.rule, ['Todas', *self.rule_values]),
         ]:
@@ -298,6 +298,11 @@ class ReviewWindow:
             self.status.set('Sem documentos para os filtros escolhidos.')
             return
         document = next(d for d in self.documents if d['relative_source'] == self.selected.get())
+        if 'quality_status' not in document and document.get('state') in {'falhou', 'nao_processado'}:
+            from .report import pending_reason
+            self.status.set(f"{STATUS[document['state']]}: sem Markdown. {pending_reason(document)} "
+                            'Volte a converter a mesma pasta, sem substituir as saídas existentes.')
+            return
         try:
             self.current = load_document(self.output, document)
             self.decision_head = review_head(self.output, document['relative_source'])

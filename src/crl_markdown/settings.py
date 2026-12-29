@@ -153,7 +153,10 @@ def dialog(parent, initial=None):
     def accept():
         nonlocal result
         try:
+            from .workspace import workspace_root
             values = {key: var.get().strip() for key, var in variables.items()}
+            if values["workspace"]:
+                values["workspace"] = str(workspace_root(values["workspace"]))
             save(values)
         except (ValueError, OSError) as error:
             messagebox.showerror("Não foi possível guardar as pastas", str(error), parent=window)

@@ -2,7 +2,7 @@
 
 1. Estado: proposto.
 2. Data: 29/12/2026.
-3. Revisto para a versão 0.4.0rc8.
+3. Revisto para a versão 0.4.0rc9.
 
 ## Contexto
 
@@ -24,7 +24,7 @@ O código já corria em macOS para desenvolvimento, mas sem instalador.
 4. O Python é o 3.13.9 do projeto python-build-standalone: é a versão mais recente
    com Tk 8.6 que não tem as regressões do 3.13.10. As versões seguintes trazem o
    Tk 9.0, com o qual a interface não foi ensaiada.
-5. O código da aplicação não muda. A organização interna do pacote segue a que
+5. O instalador não exige alterações ao código da aplicação. A organização interna do pacote segue a que
    `crl_markdown.desktop` e `crl_markdown.release_check` já esperam.
 6. A instalação só ocupa o nome final depois de o ensaio de conversão passar.
 
