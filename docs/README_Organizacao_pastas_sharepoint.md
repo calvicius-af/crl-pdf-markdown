@@ -184,7 +184,7 @@ Esta aplicação trabalha diretamente sobre a árvore do RNC: escolhe-se a pasta
 | `2_processamento/texto/` | Markdown por documento e `_auditoria/` com relatórios, correções e decisões | **Construir Markdown**, `crl-md convert --workspace …` |
 | `2_processamento/maxqda/` | XLSX de variáveis de documento, um por tipologia | nomeação, **Gerar variáveis MAXQDA (sem rede)**, `crl-md maxqda-variables` |
 | `3_analise/corpus_aprovado/` | entregas de Markdown aprovado, com `conformidade.md` | **Entregar aprovados…**, `crl-md deliver` |
-| `3_analise/comparacoes/` | uma pasta por revisão global, com os dois PDF e os ficheiros da comparação | **Comparar versões…** ou os comandos `crl-md …-comparisons` e `crl-md compare` |
+| `3_analise/comparacoes/` | uma pasta por convenção a comparar, com os dois PDF e os ficheiros da comparação | **Comparar versões…** ou os comandos `crl-md …-comparisons` e `crl-md compare` |
 
 A pasta de saída da conversão pode ficar fora do SharePoint, numa pasta local de caminho curto (ver 2.1). Sem pasta RNC, a aplicação aceita ainda as pastas antigas `data/raw/` e `results/`, por compatibilidade.
 

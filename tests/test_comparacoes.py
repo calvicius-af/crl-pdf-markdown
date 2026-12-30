@@ -40,7 +40,7 @@ def test_index_reference_is_described_and_partial_alteration_is_flagged():
     texto, aviso = comparacoes.descrever_referencias(
         "ACT-ALT.20220509.104/2022; ACT-ALT.20250408.144/2025")
     assert "ACT-ALT 144/2025, publicado a 08/04/2025" in texto
-    assert aviso.startswith("Alteração parcial")
+    assert aviso.startswith("Alteração: se não trouxer o texto consolidado")
     assert comparacoes.descrever_referencias("")[1].startswith("Índice sem referência")
 
 

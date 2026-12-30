@@ -1,8 +1,11 @@
-"""Comparar cada revisão global com a versão completa anterior da mesma convenção.
+"""Comparar as convenções do ano com a versão completa anterior da mesma convenção.
+
+Comparam-se as revisões globais e as alterações «/ texto consolidado»; as alterações
+«e texto consolidado» ficam de fora (`criterio`).
 
 Percurso (ADR-0028 e ADR-0038):
 
-1. `preparar` cria em `3_analise/comparacoes` uma pasta por revisão global, com o nome
+1. `preparar` cria em `3_analise/comparacoes` uma pasta por convenção a comparar, com o nome
    `crl2026` e o PDF atual, e associa as pastas que a equipa já tinha, sem lhes tocar;
 2. `converter` passa pela extração da aplicação as versões que ainda não passaram;
 3. `comparar_pasta` e `comparar_tudo` escrevem a tabela, o documento de leitura, o
@@ -42,12 +45,12 @@ ESCOLHA = "escolha.json"
 SUFIXO_EXCEL = "_comparacao.xlsx"          # até à 0.4.0rc11; conserva-se o que existir
 NOMEADOS = ESTADOS_COM_NOME
 CAMPOS_PENDENTES = (
-    "pasta", "estado", "versao_anterior_indice", "aviso_indice", "ficheiros_anteriores", "pasta_equipa",
+    "pasta", "criterio", "anotar", "estado", "versao_anterior_indice", "aviso_indice", "ficheiros_anteriores", "pasta_equipa",
     "textos_integrais", "comparacao", "num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo", "observacoes",
 )
 _RE_REFERENCIA = re.compile(r"([A-Z]+(?:-[A-Z]+)*)\s*\.\s*(\d{4})(\d{2})(\d{2})\s*\.\s*(\d+/\d{4})")
 ESTADOS = {
-    "por_nomear": "Revisão global ainda sem nome atribuído; corra primeiro a nomeação",
+    "por_nomear": "Convenção ainda sem nome atribuído; corra primeiro a nomeação",
     "a_criar": "Pasta a criar com o PDF atual",
     "sem_pdf_actual": "PDF atual não encontrado ou com conteúdo diferente do registo",
     "sem_anterior": "Falta descarregar a versão anterior para a pasta",
@@ -66,8 +69,19 @@ def _sem_acentos(texto: str) -> str:
                    if unicodedata.category(c) != "Mn").lower()
 
 
-def e_revisao_global(entrada: dict) -> bool:
-    return "revisao global" in re.sub(r"\s+", " ", _sem_acentos(entrada.get("titulo", "")))
+REVISAO_GLOBAL, BARRA_CONSOLIDADO, E_CONSOLIDADO = "Revisão global", "/ texto consolidado", "e texto consolidado"
+# A prática da coordenação do CRL (ADR-0038). `None`: não é objeto de comparação.
+ANOTAR = {REVISAO_GLOBAL: "o que mudou e o sentido da mudança", BARRA_CONSOLIDADO: "o que mudou", E_CONSOLIDADO: None}
+
+
+def criterio(entrada: dict) -> str:
+    """A expressão do título que decide se a convenção é comparada; vazio se não tiver nenhuma."""
+    titulo = re.sub(r"\s+", " ", _sem_acentos(entrada.get("titulo", "")))
+    if "revisao global" in titulo:
+        return REVISAO_GLOBAL
+    if re.search(r"/ ?texto consolidado", titulo):
+        return BARRA_CONSOLIDADO
+    return E_CONSOLIDADO if re.search(r"\be texto consolidado", titulo) else ""
 
 
 def referencias(altera: str) -> list[dict]:
@@ -88,7 +102,7 @@ def descrever_referencias(altera: str) -> tuple[str, str]:
                 else "Referência do índice não reconhecida; conferir à mão")
     texto = "; ".join(f"{r['tipo']} {r['documento']}, publicado a {r['data']} ({r['referencia']})"
                       for r in refs)
-    aviso = ("Alteração parcial: procurar o último texto completo anterior "
+    aviso = ("Alteração: se não trouxer o texto consolidado, procurar o último texto completo anterior "
              "(revisão global, texto consolidado ou convenção inicial)"
              if all(r["parcial"] for r in refs) else "")
     return texto, aviso
@@ -235,6 +249,7 @@ class Preparacao(list):
 
     def __init__(self, linhas=(), por_decidir=(), avisos=()):
         super().__init__(linhas)
+        self.fora = 0           # alterações «e texto consolidado», que não se comparam
         self.por_decidir, self.avisos = list(por_decidir), list(avisos)
 
 
@@ -260,8 +275,8 @@ def _associar(base: Path, por_documento: dict[tuple, list[dict]], nomes: set[str
             continue
         candidatas = por_documento.get((int(m[1]), int(m[2]), int(m[3])), [])
         if len(candidatas) != 1:
-            decidir("Nenhuma revisão global nomeada tem este número, BTE e ano" if not candidatas
-                    else "Mais de uma revisão global com este número, BTE e ano")
+            decidir("Nenhuma convenção a comparar tem este número, BTE e ano" if not candidatas
+                    else "Mais de uma convenção com este número, BTE e ano")
             continue
         linha = candidatas[0]
         if not _palavras(m[4] or "") & _palavras(f"{linha['pasta']} {linha['titulo']}"):
@@ -333,12 +348,21 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
     por_documento: dict[tuple, list[dict]] = {}
     for entrada in sorted(entradas.values(), key=lambda e: (e.get("ano", 0), e.get("num_bte") or 0,
                                                              e.get("id_dgert", ""))):
-        if (entrada.get("familia") or "convencao") != "convencao" or not e_revisao_global(entrada):
+        expressao = criterio(entrada)
+        if (entrada.get("familia") or "convencao") != "convencao":
+            continue
+        if not expressao:
+            if "texto consolidado" in _sem_acentos(entrada.get("titulo", "")):
+                linhas.avisos.append(f"{entrada.get('id_dgert')}: o título fala em texto consolidado sem «/» nem «e»; "
+                                     "decidir se é para comparar.")
+            continue
+        if ANOTAR[expressao] is None:
+            linhas.fora += 1
             continue
         nomeacao = entrada.get("nomeacao") or {}
         nome = nomeacao.get("nome") or nomeacao.get("doc_id") or ""
         referencia, aviso = descrever_referencias(entrada.get("altera", ""))
-        linha = {"pasta": nome, "versao_anterior_indice": referencia, "aviso_indice": aviso, "estado": "",
+        linha = {"pasta": nome, "criterio": expressao, "anotar": ANOTAR[expressao], "versao_anterior_indice": referencia, "aviso_indice": aviso, "estado": "",
                  **{c: entrada.get(c, "") for c in ("num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo")}}
         linha["observacoes"] = observacoes.get(_identidade(linha), "")
         linhas.append(linha)
@@ -403,7 +427,11 @@ def texto_resumo(linhas: list[dict], *, aplicar: bool) -> str:
     contagem: dict[str, int] = {}
     for linha in linhas:
         contagem[linha["estado"]] = contagem.get(linha["estado"], 0) + 1
-    partes = [f"{len(linhas)} revisões globais no registo."]
+    globais = sum(linha["criterio"] == REVISAO_GLOBAL for linha in linhas)
+    partes = [f"{len(linhas)} convenções a comparar: {globais} revisões globais e "
+              f"{len(linhas) - globais} «{BARRA_CONSOLIDADO}»."]
+    if getattr(linhas, "fora", 0):
+        partes.append(f"Fora da comparação: {linhas.fora} «{E_CONSOLIDADO}».")
     partes += [f"  {contagem[estado]:>3}  {descricao}" for estado, descricao in ESTADOS.items() if estado in contagem]
     associadas = [linha for linha in linhas if linha.get("pasta_equipa")]
     if associadas:

@@ -1,4 +1,4 @@
-"""Comparar uma revisão global com a versão anterior, pelos comandos reais (issue #82)."""
+"""Comparar uma convenção com a versão anterior, pelos comandos reais (issue #82)."""
 
 import csv
 import json
@@ -644,3 +644,35 @@ def test_as_notas_ficam_mesmo_gravadas_pelo_excel_e_antes_da_nomeacao(mesa):
     guardar()
     comando(mesa, "prepare-comparisons", "--aplicar")
     assert pendentes(mesa)[NOME]["observacoes"] == "Pedido à associação"
+
+
+def test_o_titulo_decide_que_convencoes_se_comparam(mesa, capsys):
+    """A prática da coordenação: revisões globais e «/ texto consolidado» sim, «e texto consolidado» não."""
+    nomes = [f"2026_02_P_C_{n:03d}_01900{n % 10}_ANIVEC-FESETE" for n in range(60, 66)]
+    mesa.atual(Convencao(NOVA))
+    for n, (nome, sufixo) in enumerate(zip(nomes, (
+            " - Alteração salarial e outras/texto consolidado.", " - Alteração salarial / texto consolidado.",
+            " - Alteração salarial e outras e texto consolidado.", " - Alteração salarial e outras.",
+            " - Revisão global e texto consolidado.", " - Texto consolidado."))):
+        mesa.atual(Convencao(NOVA, pagina=301 + n), nome, 60 + n, sufixo=sufixo)
+    assert comando(mesa, "prepare-comparisons", "--aplicar") == 0
+    saida = capsys.readouterr().out
+    assert "4 convenções a comparar: 2 revisões globais e 2 «/ texto consolidado»." in saida
+    assert "Fora da comparação: 1 «e texto consolidado»." in saida
+    assert "65/2026: o título fala em texto consolidado" in saida
+    linhas = pendentes(mesa)
+    assert {nome: (li["criterio"], li["anotar"]) for nome, li in linhas.items()} == {
+        NOME: ("Revisão global", "o que mudou e o sentido da mudança"),
+        nomes[0]: ("/ texto consolidado", "o que mudou"), nomes[1]: ("/ texto consolidado", "o que mudou"),
+        nomes[4]: ("Revisão global", "o que mudou e o sentido da mudança")}
+    assert not mesa.pasta(nomes[2]).exists() and mesa.pasta(nomes[0]).is_dir()
+
+
+def test_a_versao_anterior_com_alteracoes_e_consolidado_usa_so_o_texto_integral(mesa):
+    """«e texto consolidado» não se compara, mas serve de versão completa anterior."""
+    alteracoes = [CORPO[0], "Artigo 1.º", "A cláusula 2.ª passa a ter a seguinte redação.", "Texto consolidado"]
+    preparar_par(mesa, [*alteracoes, *ANTERIOR[1:]], NOVA)
+    comparar(mesa)
+    excluidos = resultado(mesa)["resultado"]["excluidos"]["anterior"]
+    assert any("passa a ter a seguinte" in x["texto"] for x in excluidos)
+    assert por_titulo(mesa)["Subsídio de refeição"]["Estado"] == "Alterada"

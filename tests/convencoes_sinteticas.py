@@ -65,12 +65,13 @@ class Mesa:
         self.conhecidos[sha256_ficheiro(caminho)] = convencao
         return caminho
 
-    def atual(self, convencao, nome=NOME, numero=41, titulo="Contrato coletivo entre a ACAP e o SINDEL"):
+    def atual(self, convencao, nome=NOME, numero=41, titulo="Contrato coletivo entre a ACAP e o SINDEL",
+              sufixo=" - Revisão global."):
         pdf = self.pdf(self.root / "1_fontes/irct/convencoes" / (nome + ".pdf"), convencao)
         bte = int(nome[5:7])
         self.entradas[f"2026/{bte}/{numero}"] = {
             "chave": f"2026/{bte}/{numero}", "ano": 2026, "num_bte": bte, "id_dgert": f"{numero}/2026", "tipo": "CCT",
-            "familia": "convencao", "cod_irct": "27204", "titulo": titulo + " - Revisão global.",
+            "familia": "convencao", "cod_irct": "27204", "titulo": titulo + sufixo,
             "altera": "CCT.20231229.511/2023",
             "nomeacao": {"estado": "nomeado", "nome": nome, "caminho": str(pdf), "sha256": sha256_ficheiro(pdf)}}
         Registo(self.root / "0_gestao/catalogo/registo_bte.jsonl", self.entradas).guardar()

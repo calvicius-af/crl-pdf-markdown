@@ -1,8 +1,9 @@
 # ADR-0028: Comparação com a versão completa anterior
 
 1. Estado: aceite; fase 1 implementada (PR #25). Alterado pelo
-   [ADR-0038](0038-comparar-versoes-na-aplicacao.md) nos pontos 3, 5, 6 e 7 da decisão e no
-   ponto 2 das consequências. O texto abaixo é o original.
+   [ADR-0038](0038-comparar-versoes-na-aplicacao.md) nos pontos 1, 3, 5, 6 e 7 da
+   decisão e no ponto 2 das consequências. O critério que decide que convenções se
+   comparam está agora no ADR-0038. O texto abaixo é o original.
 2. Data da decisão: 27/11/2026 (António Fula).
 3. Revisto para a versão 0.4.0rc12.
 4. Registado a 09/12/2026 (issue #46). Até aqui, esta decisão só estava no

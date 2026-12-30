@@ -1,6 +1,6 @@
 """Janela «Comparar versões»: o percurso completo, com as funções dos comandos.
 
-Mostra uma linha por revisão global e o passo em que está. O trabalho demorado corre na
+Mostra uma linha por convenção a comparar e o passo em que está. O trabalho demorado corre na
 operação da janela principal, que mostra o progresso, o registo e as falhas.
 """
 
@@ -12,12 +12,12 @@ from . import comparacoes
 from .extracoes import AREA
 
 EXPLICACAO = (
-    "Cada linha é uma revisão global do ano. Percurso: preparar as pastas, pôr em cada uma a versão completa "
+    "Cada linha é uma revisão global ou uma alteração «/ texto consolidado» do ano. Percurso: preparar as pastas, pôr em cada uma a versão completa "
     "anterior, converter o que falta, conferir, confirmar que os dois textos são integrais e comparar. "
     "Sem linhas selecionadas, converter, comparar e marcar aplicam-se a todas.")
-COLUNAS = (("pasta", "Convenção", 280, True), ("estado", "Situação", 330, True),
-           ("ficheiros_anteriores", "Versão anterior na pasta", 190, True),
-           ("versao_anterior_indice", "Documento a procurar (índice)", 220, True),
+COLUNAS = (("pasta", "Convenção", 280, True), ("criterio", "Critério", 145, False), ("estado", "Situação", 310, True),
+           ("ficheiros_anteriores", "Versão anterior na pasta", 175, True),
+           ("versao_anterior_indice", "A procurar, pelo índice", 190, True),
            ("textos_integrais", "Textos integrais", 110, False))
 
 
@@ -31,7 +31,7 @@ class ComparacoesWindow:
         self.linhas = []
         self.window = window = tk.Toplevel(parent)
         window.title("Comparar versões")
-        window.geometry("1200x600")
+        window.geometry("1300x600")
         window.minsize(940, 440)
         window.columnconfigure(0, weight=1)
         window.rowconfigure(1, weight=1)

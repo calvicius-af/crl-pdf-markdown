@@ -48,7 +48,7 @@ def main(argv=None):
     maxqda.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     preparation = commands.add_parser(
         "prepare-comparisons",
-        help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF atual, e associar as da equipa")
+        help="Criar em 3_analise/comparacoes uma pasta por convenção a comparar, com o PDF atual, e associar as da equipa")
     preparation.add_argument("--workspace", required=True, type=Path)
     preparation.add_argument("--registo", type=Path)
     preparation.add_argument("--aplicar", action="store_true",

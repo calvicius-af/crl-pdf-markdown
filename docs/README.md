@@ -34,7 +34,7 @@ defeitos do auditor e regista a reauditoria das 18 convenções selecionadas.
 | Saber porque foi tomada uma decisão                              | [Registos de decisão](adr/README.md)                                                                           |
 | Instalar sem internet e resolver falhas                          | [Instalação offline](operacao/instalacao-offline.md)                                                           |
 | Operar a aplicação sem depender do autor                         | [Guia de utilização e ajuda](operacao/guia-utilizacao.md)                                                      |
-| Comparar uma revisão global com a versão completa anterior       | [Comparações](operacao/comparacoes.md)                                                                         |
+| Comparar uma convenção com a versão completa anterior            | [Comparações](operacao/comparacoes.md)                                                                         |
 | Perceber e atualizar as siglas                                   | [Vocabulários](../vocabularios/README.md)                                                                      |
 | Consultar os resultados reais já medidos                         | [Validação](../VALIDACAO.md)                                                                                   |
 | Saber o estado atual e a ordem das melhorias                     | [SPEC-0001](../specs/0001-fecho-documental.md) e issues abertos                                                |

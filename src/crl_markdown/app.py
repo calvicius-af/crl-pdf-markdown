@@ -672,7 +672,7 @@ def main(argv=None):
         ("Entregar aprovados…", deliver_approved, "Cria uma entrega dos documentos já aprovados."),
         ("Reauditar lote (sem nova extração)", reaudit_batch, "Aplica os controlos atuais ao Markdown existente."),
         ("Comparar versões…", compare_versions,
-         "Compara cada revisão global com a versão completa anterior e prepara o resultado para o MAXQDA."),
+         "Compara as revisões globais e os textos «/ texto consolidado» com a versão completa anterior e prepara o resultado para o MAXQDA."),
     )
     tool_descriptions = []
     for index, (label, command, description) in enumerate(tools):

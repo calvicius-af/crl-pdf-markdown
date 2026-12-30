@@ -8,8 +8,8 @@ offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
 Num Mac com processador Apple, consulte
 [instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
-A versão **0.4.0rc12** compara cada revisão global com a versão completa anterior, na janela
-ou por comandos, e gera as marcas das cláusulas alteradas para o MAXQDA
+A versão **0.4.0rc12** compara as revisões globais e os textos «/ texto consolidado» com a versão
+completa anterior, na janela ou por comandos, e gera as marcas das cláusulas alteradas para o MAXQDA
 ([ADR-0038](docs/adr/0038-comparar-versoes-na-aplicacao.md)).
 A versão **0.4.0rc11** lê pelos traços do PDF as tabelas que o Docling baralha (deitadas,
 com células que ocupam várias linhas ou com o algarismo dos milhares noutra célula) e
@@ -110,7 +110,8 @@ e a [hierarquia Markdown](docs/operacao/hierarquia-markdown.md).
 O caminho antigo `data/`/`results/` continua disponível para compatibilidade;
 `--workspace` é o caminho recomendado para novos lotes.
 
-As revisões globais são comparadas com a versão completa anterior, cláusula a
+As revisões globais e as alterações «/ texto consolidado» são comparadas com a versão
+completa anterior, cláusula a
 cláusula e alínea a alínea, em **Comparar versões…**. A versão anterior passa pela mesma
 extração e pode ser conferida. Cada comparação produz uma tabela, um documento de leitura
 e um relatório técnico; as cláusulas alteradas podem ser marcadas no MAXQDA. Os comandos

@@ -5,8 +5,8 @@
    [especificação](https://github.com/calvicius-af/crl-pdf-markdown/issues/82).
 2. Data: 30/12/2026.
 3. Revisto para a versão 0.4.0rc12.
-4. Altera o [ADR-0028](0028-comparacao-com-a-versao-completa-anterior.md) nos pontos 3, 5,
-   6 e 7, e na consequência 2.
+4. Altera o [ADR-0028](0028-comparacao-com-a-versao-completa-anterior.md) nos pontos 1, 3,
+   5, 6 e 7, e na consequência 2.
 
 ## Contexto
 
@@ -54,6 +54,39 @@ bibliotecas Python impediram que corressem de forma estável.
     ou por validar, e só se nenhuma das versões mudou depois da comparação. A confirmação com uma exportação
     REFI-QDA do projeto é recomendada, não obrigatória. A aplicação nunca gera MQDA nem MQEX.
 14. Não há bibliotecas novas nem alterações à extração: os lotes já convertidos servem.
+
+## Que convenções se comparam, e o que se anota
+
+Prática do CRL, definida pela coordenação e transmitida por António Fula em 30/12/2026.
+Quem decide é a expressão no título do índice do BTE.
+
+| Expressão no título     | Compara-se com a última versão completa | O que se anota                        | Índice de 2026 (BTE 1 a 41) |
+| ----------------------- | --------------------------------------- | ------------------------------------- | --------------------------- |
+| «Revisão global»        | Sim                                     | O que mudou e o sentido da mudança    | 41                          |
+| «/ texto consolidado»   | Sim                                     | O que mudou                           | 12                          |
+| «e texto consolidado»   | Não                                     | As alterações, destacadas no início   | 33                          |
+
+Se o título tiver «Revisão global» e «texto consolidado», conta como revisão global. As
+alterações sem texto consolidado também não se comparam.
+
+**Na 0.4.0rc12.**
+
+1. A aplicação escolhe as convenções por este critério e mostra-o na janela e no
+   `pendentes.csv`, com o que há a anotar.
+2. As «e texto consolidado» são contadas à parte. Podem servir de versão completa anterior
+   de outra convenção; nesse caso, só se usa o seu texto consolidado.
+
+**Fica para depois.**
+
+1. **Sentido dos valores (subiu, desceu).** Pode ser calculado por regra quando só muda um
+   número e o resto do texto é igual. Exige ensaio com casos reais, sobretudo em tabelas.
+2. **Melhorou ou piorou.** É uma avaliação humana: um valor que sobe pode ser desfavorável,
+   como num período de trabalho. A aplicação não a deve propor. Falta decidir onde se
+   regista, por exemplo num código do MAXQDA.
+3. **Ignorar o texto consolidado nas «e texto consolidado».** Hoje, o Markdown destas
+   convenções contém a publicação inteira. Retirar essa parte muda a conversão, a
+   conferência e a contagem do que falta no texto, por isso precisa de uma decisão própria.
+   Até lá, a equipa ignora-a na análise.
 
 ## Diferenças face às regras das skills
 

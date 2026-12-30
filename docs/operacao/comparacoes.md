@@ -5,17 +5,33 @@ Revisto para a versão 0.4.0rc12 (30/12/2026). Decisões no
 [ADR-0038](../adr/0038-comparar-versoes-na-aplicacao.md); as fases seguintes estão no
 [issue #39](https://github.com/calvicius-af/crl-pdf-markdown/issues/39).
 
-Cada revisão global publicada no ano é comparada com a versão completa anterior da mesma
-convenção: cláusula a cláusula e, dentro de cada uma, número a número e alínea a alínea.
+As convenções do ano são comparadas com a versão completa anterior da mesma convenção: cláusula a cláusula e, dentro de cada uma, número a número e alínea a alínea.
 A comparação segue regras fixas, sem inteligência artificial. Diz o que mudou no texto; não
 interpreta efeitos jurídicos. O que as regras não decidem fica «Por validar».
 
 Antes de começar, faça a recolha e a nomeação do ano (**Recolher PDFs** e **Organizar
 PDFs**).
 
+## Que convenções se comparam
+
+É a prática do CRL, definida pela coordenação. Decide a expressão no título do índice.
+
+| Expressão no título     | Compara-se | O que a equipa anota                                                |
+| ----------------------- | ---------- | ------------------------------------------------------------------- |
+| «Revisão global»        | Sim        | O que mudou e o sentido: subiu, desceu, melhorou, piorou            |
+| «/ texto consolidado»   | Sim        | O que mudou                                                         |
+| «e texto consolidado»   | Não        | As alterações do início; o texto consolidado é ignorado na análise  |
+
+A aplicação escolhe as convenções por este critério e indica o que mudou. **O sentido da
+mudança é anotado por pessoas:** a aplicação não o calcula.
+
+Nas convenções «e texto consolidado», o Markdown contém a publicação inteira. Na análise,
+use só a parte antes do texto consolidado. Essas convenções podem servir de versão
+anterior de outra; nesse caso, a comparação usa só o texto consolidado.
+
 ## Na janela
 
-Clique em **Comparar versões…**. A janela tem uma linha por revisão global, com a situação
+Clique em **Comparar versões…**. A janela tem uma linha por convenção a comparar, com o critério, a situação
 e o que falta. Selecione uma ou mais linhas, ou nenhuma para trabalhar com todas.
 
 1. **Preparar pastas…** mostra primeiro o que vai fazer e só avança com a sua confirmação.
@@ -40,8 +56,8 @@ Enquanto não houver índices BTE dos anos anteriores, a versão anterior é des
 mão. A janela e a coluna `versao_anterior_indice` do `pendentes.csv` dizem que documento a
 revisão altera. Por exemplo, `ACT 484/2024, publicado a 08/11/2024`.
 
-Quando o aviso diz «Alteração parcial», esse documento só tem as cláusulas alteradas.
-Procure, para trás, o último texto completo: revisão global, alteração com texto
+Quando o aviso diz «Alteração», veja se esse documento traz o texto consolidado. Se trouxer,
+serve. Se só tiver as cláusulas alteradas, procure, para trás, o último texto completo: revisão global, alteração com texto
 consolidado ou convenção inicial.
 
 Ponha o PDF na pasta da convenção, com qualquer nome. Se puser mais de um, a aplicação não
@@ -152,7 +168,7 @@ O subcódigo «Validada pela equipa» fica sempre vazio: é preenchido por pesso
 | Estado                     | Significado                                                |
 | -------------------------- | ---------------------------------------------------------- |
 | `a_criar`                  | A pasta ainda não foi criada                               |
-| `por_nomear`               | A revisão global ainda não tem nome; corra a nomeação      |
+| `por_nomear`               | A convenção ainda não tem nome; corra a nomeação            |
 | `sem_pdf_actual`           | O PDF atual falta ou tem conteúdo diferente do registo     |
 | `sem_anterior`             | Falta a versão anterior na pasta                           |
 | `anterior_igual_ao_actual` | O PDF posto como anterior é o próprio documento atual      |
