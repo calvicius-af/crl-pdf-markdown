@@ -83,10 +83,11 @@ def _same_page(document, number, page):
 def _reread(page, grid, item):
     """Releitura pela grelha, só se for segura e disser algo diferente do Docling."""
     from .document import table_rows
-    from .releitura import _plain, acceptable, doubts, read_grid, trimmed
+    from .releitura import _plain, acceptable, doubts, read_grid, rejoin, trimmed
 
     previous = trimmed(table_rows(item))
     reading = read_grid(page, grid)
+    reading['rows'] = rejoin(reading['rows'], previous)
     if not acceptable(reading, previous):
         return None
     rows = [['\n'.join(cell) for cell in row] for row in reading['rows']]
@@ -128,7 +129,7 @@ def recover_tables(pdf, document, source=None):
                 for gap in recovered['unassigned']:
                     rows.append([gap['text']] + [''] * (len(rows[0]) - 1))
                 result[item.self_ref] = {**recovered, 'page': prov.page_no,
-                    'bbox': list(grid.bbox), 'source_shape': [item.data.num_rows, item.data.num_cols],
+                    'bbox': list(grid.bbox), 'page_height': float(page.height), 'source_shape': [item.data.num_rows, item.data.num_cols],
                     'repaired_shape': [len(rows), len(rows[0])], 'engine': 'pdfplumber_drawn_grid',
                     'character_conservation': True}
     return result

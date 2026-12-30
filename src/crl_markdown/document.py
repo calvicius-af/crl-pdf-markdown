@@ -204,9 +204,31 @@ def is_bte_margin_picture(item, document):
     return True
 
 
+def _inside_reread(item, repairs):
+    """Texto que a tabela relida já contém: a grelha desenhada era maior do que a do Docling."""
+    from .releitura import _plain
+
+    if len(item.prov) != 1:
+        return None
+    prov = item.prov[0]
+    value = _plain(html.unescape(original_text(item)))
+    for node, repair in (repairs or {}).items():
+        if not value or not repair.get('verified') or repair['page'] != prov.page_no:
+            continue
+        x0, top, x1, bottom = repair['bbox']
+        box = prov.bbox.to_top_left_origin(repair['page_height'])
+        if not (x0 <= (box.l + box.r) / 2 <= x1 and top <= (box.t + box.b) / 2 <= bottom):
+            continue
+        if any(value in _plain(part) for part in [*(c for row in repair['rows'] for c in row), repair['note']]):
+            return node
+    return None
+
+
 def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=(), table_repairs=None,
             fractions=None) -> Prepared:
     from docling_core.types.doc import PictureItem, TableItem, TextItem
+
+    from .releitura import UNEVEN, uneven_rows
 
     findings = []
     ordered = docling_rules._itens_ordenados(document)
@@ -258,6 +280,11 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                         f"Página {repair['page']}: {len(repair['unassigned'])} carácter(es) fora "
                         'das células reconhecidas, conservados em linha separada. '
                         'Atribuir a célula correta antes de aprovar.', 'error', **item_location(item)))
+            uneven = [] if repair and repair.get('verified') else uneven_rows(rows)
+            if uneven:
+                findings.append(Finding('TABLE_ROW_VALUES', 0,
+                    f'Tabela {len(table_data) + 1}, linha {uneven[0] + 1}: {UNEVEN}. Conferir no PDF.',
+                    'warning', **item_location(item)))
             if not rows or not any(cell for row in rows for cell in row):
                 findings.append(Finding("TABLE_EMPTY", 0, "Tabela Docling sem conteúdo.", "error", **item_location(item)))
                 continue
@@ -297,6 +324,11 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                     )
                 )
         elif isinstance(item, TextItem):
+            table = _inside_reread(item, table_repairs)
+            if table:
+                transformations.append({'stage': 'texto_dentro_da_tabela_relida', 'node': item.self_ref,
+                                        'table': table, 'before': original_text(item), 'after': ''})
+                continue
             if item.self_ref in fractions['placed']:
                 for index, piece in enumerate(fractions['placed'][item.self_ref]):
                     if isinstance(piece, tuple):

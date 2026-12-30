@@ -27,16 +27,26 @@ reconstrução que já existia só se aplicava a tabelas com mais de 8 colunas.
    1. todas as letras do PDF dentro da moldura ficam na releitura;
    2. nenhuma letra lida pelo Docling se perde;
    3. não há algarismos fora das células;
-   4. numa tabela direita, não há menos linhas nem colunas, nem células que juntem o que o
-      Docling tinha em linhas diferentes.
+   4. numa tabela direita, não há menos linhas, nem células que juntem o que o Docling tinha
+      em linhas diferentes. Pode haver menos colunas se as linhas forem as mesmas: é uma
+      coluna que o Docling inventou.
+
+   A quarta condição não se aplica quando o próprio Docling juntou vários valores numa célula
+   e tem um só noutra da mesma linha: a grelha é então a melhor prova.
 3. Uma tabela substituída dá só uma informação. Passa a aviso se a própria grelha levantar
-   dúvidas: dois valores numa célula, valores sem designação ou vários níveis juntos.
+   dúvidas: vários valores numa célula, valores sem qualquer designação ou vários níveis
+   juntos. Uma tabela não relida com vários valores numa célula para um só noutra dá aviso.
 4. Uma nota escrita dentro da moldura e fora das células sai num parágrafo depois da tabela.
 5. Uma fração com traço escreve-se «(numerador) / (denominador)», numa linha própria. Só
    substitui texto que tenha exatamente os mesmos sinais. Se não houver correspondência, ou
    se um termo estiver incompleto, o texto não muda e há um aviso.
 6. Uma fórmula que no PDF já está numa só linha deixa de dar aviso.
-7. As letras com menos de 2 pontos de largura só contam como repetidas a menos de meio ponto.
+7. Uma letra só conta como repetida se outra igual a cobrir em pelo menos 30 % da área.
+8. Duas linhas seguidas sem colunas em comum (o rótulo numa, o valor na outra) juntam-se se o
+   Docling as tiver juntas, célula a célula. O cabeçalho pode vir partido em três.
+9. Um texto do Docling que está dentro da grelha, e que a tabela relida já contém, não se
+   repete em parágrafo.
+10. As letras a 180 graus leem-se direitas.
 
 ## Alternativas
 

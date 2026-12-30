@@ -1,7 +1,7 @@
 """Completude e sanidade, medidas sobre o conteúdo do Markdown final."""
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import nullcontext
 from dataclasses import fields
 from pathlib import Path
@@ -70,8 +70,20 @@ class _PorIdentidade(list):
         return self._posicao[id(item)]
 
 
+def _cobre(other, char):
+    """Uma letra repetida fica por cima da outra em pelo menos 30 % da área."""
+    width = min(other["x1"], char["x1"]) - max(other["x0"], char["x0"])
+    height = min(other["bottom"], char["bottom"]) - max(other["top"], char["top"])
+    area = (char["x1"] - char["x0"]) * (char["bottom"] - char["top"])
+    return area <= 0 or (width > 0 and height > 0 and width * height >= .3 * area)
+
+
 def dedupe_chars(page):
-    """`page.dedupe_chars()` com o mesmo resultado, em tempo quase linear."""
+    """`page.dedupe_chars()` em tempo quase linear, sem apagar letras que não estão sobrepostas.
+
+    O pdfplumber agrupa posições próximas em cadeia: em texto deitado ou muito pequeno, duas
+    letras iguais seguidas («rr», «III») contavam como uma repetida.
+    """
     from pdfplumber.page import FilteredPage
     from pdfplumber.utils import dedupe_chars as dedupe
 
@@ -80,13 +92,15 @@ def dedupe_chars(page):
     chars = page.chars
     kept = dedupe(_PorIdentidade(chars))
     if len(kept) < len(chars):
-        # Em corpo pequeno um «I» tem menos de 1 ponto: a tolerância normal lia «III» como «I».
-        narrow = [c for c in chars if c["x1"] - c["x0"] < 2 and c["bottom"] - c["top"] < 6]
-        if narrow:
-            narrow_ids = {id(c) for c in narrow}
-            keep = {id(c) for c in kept if id(c) not in narrow_ids}
-            keep |= {id(c) for c in dedupe(_PorIdentidade(narrow), tolerance=.5)}
-            kept = [c for c in chars if id(c) in keep]
+        kept_ids = {id(c) for c in kept}
+        places = defaultdict(list)
+        for char in kept:
+            places[char["text"]].append(char)
+        for char in chars:
+            if id(char) not in kept_ids and not any(_cobre(other, char) for other in places[char["text"]]):
+                kept_ids.add(id(char))
+                places[char["text"]].append(char)
+        kept = [c for c in chars if id(c) in kept_ids]
     filtrada._objects["char"] = kept
     return filtrada
 

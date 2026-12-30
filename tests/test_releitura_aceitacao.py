@@ -14,7 +14,14 @@ from docling_core.types.doc import (
 
 from crl_markdown.audit import dedupe_chars
 from crl_markdown.document import prepare
-from crl_markdown.releitura import doubts, fractions, place_fractions
+from crl_markdown.releitura import (
+    acceptable,
+    doubts,
+    fractions,
+    place_fractions,
+    rejoin,
+    uneven_rows,
+)
 from crl_markdown.table_repair import recover_fractions, recover_tables
 from tests.pdf_sintetico import escrever_pdf, grelha
 
@@ -138,6 +145,15 @@ def test_letras_estreitas_em_corpo_pequeno_nao_sao_repeticoes(tmp_path):
     ([['Nível', 'A'], ['I', '1 000,00'], ['', '900,00']], 'há valores numa linha sem designação'),
     ([['', 'A'], ['Nível 1 Nível 2', '1 000,00']], 'há vários níveis na mesma célula'),
     ([['Nível', 'A'], ['I', '1 000,00'], ['', 'Subtotal 900,00']], ''),
+    # Uma linha com outro rótulo não é uma linha sem designação (ITA, CARRISTUR, CNIS).
+    ([['', 'Categoria', 'A'], ['Embalador', '1.ª', '1 024,50'], ['', '2.ª', '1 000,50']], ''),
+    ([['', '', 'Nível 0'], ['Condutor', 'A-0', '1 196,37 €'], ['', 'A-1', '1 221,90 €']], ''),
+    ([['', 'Nível', 'Valor'], ['', '4', '1 042,02 €']], ''),
+    # Rótulos em escada (SCML): todos na linha do primeiro valor.
+    ([['', '', '', ''], ['Nível 1', 'Nível 2 e 3', '4', '1 042,02 €']], 'há vários níveis na mesma linha'),
+    ([['', '', ''], ['Escalões', 'Nível 0', 'Nível 1'], ['A', '900,00', '950,00']], ''),
+    ([['Categoria', 'Ingresso', '2026'], ['TMA', '1 671,53', '3 254,75 3 071,54']],
+     'há vários valores numa célula para um só noutra da mesma linha'),
 ])
 def test_duvidas_sobre_a_propria_grelha(rows, esperado):
     assert doubts(rows) == esperado
@@ -222,3 +238,92 @@ def test_fracao_por_colocar_da_aviso(tmp_path):
     prepared = prepare(document, 'x', fractions={'placed': {}, 'single': set(),
                                                  'unplaced': [{'page': 1, 'text': '(RM × 12) / 52'}]})
     assert [(f.rule, f.severity) for f in prepared.findings if f.rule == 'FORMULA'] == [('FORMULA', 'warning')]
+
+
+def _leitura(rows):
+    return {'rows': [[[c] if c else [] for c in row] for row in rows], 'conserved': True, 'loose': '', 'direction': ''}
+
+
+def test_coluna_inventada_pelo_docling_sai(tmp_path):
+    """ANCIPA-SETAAB: a categoria do nível 8 estava no 9 e parte do nível 7 numa coluna a mais."""
+    desenho = grelha(50, 500, [30, 170, 80], [25, 35, 25]) + [
+        (55, 567, 'Nível'), (85, 567, 'Categoria'), (255, 567, 'Valor'),
+        (55, 545, '8'), (85, 545, 'Cozinheiro'), (85, 530, 'Vendedor'), (255, 545, '963,00'),
+        (55, 508, '9'), (85, 508, 'Conferente'), (255, 508, '945,00')]
+    lido = [['Nível', 'Categoria', '', 'Valor'], ['8', 'Cozinheiro', '', '963,00'],
+            ['9', 'Vendedor Conferente', '', '945,00']]
+    lido[0][2], lido[0][1] = 'Categoria', ''
+    _, prepared, linhas = _tabela(tmp_path, desenho, lido, (50, 500, 330, 585))
+    assert linhas == [['Nível', 'Categoria', 'Valor'], ['8', 'Cozinheiro Vendedor', '963,00'],
+                      ['9', 'Conferente', '945,00']]
+
+
+def test_valores_ja_juntos_pelo_docling_nao_impedem_a_releitura():
+    """RENA-SITAVA: o valor de ingresso das outras categorias estava na linha «TMA OOV»."""
+    lido = [['', 'Categoria', 'Ingresso', '2026'], ['Linha', 'TMA', '1 671,53 1 398,67', '3 254,75'],
+            ['', 'TTAE', '', '2 931,40'], ['', 'MOT', '1 135,83', '1 515,21'], ['', 'ASG', '', '1 119,95']]
+    certo = _leitura([['', 'Categoria', 'Ingresso', '2026'], ['Linha', 'TMA', '1 671,53', '3 254,75'],
+                      ['', 'TTAE', '1 398,67', '2 931,40'], ['', 'MOT ASG', '1 135,83', '1 515,21 1 119,95']])
+    assert uneven_rows(lido) == [1] and acceptable(certo, lido)
+    assert not acceptable(certo, [r[:2] + [r[2].replace(' 1 398,67', ''), r[3]] for r in lido] + [['1 398,67']])
+
+
+def test_valores_juntos_sem_releitura_dao_aviso():
+    document = _documento([['Categoria', 'Ingresso', '2026'], ['TMA', '1 671,53 1 398,67', '3 254,75'],
+                           ['TC', 'de 900,00 € a 950,00 €', '980,00']], (50, 500, 250, 575))
+    avisos = [f for f in prepare(document, 'x').findings if f.rule == 'TABLE_ROW_VALUES']
+    assert [(f.severity, 'linha 2' in f.message) for f in avisos] == [('warning', True)]
+
+
+def test_linhas_partidas_por_tracos_desencontrados_voltam_a_juntar_se():
+    def linhas(rows):
+        return _leitura(rows)['rows']
+    # APFS-STTEPS: a célula do valor começa abaixo da do rótulo.
+    assert rejoin(linhas([['Nível', 'Valor'], ['V', ''], ['', '1 150,00']]), [['Nível', 'Valor'], ['V', '1 150,00']]) == \
+        linhas([['Nível', 'Valor'], ['V', '1 150,00']])
+    # INATEL: cabeçalho em três faixas de cor.
+    assert rejoin(linhas([['GRUPO', '', ''], ['', 'FUNÇÕES', 'ACESSO'], ['PROFISSIONAL', '', ''], ['A', 'b', 'c']]),
+                  [['GRUPO PROFISSIONAL', 'FUNÇÕES', 'ACESSO'], ['A', 'b', 'c']]) == \
+        [[['GRUPO', 'PROFISSIONAL'], ['FUNÇÕES'], ['ACESSO']], [['A'], ['b'], ['c']]]
+    # Sem o Docling a confirmar, ou com colunas em comum, nada se junta.
+    certo = linhas([['01', 'Chefe', '900,00'], ['', 'Adjunto', '800,00']])
+    assert rejoin(certo, [['01', 'Chefe Adjunto', '900,00 800,00']]) == certo
+
+
+def test_texto_que_a_grelha_ja_contem_nao_se_repete(tmp_path):
+    """VIAPORTO: a última linha ficava fora da tabela do Docling e saía também em parágrafo."""
+    desenho = grelha(50, 500, [100, 100], [20, 60, 60]) + [
+        (55, 625, 'Nível'), (155, 625, 'Valor'), (55, 560, '6 1'), (90, 560, 'A'), (155, 560, '900,00'),
+        (55, 507, 'Aumento de 2 %')]
+    pdf = escrever_pdf(tmp_path / 't.pdf', [desenho])
+    document = _documento([['Nível', 'Valor'], ['6', '1 A 900,00']], (50, 519, 250, 640))
+    document.add_text(label=DocItemLabel.TEXT, text='Aumento de 2 %', prov=_prov(55, 505, 125, 517))
+    document.add_text(label=DocItemLabel.TEXT, text='Aumento de 2 %', prov=_prov(55, 400, 125, 412))
+    prepared = prepare(document, 'x', table_repairs=recover_tables(pdf, document))
+    assert prepared.reread and prepared.markdown.count('Aumento de 2 %') == 2  # a célula e o parágrafo de baixo
+    assert [t['node'] for t in prepared.transformations if t['stage'] == 'texto_dentro_da_tabela_relida'] == ['#/texts/0']
+
+
+def test_rotulo_de_pernas_para_o_ar_le_se_direito(tmp_path):
+    """MOVIJOVEM: o pdfplumber dá estas letras como direitas e lia «etnegirid arierraC»."""
+    desenho = grelha(50, 500, [120, 100], [25, 25]) + [
+        (55, 533, 'Categoria'), (175, 533, 'Valor'), (160, 517, 'Carreira dirigente', 'virado'), (175, 508, '900,00')]
+    _, _, linhas = _tabela(tmp_path, desenho, [['Categoria', 'Valor'], ['etnegirid arierraC', '900,00']],
+                           (50, 500, 270, 550))
+    assert linhas == [['Categoria', 'Valor'], ['Carreira dirigente', '900,00']]
+
+
+def test_letras_iguais_seguidas_em_texto_deitado_nao_sao_repeticoes(tmp_path):
+    """AGERE: o «r» de outra linha fazia a ponte entre os dois de «ferramentaria»."""
+    def letra(top, x0=283.0):
+        return {'text': 'r', 'x0': x0, 'x1': x0 + 7, 'top': top, 'bottom': top + 2.33, 'upright': False,
+                'fontname': 'F', 'size': 7, 'object_type': 'char', 'doctop': top}
+    from types import SimpleNamespace
+    chars = [letra(124.78), letra(122.45), letra(124.0, 350), letra(123.2, 420), letra(122.45, 283.3)]
+    page = SimpleNamespace(objects={'char': chars}, chars=chars)
+    import crl_markdown.audit as audit
+    juntas = [c for i, c in enumerate(chars) if i not in (1, 4)]
+    from unittest.mock import patch
+    with patch('pdfplumber.utils.dedupe_chars', lambda _: juntas), \
+            patch('pdfplumber.page.FilteredPage', lambda *_: SimpleNamespace(_objects=None)):
+        assert audit.dedupe_chars(page)._objects['char'] == chars[:4]

@@ -11,6 +11,8 @@ from collections import Counter
 
 EDGE = 2.5  # traços a menos desta distância são o mesmo
 AMOUNT = re.compile(r'(?<![\d.,])\d{1,3}(?:[ .\u00a0]?\d{3})*,\d{2}(?!\d)')
+RANGE = re.compile(rf'{AMOUNT.pattern}\s*€?\s+a\s+{AMOUNT.pattern}')
+UNEVEN = 'há vários valores numa célula para um só noutra da mesma linha'
 
 
 # ---------------------------------------------------------------- tabelas
@@ -26,11 +28,13 @@ def _merge(values):
 
 
 def _direction(chars):
-    """'' direito; 'sobe' lê-se de baixo para cima; 'desce', de cima para baixo."""
+    """'' direito; 'sobe' lê-se de baixo para cima; 'desce', de cima para baixo; 'virado', a 180 graus."""
     chars = [c for c in chars if c['text'].strip()]
     lying = [c for c in chars if not c['upright']]
     if len(lying) * 2 <= len(chars):
-        return ''
+        # O pdfplumber dá como direitas as letras de pernas para o ar.
+        upside_down = sum(c['upright'] and c['matrix'][0] < 0 for c in chars)
+        return 'virado' if upside_down * 2 > len(chars) else ''
     return 'sobe' if sum(c['matrix'][1] > 0 for c in lying) * 2 >= len(lying) else 'desce'
 
 
@@ -40,6 +44,8 @@ def _turn(box, direction, width, height):
         return height - y1, x0, height - y0, x1
     if direction == 'desce':
         return y0, width - x1, y1, width - x0
+    if direction == 'virado':
+        return width - x1, height - y1, width - x0, height - y0
     return box
 
 
@@ -178,6 +184,43 @@ def _stacks(rows, previous):
                and len(set().union(*(where[_plain(x)] for x in cell))) > 1 for row in rows for cell in row)
 
 
+def _uneven(row):
+    """Vários valores numa célula para um só noutra da mesma linha; «de X a Y» conta como um."""
+    counts = {min(2, len(AMOUNT.findall(RANGE.sub('0,00', cell)))) for cell in row}
+    return {1, 2} <= counts
+
+
+def uneven_rows(rows):
+    return [index for index, row in enumerate(rows) if _uneven(row)]
+
+
+def rejoin(rows, previous):
+    """Junta linhas que um traço desencontrado partiu, se o Docling as tiver juntas, célula a célula.
+
+    Só quando duas linhas seguidas não têm colunas em comum: uma traz o rótulo e a outra o valor.
+    O cabeçalho pode vir em três, por causa das faixas de cor.
+    """
+    known = {tuple(_plain(value) for value in row) for row in previous}
+
+    def apart(a, b):
+        return not any(x and y for x, y in zip(a, b, strict=True))
+    result, index = [], 0
+    while index < len(rows):
+        for size in ((3, 2) if index == 0 else (2,)):
+            group = rows[index:index + size]
+            if len(group) < size or not any(apart(a, b) for a, b in zip(group, group[1:], strict=False)):
+                continue
+            joined = [[line for row in group for line in row[j]] for j in range(len(group[0]))]
+            if tuple(_plain(''.join(cell)) for cell in joined) in known:
+                result.append(joined)
+                index += size
+                break
+        else:
+            result.append(rows[index])
+            index += 1
+    return result
+
+
 def acceptable(reading, previous):
     """A releitura é segura face ao que o Docling leu? `previous` já sem linhas e colunas vazias."""
     rows = reading['rows']
@@ -188,8 +231,12 @@ def acceptable(reading, previous):
         return False
     if reading['direction']:
         return len(rows) >= 2 and len(rows[0]) >= 2
-    return (not _stacks(rows, previous) and len(rows) >= len(previous)
-            and len(rows[0]) >= max(map(len, previous), default=0))
+    if uneven_rows(previous):  # o Docling já juntou valores de linhas diferentes: a grelha é melhor prova
+        return len(rows) >= 2 and len(rows[0]) >= 2
+    if _stacks(rows, previous) or len(rows) < len(previous):
+        return False
+    # Com as mesmas linhas, uma coluna a menos é uma coluna que o Docling inventou.
+    return len(rows) == len(previous) or len(rows[0]) >= max(map(len, previous), default=0)
 
 
 def doubts(rows):
@@ -198,9 +245,14 @@ def doubts(rows):
     amounts = [[len(AMOUNT.findall(cell)) for cell in row] for row in body]
     if any(sum(count > 1 for count in row) > 1 for row in amounts):
         return 'há dois valores na mesma célula'
-    if any(not row[0].strip() and any(counts) and not re.search(r'[^\W\d_]{2}', ' '.join(row))
+    if uneven_rows(body):
+        return UNEVEN
+    if any(any(counts) and not re.sub(r'[\s€]', '', AMOUNT.sub('', '\n'.join(row)))
            for row, counts in zip(body, amounts, strict=True)):
         return 'há valores numa linha sem designação'
+    if any(any(counts) and sum(bool(re.match(r'N[ií]vel \d', cell)) for cell in row) > 1
+           for row, counts in zip(body, amounts, strict=True)):
+        return 'há vários níveis na mesma linha'
     if any(len(re.findall(r'\bN[ií]vel\b', cell)) > 1 for row in rows for cell in row):
         return 'há vários níveis na mesma célula'
     return ''
