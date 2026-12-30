@@ -1,6 +1,6 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc10 (30/12/2026), com a lista de documentos por converter
+Revisto para a versão 0.4.0rc11 (30/12/2026), com a lista de documentos por converter
 (ADR-0035), as correções da janela de conferência
 pedidas no teste da rc7 (spec #66), a reextração de páginas num documento já corrigido
 (ADR-0031), a pré-visualização do Markdown (ADR-0032) e o perfil documental pelos nomes

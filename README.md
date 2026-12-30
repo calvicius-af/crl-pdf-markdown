@@ -1,6 +1,6 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc10 (30/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc11 (30/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
@@ -8,6 +8,11 @@ offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
 Num Mac com processador Apple, consulte
 [instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
+A versão **0.4.0rc11** lê pelos traços do PDF as tabelas que o Docling baralha (deitadas,
+com células que ocupam várias linhas ou com o algarismo dos milhares noutra célula) e
+escreve as frações com «/» ([ADR-0037](docs/adr/0037-reler-tabelas-e-fracoes-no-pdf.md)).
+No Windows, espera também pelas pastas presas ao criar uma entrega
+([ADR-0035](docs/adr/0035-ficheiro-preso-nao-interrompe-o-lote.md)).
 A versão **0.4.0rc10** corrige o que se viu ao conferir 411 documentos no Mac: recupera
 fórmulas e títulos que o Docling deixava de fora, conserva as leituras de OCR anteriores,
 mostra as tabelas numa grelha e explica como aprovar um documento com alertas
@@ -114,7 +119,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc10**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc11**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.

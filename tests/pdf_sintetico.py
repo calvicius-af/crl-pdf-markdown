@@ -56,6 +56,10 @@ def _conteudo(linhas: list[tuple]) -> bytes:
             partes.append(b'/F1 4 Tf 1 0 0 1 %.1f %.1f Tm (' % (x, y) + _escapar(texto)
                           + b') Tj /F1 10 Tf')
             continue
+        if modo and modo[0] == 'minusculo':
+            partes.append(b'/F1 3 Tf 1 0 0 1 %.1f %.1f Tm (' % (x, y) + _escapar(texto)
+                          + b') Tj /F1 10 Tf')
+            continue
         if modo and modo[0] == "times":
             partes.append(b"/F2 10 Tf 1 0 0 1 %.1f %.1f Tm (" % (x, y) + _escapar(texto)
                           + b") Tj /F1 10 Tf")

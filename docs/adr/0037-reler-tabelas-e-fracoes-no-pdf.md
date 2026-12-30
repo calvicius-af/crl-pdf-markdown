@@ -1,0 +1,58 @@
+# ADR-0037: Reler tabelas e frações no PDF
+
+1. Estado: proposto.
+2. Data: 30/12/2026.
+3. Revisto para a versão 0.4.0rc11.
+
+## Contexto
+
+Conferiram-se no PDF os 65 documentos bloqueados de um lote de 411. O texto quase nunca
+faltava: estava no sítio errado. Repetiam-se cinco padrões.
+
+1. Tabelas deitadas, com linhas e colunas trocadas.
+2. Rótulos que ocupam várias linhas, postos na linha errada ou perdidos.
+3. O algarismo dos milhares na célula ao lado («1» e «163,87»).
+4. Frações sem o traço, muitas sem alerta, porque o Docling as marca como texto normal.
+5. «Nível III» lido «Nível I»: em corpo muito pequeno, a remoção de letras repetidas
+   apagava letras verdadeiras. Também não havia alerta.
+
+O PDF tem a informação que falta: os traços das células e o traço da fração. A
+reconstrução que já existia só se aplicava a tabelas com mais de 8 colunas.
+
+## Decisão
+
+1. Cada tabela do Docling que coincide com uma única grelha desenhada é relida por ela
+   (`releitura.read_grid`). A direção do texto decide se a tabela está deitada.
+2. A releitura só substitui a do Docling se todas as condições se cumprirem:
+   1. todas as letras do PDF dentro da moldura ficam na releitura;
+   2. nenhuma letra lida pelo Docling se perde;
+   3. não há algarismos fora das células;
+   4. numa tabela direita, não há menos linhas nem colunas, nem células que juntem o que o
+      Docling tinha em linhas diferentes.
+3. Uma tabela substituída dá só uma informação. Passa a aviso se a própria grelha levantar
+   dúvidas: dois valores numa célula, valores sem designação ou vários níveis juntos.
+4. Uma nota escrita dentro da moldura e fora das células sai num parágrafo depois da tabela.
+5. Uma fração com traço escreve-se «(numerador) / (denominador)», numa linha própria. Só
+   substitui texto que tenha exatamente os mesmos sinais. Se não houver correspondência, ou
+   se um termo estiver incompleto, o texto não muda e há um aviso.
+6. Uma fórmula que no PDF já está numa só linha deixa de dar aviso.
+7. As letras com menos de 2 pontos de largura só contam como repetidas a menos de meio ponto.
+
+## Alternativas
+
+1. Reler só as tabelas com alerta: deixava de fora a maior parte das que mudam, incluindo
+   as de documentos sem alertas.
+2. Trocar o modelo de tabelas do Docling: mudava também as tabelas que estão certas.
+
+## Consequências
+
+1. O Markdown de vários documentos muda, incluindo alguns já aprovados. «Reauditar lote»
+   indica-os como «por repetir» (ADR-0036). A impressão digital da conversão muda.
+2. Ficam por resolver as tabelas em imagem (precisam de OCR), as que não têm traços e as que
+   têm traços a menos. Uma tabela em escada pode ficar com os rótulos na linha errada.
+3. A leitura de uma tabela pela grelha não substitui a conferência humana.
+
+## Aplicação
+
+`releitura.py`, `table_repair.py`, `document.py`, `pipeline.py`, `audit.py`, `policies.py`;
+`tests/test_releitura_aceitacao.py`.

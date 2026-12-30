@@ -1,6 +1,6 @@
 # Aplicabilidade das verificações de auditoria
 
-Revisto para a versão 0.4.0rc10 (política 2026-12-30.1).
+Revisto para a versão 0.4.0rc11 (política 2026-12-30.1).
 
 O recurso `perfis_auditoria.json` define uma política versionada. O catálogo RNC
 fornece família, operação e âmbito; o nome canónico é o fallback explícito quando

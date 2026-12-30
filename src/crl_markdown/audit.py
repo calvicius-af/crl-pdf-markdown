@@ -77,7 +77,17 @@ def dedupe_chars(page):
 
     filtrada = FilteredPage(page, lambda x: True)
     filtrada._objects = dict(page.objects)
-    filtrada._objects["char"] = dedupe(_PorIdentidade(page.chars))
+    chars = page.chars
+    kept = dedupe(_PorIdentidade(chars))
+    if len(kept) < len(chars):
+        # Em corpo pequeno um «I» tem menos de 1 ponto: a tolerância normal lia «III» como «I».
+        narrow = [c for c in chars if c["x1"] - c["x0"] < 2 and c["bottom"] - c["top"] < 6]
+        if narrow:
+            narrow_ids = {id(c) for c in narrow}
+            keep = {id(c) for c in kept if id(c) not in narrow_ids}
+            keep |= {id(c) for c in dedupe(_PorIdentidade(narrow), tolerance=.5)}
+            kept = [c for c in chars if id(c) in keep]
+    filtrada._objects["char"] = kept
     return filtrada
 
 
@@ -261,7 +271,7 @@ def text_of_pages(document, pages) -> str:
 
 
 def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
-              docling_document=None, plumber_document=None, ocr_pages=(), formulas=()):
+              docling_document=None, plumber_document=None, ocr_pages=(), formulas=(), reread=()):
     try:
         aberto = abrir_pdf(pdf, plumber_document)
     except Exception:
@@ -277,7 +287,7 @@ def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, refere
             counts = None
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables,
                           reference=reference, shared_document=document, numeric_counts=counts,
-                          docling_document=docling_document, ocr_pages=ocr_pages, formulas=formulas)
+                          docling_document=docling_document, ocr_pages=ocr_pages, formulas=formulas, reread=reread)
 
 
 def _audit_pdf(
@@ -293,6 +303,7 @@ def _audit_pdf(
     docling_document=None,
     ocr_pages=(),
     formulas=(),
+    reread=(),
 ):
     try:
         pages, blind_pages = reference if reference is not None else completude.ler_referencia(pdf)
@@ -398,7 +409,7 @@ def _audit_pdf(
         image_pages = auditoria.paginas_com_imagem(pdf, document=shared_document)
         if shared_document is not None and docling_document is not None:
             from .table_repair import verify_cell_positions
-            findings.extend(verify_cell_positions(shared_document, docling_document))
+            findings.extend(verify_cell_positions(shared_document, docling_document, reread))
         for message in auditoria.divergencias(table_count, exported_tables):
             findings.append(Finding("TABLE_AUDIT", 0, message))
         if table_count and not exported_tables:

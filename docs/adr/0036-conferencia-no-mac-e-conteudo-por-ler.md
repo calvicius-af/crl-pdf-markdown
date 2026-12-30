@@ -2,7 +2,7 @@
 
 1. Estado: proposto; pedido de correção do António a 30/12/2026, por confirmar no ensaio.
 2. Data: 30/12/2026.
-3. Revisto para a versão 0.4.0rc10.
+3. Revisto para a versão 0.4.0rc11.
 4. Completa os ADR [0025](0025-rodar-paginas-tabelas-deitadas.md),
    [0031](0031-reextrair-documento-com-correcao-ativa.md) e
    [0032](0032-pre-visualizacao-do-markdown-por-omissao.md).

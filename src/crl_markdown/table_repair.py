@@ -60,35 +60,67 @@ def recover_grid(page, table):
     return {'rows': expanded, 'unassigned': gaps}
 
 
-def recover_tables(pdf, document):
-    """Só substituir uma grelha densa defeituosa por linhas/colunas verificadas."""
-    import pdfplumber
+def _match(item, prov, page, grids):
+    """A única grelha desenhada que coincide com a tabela do Docling, se houver."""
+    box = prov.bbox.to_top_left_origin(page.height)
+    candidates = []
+    for grid in grids:
+        x0, y0, x1, y1 = grid.bbox
+        overlap = max(0, min(x1, box.r) - max(x0, box.l)) * max(0, min(y1, box.b) - max(y0, box.t))
+        union = (x1-x0)*(y1-y0) + (box.r-box.l)*(box.b-box.t) - overlap
+        if union > 0 and overlap / union > .8:
+            candidates.append(grid)
+    return candidates[0] if len(candidates) == 1 else None
 
-    from .audit import dedupe_chars
+
+def _same_page(document, number, page):
+    """Uma página relida depois de rodada tem outra geometria: não se compara."""
+    known = document.pages.get(number)
+    return known is None or known.size is None or (
+        abs(known.size.width - float(page.width)) < 2 and abs(known.size.height - float(page.height)) < 2)
+
+
+def _reread(page, grid, item):
+    """Releitura pela grelha, só se for segura e disser algo diferente do Docling."""
+    from .document import table_rows
+    from .releitura import _plain, acceptable, doubts, read_grid, trimmed
+
+    previous = trimmed(table_rows(item))
+    reading = read_grid(page, grid)
+    if not acceptable(reading, previous):
+        return None
+    rows = [['\n'.join(cell) for cell in row] for row in reading['rows']]
+    if [[_plain(v) for v in row] for row in rows] == [[_plain(v) for v in row] for row in previous]:
+        return None
+    return {'rows': rows, 'unassigned': [], 'note': reading['loose'], 'verified': True,
+            'direction': reading['direction'], 'doubt': doubts(rows)}
+
+
+def recover_tables(pdf, document, source=None):
+    """Substitui as tabelas que o Docling leu de forma diferente da grelha desenhada (ADR-0037)."""
+    from .audit import abrir_pdf, dedupe_chars
 
     result = {}
-    dense = [t for t in document.tables if t.data.num_cols > 8 and len(t.prov) == 1]
-    if not dense:
+    tables = [t for t in document.tables if len(t.prov) == 1]
+    if not tables:
         return result
-    with pdfplumber.open(pdf) as source:
+    with abrir_pdf(pdf, source) as source:
         pages = {}
-        for item in dense:
+        for item in tables:
             prov = item.prov[0]
+            if not 0 < prov.page_no <= len(source.pages):
+                continue
             if prov.page_no not in pages:
                 page = dedupe_chars(source.pages[prov.page_no - 1])
-                pages[prov.page_no] = page, page.find_tables()
-            page, tables = pages[prov.page_no]
-            box = prov.bbox.to_top_left_origin(page.height)
-            candidates = []
-            for table in tables:
-                x0, y0, x1, y1 = table.bbox
-                intersection = max(0, min(x1, box.r) - max(x0, box.l)) * max(0, min(y1, box.b) - max(y0, box.t))
-                union = (x1-x0)*(y1-y0) + (box.r-box.l)*(box.b-box.t) - intersection
-                if union > 0 and intersection / union > .8 and len(table.rows) > item.data.num_rows + 2:
-                    candidates.append(table)
-            if len(candidates) != 1:
+                pages[prov.page_no] = (page, page.find_tables()
+                                       if _same_page(document, prov.page_no, page) else [])
+            page, grids = pages[prov.page_no]
+            grid = _match(item, prov, page, grids)
+            if grid is None:
                 continue
-            recovered = recover_grid(page, candidates[0])
+            recovered = _reread(page, grid, item)
+            if recovered is None and item.data.num_cols > 8 and len(grid.rows) > item.data.num_rows + 2:
+                recovered = recover_grid(page, grid)
             if recovered:
                 rows = recovered['rows']
                 # O conteúdo fora da grelha é conservado em linha separada,
@@ -96,18 +128,58 @@ def recover_tables(pdf, document):
                 for gap in recovered['unassigned']:
                     rows.append([gap['text']] + [''] * (len(rows[0]) - 1))
                 result[item.self_ref] = {**recovered, 'page': prov.page_no,
-                    'bbox': list(candidates[0].bbox), 'source_shape': [item.data.num_rows, item.data.num_cols],
+                    'bbox': list(grid.bbox), 'source_shape': [item.data.num_rows, item.data.num_cols],
                     'repaired_shape': [len(rows), len(rows[0])], 'engine': 'pdfplumber_drawn_grid',
                     'character_conservation': True}
     return result
 
 
-def verify_cell_positions(pdf_document, document):
+def recover_fractions(pdf, document, source=None):
+    """Frações com traço, por página: `{'placed', 'single', 'unplaced'}` por texto do Docling."""
+    from .audit import abrir_pdf, dedupe_chars
+    from .document import is_formula, original_text
+    from .releitura import fractions, place_fractions
+
+    by_page = {}
+    for item in document.texts:
+        if len(item.prov) == 1:
+            by_page.setdefault(item.prov[0].page_no, []).append(item)
+    result = {'placed': {}, 'single': set(), 'unplaced': []}
+    hint = re.compile(r'[×÷=]|\d\s?x\s?\d|\sx\s')
+    chosen = [n for n, items in by_page.items()
+              if any(is_formula(i) or hint.search(original_text(i)) for i in items)]
+    if not chosen:
+        return result
+    with abrir_pdf(pdf, source) as source:
+        for number in sorted(chosen):
+            if not 0 < number <= len(source.pages):
+                continue
+            page = dedupe_chars(source.pages[number - 1])
+            if not _same_page(document, number, page):
+                continue
+            found = fractions(page, [t.bbox for t in page.find_tables()])
+            items = []
+            for item in by_page[number]:
+                box = item.prov[0].bbox.to_top_left_origin(page.height)
+                items.append((item.self_ref, original_text(item), box.t, box.b))
+                if is_formula(item) and not any(f['box'][1] < box.b and f['box'][3] > box.t for f in found):
+                    middles = [(w['top'] + w['bottom']) / 2 for w in page.crop(
+                        (max(0, box.l - 1), max(0, box.t - 1), min(page.width, box.r + 1),
+                         min(page.height, box.b + 1)), strict=False).extract_words()]
+                    if middles and max(middles) - min(middles) < 3.5:
+                        result['single'].add(item.self_ref)
+            placed, unplaced = place_fractions(items, found)
+            result['placed'].update(placed)
+            result['unplaced'] += [{'page': number, 'text': f['text'] or f['source']} for f in unplaced]
+    return result
+
+
+def verify_cell_positions(pdf_document, document, skip=()):
     """Verificar a associação geométrica quando as duas grelhas são comparáveis."""
     findings = []
     extracted = {}
     for table in document.tables:
-        if len(table.prov) != 1:
+        if len(table.prov) != 1 or table.self_ref in skip:  # já lida pela própria grelha
             continue
         prov = table.prov[0]
         page = pdf_document.pages[prov.page_no - 1]

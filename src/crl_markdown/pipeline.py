@@ -288,13 +288,17 @@ def convert_pdf(
         if plumber_referencia is not None:
             plumber_referencia.close()  # já não serve; não fica em memória até ao fim
     try:
-        from .table_repair import recover_tables
+        from .table_repair import recover_fractions, recover_tables
         try:
-            table_repairs = recover_tables(pdf, result.document)
+            table_repairs = recover_tables(pdf, result.document, plumber_auditoria)
         except Exception:
             table_repairs = {}  # Conservar a extração e os seus bloqueios se não houver prova auxiliar.
+        try:
+            fractions = recover_fractions(pdf, result.document, plumber_auditoria)
+        except Exception:
+            fractions = None
         prepared = prepare(result.document, doc_id, subtype=subtype, reference_words=reference_words,
-                           table_repairs=table_repairs)
+                           table_repairs=table_repairs, fractions=fractions)
         markdown = prepared.markdown
         if markdown_override is not None:
             from .quality import normalize
@@ -333,6 +337,7 @@ def convert_pdf(
             plumber_document=plumber_auditoria,
             ocr_pages=pages_read_by_ocr(getattr(converter, 'extraction_options', None)),
             formulas=list(prepared.formulas.values()),
+            reread=prepared.reread,
         )
     finally:
         if plumber_auditoria is not None:

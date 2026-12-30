@@ -1,6 +1,6 @@
 # Registos de decisão (ADR)
 
-Revisto para a versão 0.4.0rc10 (30/12/2026).
+Revisto para a versão 0.4.0rc11 (30/12/2026).
 
 As decisões de desenho e de domínio deste repositório ficam registadas aqui, com o
 contexto necessário para as perceber mais tarde. A numeração própria começa em 0023 para
@@ -29,6 +29,7 @@ com uma nota de estado no início; os restantes ficam no
 | [0034](0034-aplicacao-macos.md)                          | Aplicação macOS autónoma, alternativa à estação Windows  | Proposto 29/12/2026              |
 | [0035](0035-ficheiro-preso-nao-interrompe-o-lote.md)     | Um ficheiro preso não interrompe o lote                  | Aceite 29/12/2026                |
 | [0036](0036-conferencia-no-mac-e-conteudo-por-ler.md)    | Conferência no Mac e conteúdo por ler                    | Proposto 30/12/2026              |
+| [0037](0037-reler-tabelas-e-fracoes-no-pdf.md)           | Reler tabelas e frações no PDF                           | Proposto 30/12/2026              |
 
 A SPEC-0004 do `crl-app-cct`, que acompanha o ADR-0022, está em
 [specs](../../specs/0004-esquema-de-nomes-comum-as-tres-familias.md).
