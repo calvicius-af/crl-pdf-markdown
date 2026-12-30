@@ -17,6 +17,8 @@ def main(argv=None):
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--installed", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    from .janelas import bind_system_commands, separate_windows
+    separate_windows()
     root = tk.Tk()
     from . import __version__, settings
     from .progress import OperationProgress, ProgressReporter, duration
@@ -233,6 +235,7 @@ def main(argv=None):
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", close)
+    bind_system_commands(root, close)
 
     def open_report():
         if report_path:

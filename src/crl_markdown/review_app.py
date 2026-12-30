@@ -1106,6 +1106,8 @@ class CorrectionEditor:
         self.search_term.trace_add('write', lambda *_: setattr(self, '_match', -1))
         editor.bind('<Control-f>', lambda _e: search_entry.focus_set())
         editor.bind('<Control-F>', lambda _e: search_entry.focus_set())
+        if editor.tk.call('tk', 'windowingsystem') == 'aqua':
+            editor.bind('<Command-f>', lambda _e: search_entry.focus_set())
         line = int((finding or {}).get('line') or 0)
         if line:
             self.mark_line(line)

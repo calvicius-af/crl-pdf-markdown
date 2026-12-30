@@ -82,3 +82,28 @@ def test_filtro_familia_mostra_so_o_tipo_escolhido(reviewed_output):  # noqa: F8
         assert list(view.choices['values']) == [manifesto['documents'][1]['relative_source']]
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_fechar_a_janela_ativa_por_teclado_nao_fecha_a_aplicacao(damaged_output):  # noqa: F811
+    from types import SimpleNamespace
+
+    from crl_markdown.janelas import bind_system_commands, close_front_window
+    root = tk_root()
+    pedidos = []
+    try:
+        bind_system_commands(root, lambda: pedidos.append('sair'), aqua=True)
+        view = ReviewWindow(root, damaged_output)
+        view.reviewer.set('Pessoa de ensaio')
+        view.edit_revision()
+        root.update()
+        editor = next(iter(view.editors.values()))[0]
+        close_front_window(SimpleNamespace(widget=editor.correction.text))
+        root.update()
+        assert not editor.winfo_exists()
+        assert view.window.winfo_exists() and not pedidos
+        assert close_front_window(SimpleNamespace(widget=root)) is None and root.winfo_exists()
+        root.tk.call('::tk::mac::Quit')  # Cmd+Q passa pelas perguntas de fecho
+        assert pedidos == ['sair']
+    finally:
+        root.destroy()
