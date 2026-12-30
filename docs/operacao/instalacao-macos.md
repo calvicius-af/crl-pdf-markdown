@@ -82,7 +82,8 @@ No Terminal, `bash "Instalar CRL VERSAO.command"` aceita:
 ## Estado
 
 É uma versão candidata. A verificação automática instala a aplicação num Mac do
-GitHub e percorre conversão, revisão, OCR, correção, aprovação e entrega com PDF
-sintéticos (workflow **Instalador macOS**). A importação no MAXQDA e a conferência
+GitHub, converte o PDF de teste e abre a janela (workflow **Instalador macOS**). O
+percurso completo, com revisão, aprovação e entrega de PDF sintéticos, ainda não chega
+ao fim nesse Mac: é interrompido pelo limite de tempo, com causa por apurar. A importação no MAXQDA e a conferência
 com documentos reais continuam no
 [issue #37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
