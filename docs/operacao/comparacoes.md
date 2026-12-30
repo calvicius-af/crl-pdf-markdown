@@ -168,7 +168,7 @@ O subcódigo «Validada pela equipa» fica sempre vazio: é preenchido por pesso
 | Estado                     | Significado                                                |
 | -------------------------- | ---------------------------------------------------------- |
 | `a_criar`                  | A pasta ainda não foi criada                               |
-| `por_nomear`               | A convenção ainda não tem nome; corra a nomeação            |
+| `por_nomear`               | A convenção ainda não tem nome; corra a nomeação           |
 | `sem_pdf_actual`           | O PDF atual falta ou tem conteúdo diferente do registo     |
 | `sem_anterior`             | Falta a versão anterior na pasta                           |
 | `anterior_igual_ao_actual` | O PDF posto como anterior é o próprio documento atual      |
