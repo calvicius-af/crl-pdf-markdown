@@ -129,6 +129,32 @@ def is_formula(item) -> bool:
             and not STRUCTURAL.match(text))
 
 
+def _lost_marker(item) -> bool:
+    """O PDF tem a alínea ou o número antes do texto, e o Docling só o guardou no original."""
+    marker = (getattr(item, "marker", "") or "").strip()
+    original = html.unescape(getattr(item, "orig", "") or "").strip()
+    return (bool(re.fullmatch(r"\d+\s*[-–—.)]|[A-Za-zà-ú][.)]|[ivxlIVXL]+\)", marker))
+            and original.startswith(marker)
+            and original[len(marker):].strip() == html.unescape(item.text or "").strip())
+
+
+HEADING_AS_HEADER = re.compile(r'^["«“(.…)\s]*(?:ANEXO\b.{0,60}|(?:Deve|Onde se) l[eê](?:r-se)?:?)$')
+
+
+def headings_as_headers(document, ordered):
+    """Títulos que o Docling tomou por cabeçalho: repostos no início da sua página."""
+    first, found = {}, {}
+    for item in ordered:
+        if getattr(item, 'prov', None):
+            first.setdefault(item.prov[0].page_no, item.self_ref)
+    present = {id(item) for item in ordered}
+    for item in document.texts:
+        if (getattr(item.label, 'value', '') == 'page_header' and len(item.prov) == 1 and id(item) not in present
+                and item.prov[0].page_no in first and HEADING_AS_HEADER.match(item.text.strip())):
+            found.setdefault(first[item.prov[0].page_no], []).append(item)
+    return found
+
+
 def item_text(item, findings, reference_words=(), content=None) -> str | None:
     from docling_core.types.doc import ListItem
 
@@ -152,7 +178,10 @@ def item_text(item, findings, reference_words=(), content=None) -> str | None:
     if isinstance(item, ListItem):
         # O Docling pode acrescentar uma bala por cima de um marcador original.
         cleaned = re.sub(r"^[-•]\s+(?=\d+(?:\s*[-–—.)]|[A-ZÀ-Ú])|[a-zà-ú]\))", "", cleaned)
-        if docling_rules.RE_NUMERO_COLADO_LISTA.match(cleaned):
+        if _lost_marker(item) and content is None:
+            # «2.º ciclo» ou «d) e e)» parecem já ter marcador, mas a alínea ficou só no original.
+            cleaned = item.marker.strip() + " " + cleaned
+        elif docling_rules.RE_NUMERO_COLADO_LISTA.match(cleaned):
             cleaned = docling_rules.RE_NUMERO_COLADO_LISTA.sub(r"\1- ", cleaned)
         elif not (docling_rules.RE_MARCADOR_PROPRIO.match(cleaned)
                   or re.match(r"^\d+\s+a\s+\d+\s*[-–—.)]", cleaned)):
@@ -245,7 +274,12 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
         formula_data[key] = value
         formulas[node if node not in formulas else f'{node}#{len(formula_data)}'] = value
         stream.extend([rules.MARCA_TABELA_INI, key, rules.MARCA_TABELA_FIM])
+    headers = headings_as_headers(document, ordered)
     for item in ordered:
+        for header in headers.get(item.self_ref, ()):
+            stream.append(header.text.strip())
+            transformations.append({'stage': 'titulo_lido_como_cabecalho', 'node': header.self_ref,
+                                    'before': '', 'after': header.text.strip()})
         if isinstance(item, PictureItem):
             if is_bte_margin_picture(item, document):
                 continue
@@ -256,6 +290,14 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                                     node=item.self_ref, bbox=box))
         elif isinstance(item, TableItem):
             repair = (table_repairs or {}).get(item.self_ref)
+            if repair and repair.get('as_text'):
+                stream.extend(row[0] for row in repair['rows'])
+                transformations.append({'stage': 'clausulas_lidas_como_tabela', 'node': item.self_ref,
+                                        'page': repair['page']})
+                findings.append(Finding('TABLE_AS_TEXT', 0,
+                    f"Página {repair['page']}: cláusulas sem conteúdo, que não são uma tabela, escritas como texto.",
+                    'info', **item_location(item)))
+                continue
             rows = repair['rows'] if repair else table_rows(item, findings, reference_words)
             if repair:
                 if repair.get('verified'):

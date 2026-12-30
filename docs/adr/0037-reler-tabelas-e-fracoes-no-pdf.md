@@ -47,6 +47,13 @@ reconstrução que já existia só se aplicava a tabelas com mais de 8 colunas.
 9. Um texto do Docling que está dentro da grelha, e que a tabela relida já contém, não se
    repete em parágrafo.
 10. As letras a 180 graus leem-se direitas.
+11. Uma tabela sem traços, com uma coluna que só diz «(Eliminada.)», «(Revogada.)» ou
+    «(Inalterada.)», é um conjunto de cláusulas: escreve-se como texto, pela ordem do PDF.
+12. A alínea ou o número que o Docling separou do texto do item volta sempre a ele. Antes,
+    «2.º ciclo» parecia já ter número próprio e a alínea «b)» perdia-se sem aviso.
+13. O hífen invisível (U+00AD) no meio de uma palavra sai do texto.
+14. «ANEXO …», «Deve ler-se:» e «Onde se lê:», quando o Docling os toma por cabeçalho,
+    voltam ao início da sua página.
 
 ## Alternativas
 

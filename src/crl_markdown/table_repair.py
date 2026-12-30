@@ -73,6 +73,32 @@ def _match(item, prov, page, grids):
     return candidates[0] if len(candidates) == 1 else None
 
 
+STUB = re.compile(r'[(\[]\s*(?:eliminad|revogad|inalterad)[ao]s?\s*\.?\s*[)\]]\s*\.?', re.IGNORECASE)
+
+
+def _clauses(page, item):
+    """Cláusulas eliminadas que o Docling leu como tabela: as linhas do PDF, ou None.
+
+    Só sem qualquer traço na caixa e com uma coluna que só diz «(Eliminada.)», «(Revogada.)»
+    ou «(Inalterada.)». Uma tabela de cláusulas com valores não tem essa coluna.
+    """
+    from .document import table_rows
+    from .releitura import _letters
+
+    rows = table_rows(item)
+    columns = [[value.strip() for value in column if value.strip()] for column in zip(*rows, strict=True)]
+    if len(columns) < 2 or not any(c and all(STUB.fullmatch(value) for value in c) for c in columns):
+        return None
+    box = item.prov[0].bbox.to_top_left_origin(page.height)
+    if any(s['x0'] < box.r and s['x1'] > box.l and s['top'] < box.b and s['bottom'] > box.t
+           for s in [*page.lines, *page.rects, *page.curves]):
+        return None
+    area = page.crop((max(0, box.l - 1), max(0, box.t - 1), min(page.width, box.r + 1),
+                      min(page.height, box.b + 1)), strict=False)
+    lines = [line.strip() for line in (area.extract_text(x_tolerance=1.5) or '').splitlines() if line.strip()]
+    return lines if _letters(lines) == _letters(v for row in rows for v in row) else None
+
+
 def _same_page(document, number, page):
     """Uma página relida depois de rodada tem outra geometria: não se compara."""
     known = document.pages.get(number)
@@ -118,6 +144,9 @@ def recover_tables(pdf, document, source=None):
             page, grids = pages[prov.page_no]
             grid = _match(item, prov, page, grids)
             if grid is None:
+                lines = _clauses(page, item) if _same_page(document, prov.page_no, page) else None
+                if lines:
+                    result[item.self_ref] = {'rows': [[line] for line in lines], 'as_text': True, 'page': prov.page_no}
                 continue
             recovered = _reread(page, grid, item)
             if recovered is None and item.data.num_cols > 8 and len(grid.rows) > item.data.num_rows + 2:

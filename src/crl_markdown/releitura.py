@@ -293,7 +293,7 @@ def fractions(page, avoid=()):
     result = []
     for bar in [*page.lines, *page.rects]:
         y, a, b = (bar['top'] + bar['bottom']) / 2, bar['x0'], bar['x1']
-        if bar['bottom'] - bar['top'] > 1.2 or not 8 <= b - a <= 260:
+        if bar['bottom'] - bar['top'] > 1.2 or not 8 <= b - a <= 420:
             continue
         if any(t[0] - 2 <= (a + b) / 2 <= t[2] + 2 and t[1] - 2 <= y <= t[3] + 2 for t in avoid):
             continue

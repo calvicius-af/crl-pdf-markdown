@@ -327,3 +327,71 @@ def test_letras_iguais_seguidas_em_texto_deitado_nao_sao_repeticoes(tmp_path):
     with patch('pdfplumber.utils.dedupe_chars', lambda _: juntas), \
             patch('pdfplumber.page.FilteredPage', lambda *_: SimpleNamespace(_objects=None)):
         assert audit.dedupe_chars(page)._objects['char'] == chars[:4]
+
+
+def _clausulas(tmp_path, linhas, tracos=()):
+    pdf = escrever_pdf(tmp_path / 't.pdf', [[
+        (250, 660, 'Cláusula 17.ª'), (255, 648, 'Aprendizagem'), (90, 636, '(Eliminada.)'),
+        (250, 624, 'Cláusula 18.ª'), (240, 612, 'Pré-oficiais'), (90, 600, '(Eliminada.)'), *tracos]])
+    document = _documento(linhas, (85, 595, 345, 672))
+    repairs = recover_tables(pdf, document)
+    return repairs, prepare(document, 'x', table_repairs=repairs)
+
+
+def test_clausulas_eliminadas_nao_sao_uma_tabela(tmp_path):
+    """STCP: as cláusulas 17.ª a 20.ª ficavam sem título, dentro de uma tabela."""
+    lido = [['(Eliminada.)', 'Cláusula 17.ª Aprendizagem Cláusula 18.ª'], ['(Eliminada.)', 'Pré-oficiais']]
+    _, prepared = _clausulas(tmp_path, lido)
+    assert '|' not in prepared.markdown
+    titulos = [linha for linha in prepared.markdown.splitlines() if linha.startswith('#')]
+    assert [t.lstrip('# ')[:13] for t in titulos if 'Cláusula' in t] == ['Cláusula 17.ª', 'Cláusula 18.ª']
+    assert {f.rule: f.severity for f in prepared.findings}['TABLE_AS_TEXT'] == 'info'
+
+
+def test_tabela_de_clausulas_com_valores_ou_tracos_continua_tabela(tmp_path):
+    valores = [['Cláusula 17.ª Aprendizagem', '(Eliminada.)'], ['Cláusula 18.ª Pré-oficiais', '25,00']]
+    assert _clausulas(tmp_path, valores)[0] == {}
+    lido = [['(Eliminada.)', 'Cláusula 17.ª Aprendizagem Cláusula 18.ª'], ['(Eliminada.)', 'Pré-oficiais']]
+    assert _clausulas(tmp_path, lido, [('traco', 85, 630, 345, 630)])[0] == {}
+
+
+@pytest.mark.parametrize('marca, texto', [
+    ('b)', '2.º ciclo do ensino básico'), ('c)', 'd) e e) (Mantém-se.)'), ('C)', 'Motorista de pesados.'),
+    ('a.', 'Até 20 dias consecutivos')])
+def test_alinea_guardada_so_no_original_nao_se_perde(marca, texto):
+    document = _documento()
+    grupo = document.add_list_group()
+    document.add_list_item(text=texto, orig=f'{marca} {texto}', marker=marca, enumerated=True, parent=grupo,
+                           prov=_prov(70, 600, 300, 612))
+    # Um texto que já traz a marca não a repete.
+    document.add_list_item(text=f'{marca} Outro', orig=f'{marca} Outro', marker=marca, enumerated=True, parent=grupo,
+                           prov=_prov(70, 580, 300, 592))
+    markdown = prepare(document, 'x').markdown.replace('\\', '')
+    assert f'{marca} {texto}' in markdown and f'{marca} Outro' in markdown
+    assert markdown.count(marca) == 2
+
+
+def test_hifen_invisivel_sai_do_meio_das_palavras():
+    document = _documento()
+    document.add_text(label=DocItemLabel.TEXT, text='A flo\xadricultura e o de\xad terminado grupo.', prov=_prov(70, 600, 300, 612))
+    assert 'A floricultura e o determinado grupo.' in prepare(document, 'x').markdown
+
+
+def test_titulo_tomado_por_cabecalho_volta_ao_inicio_da_pagina():
+    from docling_core.types.doc import ContentLayer
+    document = _documento()
+    document.add_text(label=DocItemLabel.TEXT, text='Texto da página.', prov=_prov(70, 600, 300, 612))
+    for texto in ('Deve ler-se:', 'ANEXO II', 'Boletim do Trabalho e Emprego'):
+        document.add_text(label=DocItemLabel.PAGE_HEADER, text=texto, prov=_prov(70, 700, 300, 712),
+                          content_layer=ContentLayer.FURNITURE)
+    markdown = prepare(document, 'x').markdown
+    assert markdown.index('Deve ler-se:') < markdown.index('ANEXO II') < markdown.index('Texto da página.')
+    assert 'Boletim' not in markdown
+
+
+def test_traco_de_fracao_a_toda_a_largura():
+    """BRISA-SETACCOP: o traço tem 308 pontos e a fórmula saía sem divisão nem aviso."""
+    pagina = _Pagina((93.5, 254, 401.9, 254), [
+        ('Remuneração', 200, 242, 260, 252), ('×', 263, 242, 269, 252), ('12', 272, 242, 282, 252),
+        ('Período', 205, 257, 240, 267), ('×', 243, 257, 249, 267), ('52', 252, 257, 262, 267)])
+    assert [f['text'] for f in fractions(pagina)] == ['(Remuneração × 12) / (Período × 52)']
