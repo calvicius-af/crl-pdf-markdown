@@ -1,0 +1,83 @@
+# ADR-0038: Comparar versões de uma convenção na aplicação
+
+1. Estado: proposto. António Fula aceitou os pontos 1 a 4 em 29/12/2026 e pediu o
+   desenvolvimento em 30/12/2026, depois de ler os restantes na
+   [especificação](https://github.com/calvicius-af/crl-pdf-markdown/issues/82).
+2. Data: 30/12/2026.
+3. Revisto para a versão 0.4.0rc12.
+4. Altera o [ADR-0028](0028-comparacao-com-a-versao-completa-anterior.md) nos pontos 3, 5,
+   6 e 7, e na consequência 2.
+
+## Contexto
+
+A comparação do ADR-0028 dizia que cláusulas mudaram, mas não que número ou alínea, nem em
+que página do BTE. A versão anterior nunca passava pela extração da aplicação. O António
+desenhou duas skills para o Copilot (comparador, motor 0.3.0-beta, e marcador para o
+MAXQDA, 0.1.1) com essas respostas. As restrições da organização à instalação de
+bibliotecas Python impediram que corressem de forma estável.
+
+## Decisão
+
+1. **Um só motor**, o da aplicação, que evolui. O das skills não é mantido em paralelo.
+2. **As duas versões passam pela extração da aplicação** e podem ser conferidas. A versão
+   anterior é convertida para uma área separada, `2_processamento/comparacoes`, que não se
+   mistura com as convenções do ano.
+3. **As pastas usam o nome `crl2026`.** As pastas da equipa com outros nomes são associadas
+   pelo número do documento, BTE e ano, e não são apagadas, movidas nem renomeadas. As
+   versões anteriores que lá estejam são copiadas com verificação. O que não é seguro fica
+   em `pastas_por_decidir.csv`.
+4. **Botão «Comparar versões…»** na janela. Cada passo tem um comando equivalente, com a
+   mesma função.
+5. **Correspondência** por fases (identificador, texto igual, texto semelhante, título),
+   só entre pares recíprocos e com margem face ao segundo candidato. Limiares: 0,50 para o
+   mesmo identificador, 0,75 para a semelhança, 0,80 para o título, 0,035 de margem. O que
+   as regras não decidem fica «Por validar».
+6. **Dois níveis**: cláusula, artigo ou anexo; e, dentro de cada um, números, alíneas,
+   parágrafos, tabelas e fórmulas. Renumeração e deslocação são atributos à parte do texto.
+7. **Alteração só na forma** inclui a grafia anterior ao Acordo Ortográfico, espaços,
+   pontuação e translineação. Um algarismo diferente nunca é forma.
+8. **Fórmulas e tabelas com células fundidas** ficam por validar quando diferem: a extração
+   não garante a sua estrutura.
+9. **Uma cláusula sem par só é «Nova» ou «Eliminada»** depois de a equipa confirmar que os
+   dois textos são integrais. A confirmação vale para aqueles dois ficheiros.
+10. **Página do BTE** lida no rodapé do PDF. Só é indicada quando as linhas da parte
+    aparecem numa única página; nunca é estimada.
+11. **Quatro ficheiros por pasta**, com nomes curtos: `clausulas.xlsx`, `leitura.docx`,
+    `tecnico.xlsx` e `resultado.json`. O resultado tem uma impressão digital que não
+    depende da data nem do computador.
+12. **Leitura simples do PDF** (pdfplumber) só a pedido explícito, `--leitura-simples`.
+13. **Marcas para o MAXQDA** em QDPX, só para cláusulas, artigos e anexos alterados, novos
+    ou por validar, e só com o Markdown que foi comparado. A confirmação com uma exportação
+    REFI-QDA do projeto é recomendada, não obrigatória. A aplicação nunca gera MQDA nem MQEX.
+14. Não há bibliotecas novas nem alterações à extração: os lotes já convertidos servem.
+
+## Diferenças face às regras das skills
+
+1. A skill só dava uma parte como nova se todas as da outra versão estivessem associadas.
+   Aqui basta que nenhuma parte sem par da outra versão tenha o mesmo identificador, um
+   título parecido, semelhança de 0,5 ou risco de extração. Sem isto, uma só dúvida punha
+   todas as cláusulas novas por validar.
+2. A deslocação mede-se pela maior sequência que manteve a ordem, e não por qualquer
+   inversão. Mover uma cláusula deixa de assinalar todas as outras.
+3. Uma alínea nova dentro de uma cláusula com par não depende da confirmação do ponto 9.
+4. Um candidato que já tem outro par claramente melhor não conta como dúvida.
+5. As páginas são procuradas no PDF, sem o extrator da skill.
+
+## Consequências
+
+1. O Excel anterior (`<pasta>_comparacao.xlsx`) não é apagado nem atualizado. Refaça a
+   comparação para ter os ficheiros novos.
+2. Um erro de extração pode aparecer como alteração. Convém conferir as duas versões
+   antes, sobretudo tabelas e fórmulas.
+3. As marcas dependem de o MAXQDA guardar o texto do Markdown como no ensaio de
+   07/12/2026 (MAXQDA 27.0.0, um documento). Falta repetir o ensaio com ficheiros desta
+   versão.
+4. Ficam por fazer a descarga automática da versão anterior e as variáveis MAXQDA derivadas
+   da comparação ([issue #39](https://github.com/calvicius-af/crl-pdf-markdown/issues/39)).
+
+## Onde se aplica
+
+1. `comparacoes.py` (pastas, conversão e percurso) e `comparacoes_app.py` (janela).
+2. `extracoes.py`, `unidades.py` e `paginas.py` (da conversão às partes a comparar).
+3. `diacronia.py` (motor), `comparacao_saidas.py` (ficheiros) e `marcacao.py` (QDPX).
+4. [Guia de comparações](../operacao/comparacoes.md).

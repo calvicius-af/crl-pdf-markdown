@@ -15,9 +15,9 @@ EXPLICACAO = (
     "Cada linha é uma revisão global do ano. Percurso: preparar as pastas, pôr em cada uma a versão completa "
     "anterior, converter o que falta, conferir, confirmar que os dois textos são integrais e comparar. "
     "Sem linhas selecionadas, converter, comparar e marcar aplicam-se a todas.")
-COLUNAS = (("pasta", "Convenção", 300, True), ("estado", "Situação", 260, True),
-           ("ficheiros_anteriores", "Versão anterior na pasta", 200, True),
-           ("versao_anterior_indice", "Documento a procurar, segundo o índice", 260, True),
+COLUNAS = (("pasta", "Convenção", 280, True), ("estado", "Situação", 330, True),
+           ("ficheiros_anteriores", "Versão anterior na pasta", 190, True),
+           ("versao_anterior_indice", "Documento a procurar (índice)", 220, True),
            ("textos_integrais", "Textos integrais", 110, False))
 
 
@@ -31,7 +31,7 @@ class ComparacoesWindow:
         self.linhas = []
         self.window = window = tk.Toplevel(parent)
         window.title("Comparar versões")
-        window.geometry("1120x600")
+        window.geometry("1200x600")
         window.minsize(940, 440)
         window.columnconfigure(0, weight=1)
         window.rowconfigure(1, weight=1)

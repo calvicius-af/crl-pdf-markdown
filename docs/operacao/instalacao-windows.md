@@ -1,6 +1,6 @@
 # CRL — instalar e abrir no Windows
 
-Revisto para a versão 0.4.0rc11 (30/12/2026).
+Revisto para a versão 0.4.0rc12 (30/12/2026).
 
 ## O que receber
 
@@ -150,7 +150,7 @@ branch como atualização.
 
 ## Estado da distribuição
 
-A 0.4.0rc11 é candidata e está sujeita a construção e validação. O instalador e o
+A 0.4.0rc12 é candidata e está sujeita a construção e validação. O instalador e o
 pacote de atualização saem do workflow **Instalador Windows completo** (separador
 Actions do repositório), nos artefactos `instalador-windows-candidato` e
 `pacote-atualizacao`, guardados durante 30 dias. A aceitação na estação está no

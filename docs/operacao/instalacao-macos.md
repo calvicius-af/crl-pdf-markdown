@@ -1,6 +1,6 @@
 # CRL: instalar e abrir no macOS
 
-Revisto para a versão 0.4.0rc11 (30/12/2026).
+Revisto para a versão 0.4.0rc12 (30/12/2026).
 
 A versão macOS é a alternativa à estação Windows enquanto esta não estiver
 operacional ([ADR-0034](../adr/0034-aplicacao-macos.md)). O código é o mesmo da
@@ -56,7 +56,7 @@ em uso está sempre no título da janela.
 O mesmo programa tem um comando para lotes grandes:
 
 ```bash
-CRL=~/Applications/"CRL 0.4.0rc11.app"/Contents
+CRL=~/Applications/"CRL 0.4.0rc12.app"/Contents
 "$CRL/MacOS/crl-md" convert PASTA_DOS_PDF --out PASTA_DE_SAIDA \
   --models "$CRL/Resources/python/recursos/modelos" --offline
 ```
