@@ -97,7 +97,9 @@ class _Folder:
         return (self.path / name).read_bytes()
 
     def namelist(self):
-        return [p.relative_to(self.path).as_posix() for p in self.path.rglob('*') if p.is_file()]
+        # O Finder deixa .DS_Store nas pastas que mostra; não fazem parte do pacote.
+        return [p.relative_to(self.path).as_posix() for p in self.path.rglob('*')
+                if p.is_file() and not p.name.startswith('.')]
 
 
 def _open(path: Path):
@@ -149,7 +151,7 @@ def apply(package: Path, site=None, *, check_dependencies=True) -> dict:
                              f'{listed}. Use o instalador completo.')
     current = site / PACKAGE
     from_version = _package_version(current)
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     staging = site / f'{PACKAGE}.novo-{stamp}'
     previous = site / f'{PACKAGE}.anterior-{from_version}-{stamp}'
     with _open(package) as archive:
@@ -215,7 +217,7 @@ def revert(site=None) -> dict:
     if not previous:
         raise ValueError('Não há versão anterior guardada para repor.')
     current = site / PACKAGE
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     discarded = site / f'{PACKAGE}.revertida-{_package_version(current)}-{stamp}'
     current.rename(discarded)
     previous[-1].rename(current)

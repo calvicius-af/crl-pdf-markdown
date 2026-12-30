@@ -21,7 +21,7 @@ Python do sistema ou do Homebrew.
 
 1. Descompacte `CRL-VERSAO-macos-arm64.zip`. A pasta e o instalador têm o
    número da versão no nome.
-2. Faça duplo clique em `Instalar CRL VERSAO.command`. Abre-se uma janela do
+2. Feche a CRL, se estiver aberta, e faça duplo clique em `Instalar CRL VERSAO.command`. Abre-se uma janela do
    Terminal com seis etapas.
 3. No fim, o Finder mostra **CRL** na pasta Aplicações do seu utilizador
    (`~/Applications`). Pode arrastá-la para a Dock: o nome

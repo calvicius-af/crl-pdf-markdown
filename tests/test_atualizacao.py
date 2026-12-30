@@ -104,6 +104,7 @@ def test_pacote_que_o_safari_descompactou_tambem_serve(mac, tmp_path):
     folder = tmp_path / 'descompactado'
     with zipfile.ZipFile(build(tmp_path / 'pacote')) as archive:
         archive.extractall(folder)
+    (folder / 'crl_markdown/.DS_Store').write_bytes(b'Finder')
     assert apply(folder / 'atualizacao.json', site)['version'] == __version__
 
 
