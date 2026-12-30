@@ -112,7 +112,10 @@ class ReviewWindow:
         self.window.title('Rever documentos')
         self.window.geometry('1150x780')
         self.window.minsize(950, 640)
-        self.window.transient(root)
+        # Ligada a uma janela escondida, esta também fica invisível e, no Mac, o Tk 8.6 tenta
+        # desenhá-la sem fim: `update()` nunca devolve o controlo.
+        if root.winfo_viewable():
+            self.window.transient(root)
         self.window.protocol('WM_DELETE_WINDOW', self.close)
         guards = getattr(root, 'review_close_guards', [])
         guards.append(self.can_close)

@@ -146,3 +146,23 @@ def test_tabela_larga_no_fundo_da_janela_nao_prende_a_vista_formatada(damaged_ou
         assert not correcao.horizontal.winfo_ismapped()
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_conferencia_so_fica_ligada_a_uma_janela_principal_visivel(reviewed_output):  # noqa: F811
+    """Ligada a uma janela escondida, no Mac, a conferência ficava invisível e presa a desenhar."""
+    root = tk_root()
+    try:
+        root.withdraw()
+        root.update()
+        escondida = ReviewWindow(root, reviewed_output)
+        root.update()
+        assert not escondida.window.tk.call('wm', 'transient', escondida.window._w)
+        assert escondida.window.winfo_viewable()
+        escondida.window.destroy()
+        root.deiconify()
+        root.update()
+        visivel = ReviewWindow(root, reviewed_output)
+        assert str(visivel.window.tk.call('wm', 'transient', visivel.window._w)) == str(root)
+    finally:
+        root.destroy()
