@@ -138,15 +138,8 @@ class ComparacoesWindow:
         ficheiro = Path(ficheiro)
 
         def trabalho(registar, evento):
-            alvo = ficheiro
-            if ficheiro.resolve().parent != pasta.resolve():
-                from .naming import _copy_verified
-                from .recolha import sha256_ficheiro
-                alvo = pasta / ficheiro.name
-                _copy_verified(ficheiro, alvo, sha256_ficheiro(ficheiro))
-                registar(f"{ficheiro.name} copiado para {pasta.name}.")
-            comparacoes.escolher(pasta, alvo)
-            registar(f"{pasta.name}: a versão anterior é {alvo.name}.")
+            escolha = comparacoes.escolher(pasta, ficheiro)
+            registar(f"{pasta.name}: a versão anterior é {escolha['anterior']}.")
         self.correr("A registar a versão anterior", trabalho, self.atualizar)
 
     def converter(self):
@@ -184,7 +177,7 @@ class ComparacoesWindow:
         nomes = self._pedir()
         if nomes is None:
             return
-        feitas = [linha["pasta"] for linha in self.linhas if linha["estado"] in ("comparada", "desatualizada")
+        feitas = [linha["pasta"] for linha in self.linhas if linha.get("comparacao")
                   and (not nomes or linha["pasta"] in nomes)]
         substituir = False
         if feitas:

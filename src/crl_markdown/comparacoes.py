@@ -25,7 +25,7 @@ from io import StringIO
 from pathlib import Path
 
 from . import comparacao_saidas, diacronia, paginas, unidades
-from .caminhos import longpath, replace_file
+from .caminhos import display, longpath, replace_file
 from .extracoes import AREA, Extracoes, ler_docling
 from .nomeacao import ESTADOS_COM_NOME
 from .pipeline import atomic_write
@@ -37,6 +37,7 @@ POR_DECIDIR = "pastas_por_decidir.csv"
 MARCACAO = "_marcacao"
 # Nomes curtos e fixos dentro de cada pasta (ADR-0026).
 TABELA, LEITURA, TECNICO, RESULTADO = "clausulas.xlsx", "leitura.docx", "tecnico.xlsx", "resultado.json"
+SAIDAS = (TABELA, LEITURA, TECNICO, RESULTADO)
 ESCOLHA = "escolha.json"
 SUFIXO_EXCEL = "_comparacao.xlsx"          # até à 0.4.0rc11; conserva-se o que existir
 NOMEADOS = ESTADOS_COM_NOME
@@ -100,7 +101,8 @@ def _sha_lido(caminho: str, tamanho: int, modificado: int) -> str:
 
 def _sha(caminho: Path) -> str:
     """SHA-256 de um PDF; só volta a ler o ficheiro se ele tiver mudado."""
-    dados = Path(caminho).stat()
+    caminho = longpath(caminho)
+    dados = caminho.stat()
     return _sha_lido(str(caminho), dados.st_size, dados.st_mtime_ns)
 
 
@@ -122,9 +124,12 @@ def ler_escolha(pasta: Path) -> dict:
 
 def escolher(pasta: Path, anterior: str | Path | None = None, *, integrais: bool | None = None) -> dict:
     """Regista a versão anterior escolhida e a confirmação de que os dois textos são integrais.
+    Um PDF de outra pasta é copiado para esta, com verificação e sem substituir nenhum.
 
     A confirmação vale para aqueles dois ficheiros: se um deles mudar, volta a ser pedida."""
-    pasta = Path(pasta)
+    from .naming import _copy_verified
+
+    pasta = longpath(pasta)
     atual = _atual(pasta)
     if not atual.is_file():
         raise ValueError(f"{pasta.name}: falta o PDF atual.")
@@ -135,8 +140,11 @@ def escolher(pasta: Path, anterior: str | Path | None = None, *, integrais: bool
         ficheiro = pasta / ficheiro
     if not ficheiro.is_file():
         raise ValueError(f"{pasta.name}: não existe {ficheiro.name}.")
-    if ficheiro.resolve().parent != pasta.resolve():
-        raise ValueError(f"{ficheiro.name} não está na pasta {pasta.name}. Copie-o para lá antes de o escolher.")
+    if longpath(ficheiro).resolve().parent != pasta.resolve():
+        origem, ficheiro = ficheiro, pasta / ficheiro.name
+        if _sha(origem) == _sha(atual):
+            raise ValueError(f"{origem.name} é o próprio documento atual; falta a versão anterior.")
+        _copy_verified(origem, ficheiro, _sha(origem))
     novo = {"schema": 1, "anterior": ficheiro.name, "sha256_anterior": _sha(ficheiro),
             "sha256_atual": _sha(atual)}
     if novo["sha256_anterior"] == novo["sha256_atual"]:
@@ -287,6 +295,23 @@ def _csv(linhas: list[dict], campos=CAMPOS_PENDENTES) -> str:
     return texto.getvalue()
 
 
+def _identidade(linha: dict) -> tuple:
+    """A convenção de uma linha, mesmo antes de ter nome."""
+    return tuple(str(linha.get(c) or "") for c in ("ano", "num_bte", "id_dgert"))
+
+
+def _observacoes(caminho: Path) -> dict[tuple, str]:
+    """As notas da equipa. O Excel pode ter gravado o ficheiro na codificação do Windows."""
+    if not caminho.is_file():
+        return {}
+    dados = caminho.read_bytes()
+    try:
+        texto = dados.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = dados.decode("cp1252", errors="replace")
+    return {_identidade(r): r.get("observacoes") or "" for r in csv.DictReader(StringIO(texto), delimiter=";")}
+
+
 def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=True, textos=()) -> Preparacao:
     """Planeia (ou, com `aplicar`, cria) as pastas e o `pendentes.csv`.
 
@@ -302,11 +327,8 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
     entradas = Registo.carregar(registo).entradas
     if not entradas:
         raise ValueError("Registo vazio ou inexistente. Faça primeiro a recolha a partir dos índices.")
-    base = root / PASTA
-    observacoes = {}
-    if (base / PENDENTES).is_file():
-        with (base / PENDENTES).open(encoding="utf-8-sig", newline="") as f:
-            observacoes = {r.get("pasta", ""): r.get("observacoes", "") for r in csv.DictReader(f, delimiter=";")}
+    base = longpath(root / PASTA)
+    observacoes = _observacoes(base / PENDENTES)
     linhas = Preparacao()
     por_documento: dict[tuple, list[dict]] = {}
     for entrada in sorted(entradas.values(), key=lambda e: (e.get("ano", 0), e.get("num_bte") or 0,
@@ -318,12 +340,12 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
         referencia, aviso = descrever_referencias(entrada.get("altera", ""))
         linha = {"pasta": nome, "versao_anterior_indice": referencia, "aviso_indice": aviso, "estado": "",
                  **{c: entrada.get(c, "") for c in ("num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo")}}
+        linha["observacoes"] = observacoes.get(_identidade(linha), "")
         linhas.append(linha)
         if nomeacao.get("estado") not in NOMEADOS or not nome or not nomeacao.get("caminho"):
             linha.update(estado="por_nomear", pasta="")
             continue
-        linha.update(observacoes=observacoes.get(nome, ""), _origem=Path(nomeacao["caminho"]),
-                     _sha=nomeacao.get("sha256", ""))
+        linha.update(_origem=longpath(nomeacao["caminho"]), _sha=nomeacao.get("sha256", ""))
         numero = re.match(r"\s*(\d+)", str(entrada.get("id_dgert") or ""))
         if numero and entrada.get("num_bte") and entrada.get("ano"):
             por_documento.setdefault((int(numero[1]), int(entrada["num_bte"]), int(entrada["ano"])), []).append(linha)
@@ -337,7 +359,12 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
         destino = pasta / (nome + ".pdf")
         equipa, a_copiar = associadas.get(nome, (None, []))
         linha["pasta_equipa"] = equipa.name if equipa else ""
-        presentes = {_sha(p) for p in _pdfs(pasta)} if pasta.is_dir() else set()
+        try:
+            presentes = {_sha(p) for p in _pdfs(pasta)} if pasta.is_dir() else set()
+        except OSError as erro:
+            linha["estado"] = "falhou"
+            linhas.avisos.append(f"{nome}: {erro}")
+            continue
         a_copiar = [(pdf, digest) for pdf, digest in a_copiar if digest not in presentes]
         if not destino.exists():
             if not origem.is_file() or (sha and _sha(origem) != sha):
@@ -357,12 +384,12 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
         try:
             linha["estado"] = estado_pasta(pasta, extracoes, sha)
             linha["textos_integrais"] = "sim" if ler_escolha(pasta).get("textos_integrais") else "por confirmar"
-        except (ValueError, KeyError) as erro:
+        except (ValueError, KeyError, OSError) as erro:
             linha["estado"] = "falhou"
             linhas.avisos.append(f"{nome}: {erro}")
             continue
         linha["ficheiros_anteriores"] = ", ".join(p.name for p in anteriores(pasta))
-        linha["comparacao"] = TABELA if (pasta / RESULTADO).is_file() else ""
+        linha["comparacao"] = TABELA if any((pasta / n).is_file() for n in SAIDAS) else ""
     linhas.avisos += extracoes.avisos
     if aplicar:
         base.mkdir(parents=True, exist_ok=True)
@@ -392,27 +419,28 @@ def texto_resumo(linhas: list[dict], *, aplicar: bool) -> str:
 
 
 def pastas_de_comparacao(root: Path) -> list[Path]:
-    base = Path(root) / PASTA
+    """As pastas da aplicação. As da equipa, com outros nomes, só servem de origem."""
+    base = longpath(Path(root) / PASTA)
     if not base.is_dir():
         return []
-    return sorted(p for p in base.iterdir() if p.is_dir() and _atual(p).is_file())
+    return sorted(p for p in base.iterdir() if p.is_dir() and not _RE_EQUIPA.match(p.name) and _atual(p).is_file())
 
 
-def _alvos(root: Path, pastas) -> list[Path]:
-    """As pastas pedidas (nome ou caminho), ou todas."""
+def alvos(root: Path, pastas) -> list[Path]:
+    """As pastas pedidas (nome ou caminho), ou todas, prontas para caminhos longos."""
     if not pastas:
         todas = pastas_de_comparacao(root)
         if not todas:
             raise ValueError("Não há pastas de comparação. Prepare primeiro as pastas (prepare-comparisons --aplicar).")
         return todas
-    alvos = []
+    escolhidas = []
     for pasta in [pastas] if isinstance(pastas, (str, Path)) else pastas:
         alvo = Path(pasta)
-        alvo = alvo if alvo.is_absolute() else Path(root) / PASTA / pasta
+        alvo = longpath(alvo if alvo.is_absolute() else Path(root) / PASTA / pasta)
         if not alvo.is_dir():
             raise ValueError(f"Não existe a pasta de comparação {alvo.name}.")
-        alvos.append(alvo)
-    return alvos
+        escolhidas.append(alvo)
+    return escolhidas
 
 
 # Extração das versões que faltam ------------------------------------------------
@@ -421,7 +449,7 @@ def por_converter(root: Path, pastas=None, extracoes: Extracoes | None = None) -
     """`(PDF, nome do Markdown)` das versões sem extração, das pastas que já têm as duas."""
     extracoes = extracoes or Extracoes(root)
     entradas: dict[str, tuple[Path, Path]] = {}
-    for pasta in _alvos(root, pastas):
+    for pasta in alvos(root, pastas):
         anterior, _ = _resolver_anterior(pasta)
         if anterior is None:
             continue
@@ -430,7 +458,7 @@ def por_converter(root: Path, pastas=None, extracoes: Extracoes | None = None) -
         for pdf, sha, nome in ((anterior, digest, f"{pasta.name}_ANT-{digest[:8]}"),
                                (_atual(pasta), _sha(_atual(pasta)), pasta.name)):
             if extracoes.obter(sha) is None:
-                entradas.setdefault(sha, (pdf, Path(nome + ".md")))
+                entradas.setdefault(sha, (Path(display(pdf)), Path(nome + ".md")))
     return list(entradas.values())
 
 
@@ -474,7 +502,7 @@ def _documento(pdf: Path, versao: dict, qual: str, avisos: list[str]) -> dict:
 
 def comparar_pasta(pasta: Path, *, substituir=False, extracoes: Extracoes, leitura_simples=False) -> dict:
     """Compara o PDF com o nome da pasta com a versão anterior e escreve os quatro ficheiros."""
-    pasta = Path(pasta)
+    pasta = longpath(pasta)
     atual = _atual(pasta)
     resposta = {"pasta": pasta.name, "estado": "", "avisos": [], "ficheiros": []}
     avisos = resposta["avisos"]
@@ -489,6 +517,10 @@ def comparar_pasta(pasta: Path, *, substituir=False, extracoes: Extracoes, leitu
         # Um resultado feito não se troca sem pedido, mas avisa-se se já não corresponde.
         estado = estado_pasta(pasta, extracoes)
         return {**resposta, "estado": estado, "avisos": [ESTADOS[estado] + ". Para a refazer, use --substituir."]}
+    if not substituir and any((pasta / nome).exists() for nome in SAIDAS):
+        return {**resposta, "estado": "pronta", "avisos": [
+            "Já existe na pasta um ficheiro com o nome dos resultados, sem uma comparação completa. "
+            "Guarde-o com outro nome se for da equipa, ou use --substituir."]}
     versoes = {"anterior": extracoes.obter(shas["anterior"]), "novo": extracoes.obter(shas["novo"])}
     pdfs = {"anterior": anterior, "novo": atual}
     em_falta = [pdfs[k].name for k, v in versoes.items() if v is None]
@@ -518,6 +550,8 @@ def comparar_pasta(pasta: Path, *, substituir=False, extracoes: Extracoes, leitu
                       "as cláusulas sem par ficam por validar, e não como novas ou eliminadas.")
     documentos = {k: _documento(pdfs[k], versoes[k], "anterior" if k == "anterior" else "nova", avisos) for k in versoes}
     resultado = diacronia.comparar(documentos["anterior"], documentos["novo"], integrais=integrais)
+    if all(r["classes"] == [diacronia.IGUAL] for r in resultado["linhas"]):
+        avisos.append("Os dois textos são iguais: confirme que a versão anterior não é o próprio documento atual.")
     from . import __version__
     # O ambiente fica fora do resultado: a impressão digital não muda com a instalação nem com a data.
     registo = {"schema": 1, "sha256_resultado": sha256(diacronia.canonico(resultado)).hexdigest(), "resultado": resultado,
@@ -530,10 +564,12 @@ def comparar_pasta(pasta: Path, *, substituir=False, extracoes: Extracoes, leitu
         comparacao_saidas.exportar_leitura(resultado, temporaria / LEITURA)
         comparacao_saidas.exportar_tecnico(registo, temporaria / TECNICO)
         (temporaria / RESULTADO).write_text(json.dumps(registo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        # O resultado é o último: só com ele a pasta conta como comparada.
-        for nome in (TABELA, LEITURA, TECNICO, RESULTADO):
+        # Sem o resultado, a pasta não conta como comparada: retira-se antes de trocar os
+        # outros ficheiros e só volta no fim. Um Word aberto não deixa uma mistura por assinalar.
+        (pasta / RESULTADO).unlink(missing_ok=True)
+        for nome in SAIDAS:
             replace_file(temporaria / nome, longpath(pasta) / nome)
-            resposta["ficheiros"].append(str(pasta / nome))
+            resposta["ficheiros"].append(display(pasta / nome))
     finally:
         shutil.rmtree(temporaria, ignore_errors=True)
     resposta.update(estado="comparada", anterior=anterior.name, resumo=comparacao_saidas.contagem(resultado),
@@ -546,10 +582,10 @@ def comparar_tudo(root: Path, *, pastas=None, substituir=False, leitura_simples=
     """Compara as pastas pedidas, ou todas. A falha de uma não interrompe as outras."""
     from .progress import track
 
-    alvos = _alvos(root, pastas)
+    escolhidas = alvos(root, pastas)
     extracoes = Extracoes(root, textos)
     resultados = []
-    for alvo in track(alvos, evento, stage="comparing", label="A comparar versões", unit="convenções"):
+    for alvo in track(escolhidas, evento, stage="comparing", label="A comparar versões", unit="convenções"):
         progresso(f"A comparar {alvo.name}…")
         try:
             resposta = comparar_pasta(alvo, substituir=substituir, extracoes=extracoes,

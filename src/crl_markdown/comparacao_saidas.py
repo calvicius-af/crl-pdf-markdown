@@ -47,25 +47,36 @@ def _unidade(x: dict) -> str:
     return f"parágrafo «{inicio}»" if inicio else "parágrafo"
 
 
-def _nota(linha: dict) -> str | None:
+_FEMININAS = ("alínea", "subalínea", "tabela", "fórmula")
+_NOVO, _ELIMINADO = dict.fromkeys(_FEMININAS, "nova"), dict.fromkeys(_FEMININAS, "eliminada")
+
+
+def _diferenca(linha: dict) -> dict | None:
+    """O que mudou numa unidade: `{"nome", "tipo", "tipos", "nota"}`; `None` se nada mudou."""
     classes, a, b = set(linha["classes"]), linha["anterior"], linha["novo"]
     if classes == {IGUAL}:
         return None
-    nome = _unidade(b or a)
+    nome, tipos = _unidade(b or a), []
     if classes & {VALIDAR, RISCO}:
-        return f"{nome}: por validar"
-    if NOVA in classes:
-        return f"{nome} novo"
-    if ELIMINADA in classes:
-        return f"{nome} eliminado"
-    partes = [f"{_unidade(a)} passa a {nome}" if RENUMERADA in classes else nome]
-    if TEXTO in classes:
-        partes.append("texto alterado")
-    elif FORMA in classes:
-        partes.append("só forma")
-    if DESLOCADA in classes:
-        partes.append("mudou de posição")
-    return ", ".join(partes)
+        tipos, nota = ["por_validar"], f"{nome}: por validar"
+    elif NOVA in classes:
+        tipos, nota = ["novo"], f"{nome} {_NOVO.get((b or a)['tipo'], 'novo')}"
+    elif ELIMINADA in classes:
+        tipos, nota = ["eliminado"], f"{nome} {_ELIMINADO.get((b or a)['tipo'], 'eliminado')}"
+    else:
+        partes = [f"{_unidade(a)} passa a {nome}" if RENUMERADA in classes else nome]
+        tipos += ["renumerado"] * (RENUMERADA in classes)
+        if TEXTO in classes:
+            tipos.append("texto")
+            partes.append("texto alterado")
+        elif FORMA in classes:
+            tipos.append("forma")
+            partes.append("só forma")
+        if DESLOCADA in classes:
+            tipos.append("deslocado")
+            partes.append("mudou de posição")
+        nota = ", ".join(partes)
+    return {"nome": nome, "tipo": (b or a)["tipo"], "tipos": tipos, "nota": nota}
 
 
 def _estado(parte: dict, unidades: list[dict]) -> str:
@@ -102,7 +113,8 @@ def clausulas(resultado: dict) -> list[dict]:
         x = b or a
         artigo = x["tipo"] in ("clausula", "artigo")
         estado = _estado(r, unidades)
-        notas = [n for n in map(_nota, unidades) if n]
+        diferencas = [d for d in map(_diferenca, unidades) if d]
+        notas, geral = [d["nota"] for d in diferencas], []
         if estado == "Nova":
             nota = "Cláusula nova." if artigo else "Parte nova."
         elif estado == "Eliminada":
@@ -112,24 +124,27 @@ def clausulas(resultado: dict) -> list[dict]:
         else:
             nota = "; ".join(notas) + "." if notas else ""
             if not (a and b):
-                nota = f"Sem correspondência certa: {r['criterio']}."
+                nota = ""
+                geral.append(f"Sem correspondência certa: {r['criterio']}.")
             elif RISCO in r["classes"] and not notas:
-                nota = f"Por validar: {r['criterio']}."
+                nota = ""
+                geral.append(f"Por validar: {r['criterio']}.")
         for lado in (a, b):
             for tabela in resultado["linhas"]:
                 if lado and _outra_parte(tabela) and tabela["anterior" if lado is a else "novo"]["clausula"] \
                         == lado["clausula"] and tabela["anterior" if lado is a else "novo"]["ambito"] == lado["ambito"]:
                     destino = tabela["novo" if lado is a else "anterior"]["clausula"]
-                    nota = f"Tabela igual {'passou para' if lado is a else 'veio de'} {destino}. {nota}".strip()
+                    geral.insert(0, f"Tabela igual {'passou para' if lado is a else 'veio de'} {destino}.")
                     estado = "Alterada" if estado in ("Igual", "Alterada só na forma") else estado
         if DESLOCADA in r["classes"]:
-            nota = f"Mudou de posição no documento. {nota}".strip()
+            geral.insert(0, "Mudou de posição no documento.")
         if RENUMERADA in r["classes"]:
-            nota = f"Renumerada de {a['clausula']} para {b['clausula']}. {nota}".strip()
+            geral.insert(0, f"Renumerada de {a['clausula']} para {b['clausula']}.")
         por_validar = any({VALIDAR, RISCO} & set(u["classes"]) for u in [r, *unidades])
         saida.append({
             "id": r["id"], "tipo": x["tipo"], "anterior": a["clausula"] if a else "", "nova": b["clausula"] if b else "",
-            "titulo": x["titulo"], "estado": estado, "nota": nota, "por_validar": por_validar,
+            "titulo": x["titulo"], "estado": estado, "nota": " ".join(filter(None, [*geral, nota])),
+            "geral": geral, "diferencas": diferencas, "por_validar": por_validar,
             "paginas_anterior": _paginas(a), "paginas_nova": _paginas(b), "corpo_vazio": x["corpo_vazio"],
             "texto_anterior": a["texto"] if a else "", "texto_novo": b["texto"] if b else ""})
     return saida

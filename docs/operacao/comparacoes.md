@@ -75,7 +75,7 @@ Os estados na tabela são estes.
 | -------------------- | ----------------------------------------------------------------------------------- |
 | Nova                 | Existe só na versão nova                                                            |
 | Eliminada            | Existe só na versão anterior                                                        |
-| Alterada             | O conteúdo mudou: texto, valores, ou alíneas novas, retiradas ou renumeradas        |
+| Alterada             | O conteúdo mudou: texto, valores, partes novas ou retiradas, número ou posição      |
 | Alterada só na forma | Mudaram espaços, pontuação, maiúsculas ou a grafia anterior ao Acordo Ortográfico   |
 | Por validar          | As regras não decidem; é preciso confirmar no PDF                                   |
 | Igual                | Texto igual                                                                         |
@@ -87,8 +87,14 @@ ainda precisa de confirmação humana.
 As páginas são as do BTE, lidas no rodapé. Ficam em branco quando não foi possível
 localizar o texto com segurança.
 
-As diferenças em fórmulas e em tabelas com células fundidas ficam por validar, porque a
-extração não garante a sua estrutura.
+Uma cláusula que só mudou de número também fica «Alterada», com a nota «Renumerada de …
+para …». Para a separar das restantes, filtre a coluna **O que mudou**.
+
+As fórmulas e as tabelas com células fundidas ficam sempre por validar, mesmo com texto
+igual, porque a leitura não garante a sua estrutura.
+
+Uma vírgula acrescentada ou retirada conta como forma. Se a pontuação for importante numa
+cláusula, veja também as «Alterada só na forma».
 
 ## Marcar no MAXQDA
 
@@ -135,7 +141,8 @@ O subcódigo «Validada pela equipa» fica sempre vazio: é preenchido por pesso
 
 1. `prepare-comparisons` só simula, a não ser com `--aplicar`.
 2. `--pasta` pode ser repetido. Sem ele, o comando aplica-se a todas as pastas.
-3. `compare --anterior ficheiro.pdf` regista a versão anterior escolhida.
+3. `compare --anterior ficheiro.pdf` regista a versão anterior escolhida e copia-a para a pasta, se
+   estiver noutra.
 4. Uma comparação já feita só é refeita com `--substituir`.
 5. `--leitura-simples` compara sem conversão prévia, com uma leitura mais simples do PDF.
    Serve para uma primeira impressão, não para a análise.

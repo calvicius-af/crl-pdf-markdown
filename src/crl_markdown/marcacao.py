@@ -17,9 +17,9 @@ from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
 
-from .caminhos import longpath, replace_file
+from .caminhos import display, longpath, replace_file
 from .comparacao_saidas import clausulas, escrever_zip
-from .comparacoes import MARCACAO, PASTA, RESULTADO, _alvos, ler_resultado
+from .comparacoes import MARCACAO, PASTA, RESULTADO, alvos, estado_pasta, ler_resultado
 from .extracoes import Extracoes
 from .paginas import esqueleto
 from .pipeline import atomic_write
@@ -126,27 +126,21 @@ def _localizar(texto: str, titulos: list[int], reduzido: tuple[str, list[int]], 
     return {"inicio": inicio, "fim": fim, "metodo": metodo, "confirmada": confirmada}
 
 
-def _diferencas(nota: str) -> dict[str, list[str]]:
-    """Unidades por tipo de diferença, a partir da nota escrita por `comparacao_saidas`."""
-    tipos: dict[str, list[str]] = {k: [] for k in ("texto", "novo", "eliminado", "renumerado", "forma", *TIPOS)}
-    for parte in re.split(r";\s", nota.rstrip(". ")):
-        nome = re.split(r",\s|:\s| passa a | novo$| eliminado$", parte, maxsplit=1)[0]
-        if parte.endswith(": por validar"):
-            tipos[nome if nome in ("tabela", "fórmula") else "outro"].append(nome)
-            continue
-        if " passa a " in parte and not parte.startswith("Renumerada"):
-            tipos["renumerado"].append(parte.split(",")[0])
-        for fim, tipo in ((" novo", "novo"), (" eliminado", "eliminado"), ("texto alterado", "texto"),
-                          ("só forma", "forma")):
-            if fim in parte and (parte.endswith(fim) or tipo in ("texto", "forma")):
-                tipos[tipo].append(nome.split(". ")[-1])
+def _diferencas(clausula: dict) -> dict[str, list[str]]:
+    """Nomes das unidades por tipo de diferença."""
+    tipos: dict[str, list[str]] = {k: [] for k in ("texto", "novo", "eliminado", "renumerado", "forma", "deslocado", *TIPOS)}
+    for d in clausula["diferencas"]:
+        for tipo in d["tipos"]:
+            if tipo == "por_validar":
+                tipo = d["tipo"] if d["tipo"] in ("tabela", "fórmula") else "outro"
+            tipos[tipo].append(d["nome"])
     return tipos
 
 
 def _comentario(clausula: dict) -> str:
     if clausula["estado"] == "Nova":
         return "Cláusula nova."
-    d = _diferencas(clausula["nota"])
+    d = _diferencas(clausula)
 
     def lista(nomes):
         citados = list(dict.fromkeys(n for n in nomes if not n.startswith("parágrafo")))
@@ -163,16 +157,15 @@ def _comentario(clausula: dict) -> str:
                                                   for nome, n in Counter(por_validar).items()) + ".")
     if d["forma"]:
         frases.append(f"Só na forma: {len(d['forma'])}.")
-    # Renumeração, deslocação e motivos ficam como estão na nota.
-    gerais = re.match(r"(?:(?:Renumerada de|Mudou de posição|Tabela igual|Sem correspondência|Por validar:)[^.]*"
-                      r"(?:\.ª[^.]*)*\.\s*)+", clausula["nota"])
-    texto = " ".join(([gerais[0].strip()] if gerais else []) + frases) or clausula["nota"] or "Sem detalhe."
+    if d["deslocado"]:
+        frases.append(f"Mudaram de posição: {len(d['deslocado'])}.")
+    texto = " ".join(clausula["geral"] + frases) or clausula["nota"] or "Sem detalhe."
     return texto if len(texto) <= LIMITE_COMENTARIO else texto[:LIMITE_COMENTARIO - 1] + "…"
 
 
 def _subcodigos(clausula: dict) -> list[tuple[str, str]]:
     estado = {"Nova": "Cláusula nova", "Alterada": "Cláusula alterada"}.get(clausula["estado"], "Só partes por validar")
-    d = _diferencas(clausula["nota"])
+    d = _diferencas(clausula)
     return [("Estado", estado),
             ("Validação", "Por validar" if clausula["por_validar"] else "Confirmada pelo programa"),
             *dict.fromkeys(("Tipo de diferença", nome) for tipo, nome in TIPOS.items() if d[tipo])]
@@ -253,8 +246,8 @@ def _documento(pasta: Path, extracoes: Extracoes, exportados: dict[str, str] | N
         d["bloqueios"].append("a versão atual não tem Markdown da aplicação; converta-a e refaça a comparação")
         return d
     d["nome"] = versao["documento"]
-    if versao["markdown_sha256"] != novo["markdown_sha256"]:
-        d["bloqueios"].append("o Markdown mudou depois da comparação; refaça a comparação")
+    if versao["markdown_sha256"] != novo["markdown_sha256"] or estado_pasta(pasta, extracoes) != "comparada":
+        d["bloqueios"].append("uma das versões ou a confirmação dos textos mudou depois da comparação; refaça a comparação")
         return d
     markdown = Path(longpath(versao["markdown"])).read_text(encoding="utf-8")
     d["texto"], titulos = texto_maxqda(markdown)
@@ -326,12 +319,12 @@ def _proximo(base: Path) -> str:
 
 def marcar(root: Path, *, pastas=None, exportacao: Path | None = None, textos=()) -> dict:
     """Gera `3_analise/comparacoes/_marcacao/marcas_NN.qdpx` e o relatório de verificação."""
-    alvos = [p for p in _alvos(root, pastas) if pastas or (p / RESULTADO).is_file()]
-    if not alvos:
+    escolhidas = [p for p in alvos(root, pastas) if pastas or (p / RESULTADO).is_file()]
+    if not escolhidas:
         raise ValueError("Ainda não há comparações feitas para marcar.")
     extracoes = Extracoes(root, textos)
     exportados = ler_exportacao(exportacao) if exportacao else None
-    documentos = [_documento(p, extracoes, exportados) for p in alvos]
+    documentos = [_documento(p, extracoes, exportados) for p in escolhidas]
     anos = {d["ano"] for d in documentos}
     if len(anos) > 1:
         raise ValueError("As convenções escolhidas são de anos diferentes; marque um ano de cada vez.")
@@ -344,7 +337,7 @@ def marcar(root: Path, *, pastas=None, exportacao: Path | None = None, textos=()
         veredicto = "PRONTO, COM PONTOS A CONFERIR"
     else:
         veredicto = "PRONTO"
-    base = Path(root) / PASTA / MARCACAO
+    base = longpath(Path(root) / PASTA / MARCACAO)
     base.mkdir(parents=True, exist_ok=True)
     nome = _proximo(base)
     qdpx, impressao = None, ""
@@ -373,6 +366,6 @@ def marcar(root: Path, *, pastas=None, exportacao: Path | None = None, textos=()
     total = sum(len(d["marcas"]) for d in documentos)
     pontos = [f"{d['nome']}: {ponto}" for d in documentos for ponto in d["bloqueios"] + d["conferir"]]
     texto = "\n".join([f"{veredicto}: {marcadas} de {total} cláusulas localizadas em {len(documentos)} documento(s).",
-                       *pontos, f"QDPX: {qdpx}" if qdpx else "O QDPX não foi gerado.", f"Verificação: {verificacao}"])
+                       *pontos, f"QDPX: {display(qdpx)}" if qdpx else "O QDPX não foi gerado.", f"Verificação: {display(verificacao)}"])
     return {"veredicto": veredicto, "qdpx": qdpx, "verificacao": verificacao, "marcadas": marcadas, "a_marcar": total,
             "texto": texto}

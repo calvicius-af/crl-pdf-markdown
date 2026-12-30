@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from .caminhos import display
+from .caminhos import display, longpath
 
 AREA = "2_processamento/comparacoes"
 CONFERENCIA = {"aprovado": "aprovada", "rejeitado": "rejeitada", "por_decidir": "por conferir",
@@ -23,10 +23,10 @@ class Extracoes:
         self.avisos: list[str] = []
         self._por_sha: dict[str, list[tuple[Path, dict]]] = {}
         self._lidas: dict[str, dict | None] = {}
-        processamento = self.root / "2_processamento"
+        processamento = longpath(self.root / "2_processamento")
         candidatas = sorted(processamento.iterdir()) if processamento.is_dir() else []
         vistas = set()
-        for pasta in [*candidatas, *map(Path, pastas)]:
+        for pasta in [*candidatas, *map(longpath, pastas)]:
             if pasta.resolve() not in vistas and (pasta / "_auditoria/manifest.json").is_file():
                 vistas.add(pasta.resolve())
                 self._ler(pasta)
@@ -69,7 +69,7 @@ class Extracoes:
         corrigida = current_pointer(pasta, documento["relative_source"]).exists()
         reauditoria = re.search(r"_reauditoria_(\d+)$", pasta.name)
         try:
-            fonte = pasta.resolve().relative_to(self.root.resolve()).as_posix()
+            fonte = pasta.resolve().relative_to(longpath(self.root).resolve()).as_posix()
         except ValueError:
             fonte = display(pasta)
         return {
@@ -89,6 +89,6 @@ class Extracoes:
 
 def ler_docling(versao: dict) -> dict | None:
     caminho = versao.get("docling")
-    if not caminho or not Path(caminho).is_file():
+    if not caminho or not longpath(caminho).is_file():
         return None
-    return json.loads(Path(caminho).read_text(encoding="utf-8"))
+    return json.loads(longpath(caminho).read_text(encoding="utf-8"))

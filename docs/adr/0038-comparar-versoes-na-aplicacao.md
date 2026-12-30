@@ -35,19 +35,23 @@ bibliotecas Python impediram que corressem de forma estável.
 6. **Dois níveis**: cláusula, artigo ou anexo; e, dentro de cada um, números, alíneas,
    parágrafos, tabelas e fórmulas. Renumeração e deslocação são atributos à parte do texto.
 7. **Alteração só na forma** inclui a grafia anterior ao Acordo Ortográfico, espaços,
-   pontuação e translineação. Um algarismo diferente nunca é forma.
-8. **Fórmulas e tabelas com células fundidas** ficam por validar quando diferem: a extração
-   não garante a sua estrutura.
+   pontuação e translineação. Um algarismo ou um acento diferente nunca é forma («é» e
+   «e», «país» e «pais»), exceto os acentos que o Acordo retirou e as palavras em
+   maiúsculas. Uma vírgula conta como pontuação, como no ADR-0028.
+8. **Fórmulas e tabelas com células fundidas** ficam sempre por validar, mesmo com texto
+   igual: a leitura pode perder um expoente ou trocar uma célula nas duas versões.
 9. **Uma cláusula sem par só é «Nova» ou «Eliminada»** depois de a equipa confirmar que os
    dois textos são integrais. A confirmação vale para aqueles dois ficheiros.
 10. **Página do BTE** lida no rodapé do PDF. Só é indicada quando as linhas da parte
-    aparecem numa única página; nunca é estimada.
+    aparecem numa única página. Numa parte que ocupa várias páginas, contam também as que
+    ficam entre a primeira e a última assim localizadas. Sem linhas localizadas, fica em
+    branco.
 11. **Quatro ficheiros por pasta**, com nomes curtos: `clausulas.xlsx`, `leitura.docx`,
     `tecnico.xlsx` e `resultado.json`. O resultado tem uma impressão digital que não
     depende da data nem do computador.
 12. **Leitura simples do PDF** (pdfplumber) só a pedido explícito, `--leitura-simples`.
 13. **Marcas para o MAXQDA** em QDPX, só para cláusulas, artigos e anexos alterados, novos
-    ou por validar, e só com o Markdown que foi comparado. A confirmação com uma exportação
+    ou por validar, e só se nenhuma das versões mudou depois da comparação. A confirmação com uma exportação
     REFI-QDA do projeto é recomendada, não obrigatória. A aplicação nunca gera MQDA nem MQEX.
 14. Não há bibliotecas novas nem alterações à extração: os lotes já convertidos servem.
 
@@ -58,7 +62,8 @@ bibliotecas Python impediram que corressem de forma estável.
    título parecido, semelhança de 0,5 ou risco de extração. Sem isto, uma só dúvida punha
    todas as cláusulas novas por validar.
 2. A deslocação mede-se pela maior sequência que manteve a ordem, e não por qualquer
-   inversão. Mover uma cláusula deixa de assinalar todas as outras.
+   inversão. Mover uma cláusula deixa de assinalar todas as outras. Uma cláusula só renumerada
+   continua «Alterada», como na skill, com a nota «Renumerada de … para …».
 3. Uma alínea nova dentro de uma cláusula com par não depende da confirmação do ponto 9.
 4. Um candidato que já tem outro par claramente melhor não conta como dúvida.
 5. As páginas são procuradas no PDF, sem o extrator da skill.

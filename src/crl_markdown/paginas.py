@@ -9,6 +9,8 @@ nunca é estimada (ADR-0038).
 import re
 import unicodedata
 
+from .caminhos import longpath
+
 MINIMO = 25            # letras e algarismos: abaixo disto uma linha repete-se por acaso
 RODAPE = re.compile(r"^\s*BTE\s*\d*\s*\|\s*(\d{1,5})\s*$", re.MULTILINE)
 CABECALHO_ANTIGO = re.compile(r"Boletim do Trabalho e Emprego,?\s*n\.?\s*º\s*\d+", re.IGNORECASE)
@@ -31,7 +33,8 @@ def ler(pdf) -> list[dict]:
     import pypdfium2
 
     paginas = []
-    documento = pypdfium2.PdfDocument(str(pdf))
+    # Em memória: a biblioteca não abre caminhos longos no Windows.
+    documento = pypdfium2.PdfDocument(longpath(pdf).read_bytes())
     try:
         for pagina in documento:
             leitor = pagina.get_textpage()

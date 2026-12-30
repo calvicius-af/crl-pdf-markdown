@@ -9,7 +9,9 @@ em uso para cada candidato.
 
 Este é o repositório de desenvolvimento do percurso índice → PDF → Markdown
 validado para análise. `crl-app-cct` serve como contexto e origem de regras e
-vocabulários; pré-codificação, diacronia e QDPX não fazem parte deste produto.
+vocabulários; a pré-codificação não faz parte deste produto. Desde a 0.4.0rc12, a
+comparação de versões de uma convenção e as marcas dessa comparação em QDPX fazem-se
+aqui ([ADR-0038](adr/0038-comparar-versoes-na-aplicacao.md)).
 
 As [correções de 16/10 e casos MAXQDA](validacao/correcoes-maxqda-2026-10-16.md)
 registam a implementação e a validação posterior ao diagnóstico inicial.

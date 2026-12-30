@@ -57,9 +57,24 @@ GRAFIAS = (
     ("infract", "infrat"), ("sector", "setor"), ("adopt", "adot"), ("optim", "otim"),
     ("excepc", "excec"), ("except", "excet"), ("recepc", "recec"), ("concepc", "concec"),
     ("percepc", "percec"), ("baptism", "batism"), ("efectu", "efetu"), ("lectiv", "letiv"),
+    ("ccion", "cion"), ("infecci", "infeci"), ("object", "objet"), ("subject", "subjet"), ("traject", "trajet"),
+    ("inject", "injet"), ("factor", "fator"), ("factur", "fatur"), ("fractur", "fratur"), ("aspect", "aspet"),
+    ("espect", "espet"), ("expect", "expet"), ("prospect", "prospet"), ("detect", "detet"), ("reflect", "reflet"),
+    ("extract", "extrat"), ("abstract", "abstrat"), ("redact", "redat"), ("colect", "colet"), ("insect", "inset"),
+    ("vector", "vetor"), ("tractor", "trator"), ("caracter", "carater"), ("didact", "didat"), ("dactil", "datil"),
+    ("arquitect", "arquitet"), ("recept", "recet"), ("percept", "percet"), ("concept", "concet"),
+    ("susceptiv", "suscetiv"), ("susceptib", "suscetib"), ("peremptor", "perentor"), ("assumpt", "assunt"),
+    ("baptiz", "batiz"),
 )
 # Radicais que só se trocam no início da palavra («acto», mas não «contacto»).
-GRAFIAS_INICIO = (("acto", "ato"), ("rect", "ret"))
+GRAFIAS_INICIO = (("acto", "ato"), ("acta", "ata"), ("rect", "ret"), ("tecto", "teto"), ("tacto", "tato"))
+# Hífenes que o Acordo retirou: «fim-de-semana», «há-de», «anti-social», «co-responsável».
+_RE_DE = re.compile(r"\b(fi[mn]s?|ha|hao|hei|has|dia)-(de|a)-?(?=\s|[a-z])")
+_RE_PREFIXO = re.compile(r"\b(anti|auto|co|contra|extra|infra|intra|micro|multi|semi|supra|ultra)-([rs])")
+# Acentos que o Acordo retirou.
+ACENTOS_RETIRADOS = ((re.compile(r"\bp[áà]ra\b"), "para"), (re.compile(r"ê(?=em\b)"), "e"), (re.compile(r"ó(?=i[ac])"), "o"),
+                     (re.compile(r"ôo"), "oo"), (re.compile(r"\bp[óô]lo"), "polo"), (re.compile(r"\bp[éê]l([oa])"), r"pel\1"),
+                     (re.compile(r"ü"), "u"), (re.compile(r"ò"), "o"))
 _RE_GRAFIAS = re.compile("|".join(sorted((re.escape(a) for a, _ in GRAFIAS),
                                          key=len, reverse=True)))
 _GRAFIAS = dict(GRAFIAS)
@@ -84,6 +99,7 @@ def normalizar_formal(texto: str) -> str:
     t = re.sub(r"[‐‑‒–—―]", "-", t)
     t = t.replace("×", "x")
     t = re.sub(r"\.{3,}", " ", t)                        # pontos de preenchimento
+    t = _RE_PREFIXO.sub(r"\1\2\2", _RE_DE.sub(lambda m: f"{m[1]} {m[2]} ", t))
     t = _RE_GRAFIAS.sub(lambda m: _GRAFIAS[m.group(0)], t)
     t = _RE_GRAFIAS_INICIO.sub(lambda m: _GRAFIAS_INICIO[m.group(1)], t)
     t = re.sub(r"\s*([,;:.!?)\]])", r"\1", t)          # sem espaço antes da pontuação
@@ -122,9 +138,29 @@ def simples(texto: str) -> str:
     return " ".join(unicodedata.normalize("NFC", texto).split())
 
 
+def _vogais(texto: str) -> list[str]:
+    """As vogais com os seus acentos, pela ordem; «*» nas palavras em maiúsculas, que muitas
+    vezes os perdem na composição do BTE."""
+    vogais = []
+    for palavra in re.findall(r"[^\W\d_]+", unicodedata.normalize("NFC", texto)):
+        maiusculas = len(palavra) > 1 and palavra.isupper()
+        reduzida = palavra.lower()
+        for regra, nova in ACENTOS_RETIRADOS:
+            reduzida = regra.sub(nova, reduzida)
+        vogais += ["*" if maiusculas else c for c in reduzida if sem_acentos(c) in set("aeiou")]
+    return vogais
+
+
+def _mesmos_acentos(a: str, b: str) -> bool:
+    """«é» e «e», «país» e «pais» são palavras diferentes. As consoantes que o Acordo
+    retirou não contam: comparam-se só as vogais, que são as mesmas nas duas grafias."""
+    x, y = _vogais(a), _vogais(b)
+    return len(x) == len(y) and all(c == d or "*" in (c, d) for c, d in zip(x, y))
+
+
 def so_forma(a: str, b: str) -> bool:
-    """Diferença só de forma. Qualquer mudança de algarismo é de conteúdo."""
-    return chave_formal(a) == chave_formal(b) and _algarismos(a) == _algarismos(b)
+    """Diferença só de forma. Uma mudança de algarismo ou de acento é de conteúdo."""
+    return chave_formal(a) == chave_formal(b) and _algarismos(a) == _algarismos(b) and _mesmos_acentos(a, b)
 
 
 @lru_cache(maxsize=65536)

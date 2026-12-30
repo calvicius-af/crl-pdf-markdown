@@ -14,6 +14,7 @@ import openpyxl
 import pytest
 
 from crl_markdown import cli, comparacoes, naming
+from crl_markdown.recolha import Registo
 from crl_markdown.revisions import audit_revision, create_revision
 from crl_markdown.validation import decide
 from tests.convencoes_sinteticas import EQUIPA, NOME, OUTRA, Convencao, Mesa
@@ -125,7 +126,7 @@ def test_percurso_completo_diz_o_que_mudou_e_onde(mesa):
         "Valor da hora": "Por validar", "Tabela salarial": "Alterada", "Feriado municipal": "Eliminada"}
     assert linhas["Subsídio de refeição"]["O que mudou"] == "n.º 1, texto alterado."
     deveres = linhas["Deveres do empregador"]["O que mudou"]
-    assert "alínea b) novo" in deveres
+    assert "alínea b) nova" in deveres
     assert "alínea b) passa a alínea c)" in deveres and "alínea c) passa a alínea d)" in deveres
     assert "alínea a)" not in deveres and "posição" not in deveres
     formacao = linhas["Formação profissional"]
@@ -200,7 +201,7 @@ def test_sem_confirmar_textos_integrais_nada_fica_novo_nem_eliminado(mesa, capsy
     linhas = por_titulo(mesa)
     assert linhas["Teletrabalho"]["Estado"] == linhas["Feriado municipal"]["Estado"] == "Por validar"
     # Dentro de uma cláusula que existe nas duas, uma alínea nova não depende disso.
-    assert "alínea b) novo" in linhas["Deveres do empregador"]["O que mudou"]
+    assert "alínea b) nova" in linhas["Deveres do empregador"]["O que mudou"]
     # Confirmar depois deixa o resultado desatualizado, e refazer é um pedido explícito.
     assert comando(mesa, "compare", "--pasta", NOME, "--textos-integrais") == 0
     assert por_titulo(mesa)["Teletrabalho"]["Estado"] == "Por validar"
@@ -227,6 +228,13 @@ def uma_clausula(mesa, antes, depois, titulo="Férias"):
      "Alterada só na forma", "n.º 1, só forma."),
     (["1- O trabalhador pode recusar- se a cumprir ordens ilegais."], ["1- O trabalhador pode recusar-se a cumprir ordens ilegais."],
      "Alterada só na forma", "n.º 1, só forma."),
+    # O Acordo Ortográfico: consoantes, hífenes e acentos retirados.
+    (["1- O objecto, os factores e a acta do fim-de-semana hão-de constar; quem vêem pára."],
+     ["1- O objeto, os fatores e a ata do fim de semana hão de constar; quem veem para."],
+     "Alterada só na forma", "n.º 1, só forma."),
+    # Um acento que muda a palavra é conteúdo.
+    (["1- A pessoa é nomeada pela direção do serviço."], ["1- A pessoa e nomeada pela direção do serviço."],
+     "Alterada", "n.º 1, texto alterado."),
     (["1- Os montantes a pagar constam do anexo."], ["1- Os montantes apagar constam do anexo."],
      "Alterada", "n.º 1, texto alterado."),
     (["8- O gozo é interpolado por acordo.", "9- A marcação é anual."],
@@ -547,3 +555,92 @@ def test_marca_varias_convencoes_num_so_ficheiro(mesa):
     with zipfile.ZipFile(mesa.root / "3_analise/comparacoes/_marcacao/marcas_01.qdpx") as arquivo:
         raiz = ET.fromstring(arquivo.read("project.qde"))
     assert [f.get("name") for f in raiz.iter(ESPACO + "TextSource")] == [NOME, OUTRA]
+
+
+def test_marcas_de_uma_clausula_renumerada_seguem_as_classes(mesa):
+    """Os subcódigos vêm das classes, e não da frase que se mostra às pessoas."""
+    regras = ["1- O trabalhador passa a ter direito ao registo diário.", "2- O registo é conservado na sede da empresa."]
+    preparar_par(mesa, [*CORPO, "Cláusula 2.ª", "Registo", *regras],
+                 [*CORPO, "Cláusula 2.ª", "Teletrabalho", "1- O regime depende sempre de acordo escrito entre as partes.",
+                  "Cláusula 3.ª", "Registo", "1- O arquivo fica a cargo do serviço competente.",
+                  regras[0].replace("1-", "2-"), regras[1].replace("2-", "3-")])
+    comparar(mesa)
+    comando(mesa, "mark-comparisons")
+    marcas, comentarios = ler_marcas(mesa.root / "3_analise/comparacoes/_marcacao/marcas_01.qdpx")
+    assert [m.split(" \n")[0] for m in marcas["Renumeração interna"]] == ["Cláusula 3.ª - Registo"]
+    assert not marcas["Outra parte por validar"]
+    assert comentarios["Cláusula 3.ª (Registo)"] == (
+        "Renumerada de Cláusula 2.ª para Cláusula 3.ª. Novo: n.º 1. Renumerações internas: 2.")
+
+
+def test_nao_marca_se_a_versao_anterior_mudou(mesa, capsys):
+    preparar_par(mesa)
+    comparar(mesa)
+    mesa.pdf(mesa.pasta() / "ACAP_SINDEL_2023.pdf", Convencao(CORPO))
+    comando(mesa, "convert-comparisons")
+    capsys.readouterr()
+    assert comando(mesa, "mark-comparisons") == 1
+    assert "refaça a comparação" in capsys.readouterr().out
+
+
+def test_nunca_escreve_nas_pastas_da_equipa(mesa):
+    preparar_par(mesa)
+    antiga = mesa.root / "3_analise/comparacoes" / EQUIPA
+    antiga.mkdir()
+    (antiga / (EQUIPA + ".pdf")).write_bytes((mesa.pasta() / (NOME + ".pdf")).read_bytes())
+    mesa.pdf(antiga / "ACAP_2023.pdf", Convencao(ANTERIOR, pagina=501))
+    comparar(mesa)
+    comando(mesa, "compare", "--substituir")
+    assert sorted(p.name for p in antiga.iterdir()) == [EQUIPA + ".pdf", "ACAP_2023.pdf"]
+
+
+def test_um_ficheiro_da_equipa_com_o_mesmo_nome_nao_e_substituido(mesa, capsys):
+    preparar_par(mesa)
+    (mesa.pasta() / "leitura.docx").write_text("notas da equipa", encoding="utf-8")
+    comparar(mesa)
+    assert "Já existe na pasta" in capsys.readouterr().out
+    assert (mesa.pasta() / "leitura.docx").read_text(encoding="utf-8") == "notas da equipa"
+
+
+def test_um_resultado_aberto_noutro_programa_nao_deixa_mistura(mesa, monkeypatch):
+    preparar_par(mesa)
+    comparar(mesa)
+    original = comparacoes.replace_file
+
+    def preso(origem, destino):
+        if destino.name == "leitura.docx":
+            raise PermissionError("ficheiro em uso")
+        original(origem, destino)
+    monkeypatch.setattr(comparacoes, "replace_file", preso)
+    assert comando(mesa, "compare", "--substituir") == 1
+    assert pendentes(mesa)[NOME]["estado"] == "pronta"
+    monkeypatch.undo()
+
+
+def test_escolher_um_pdf_de_outra_pasta_copia_o(mesa, tmp_path):
+    preparar_par(mesa)
+    fora = mesa.pdf(tmp_path / "ACAP_2020.pdf", Convencao(CORPO))
+    assert comando(mesa, "compare", "--pasta", NOME, "--anterior", fora) == 0
+    assert (mesa.pasta() / fora.name).read_bytes() == fora.read_bytes()
+    assert json.loads((mesa.pasta() / "escolha.json").read_text(encoding="utf-8"))["anterior"] == fora.name
+
+
+def test_as_notas_ficam_mesmo_gravadas_pelo_excel_e_antes_da_nomeacao(mesa):
+    mesa.atual(Convencao(NOVA))
+    entrada = next(iter(mesa.entradas.values()))
+    nomeacao = entrada.pop("nomeacao")
+    guardar = Registo(mesa.root / "0_gestao/catalogo/registo_bte.jsonl", mesa.entradas).guardar
+    guardar()
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    caminho = mesa.root / "3_analise/comparacoes/pendentes.csv"
+    linhas = list(pendentes(mesa).values())
+    linhas[0]["observacoes"] = "Pedido à associação"
+    with caminho.open("w", encoding="cp1252", newline="") as f:
+        escritor = csv.DictWriter(f, list(linhas[0]), delimiter=";")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    assert comando(mesa, "prepare-comparisons", "--aplicar") == 0
+    entrada["nomeacao"] = nomeacao
+    guardar()
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert pendentes(mesa)[NOME]["observacoes"] == "Pedido à associação"
