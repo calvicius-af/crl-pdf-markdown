@@ -749,7 +749,6 @@ class ReviewWindow:
         ttk.Button(bar, text='Ir', width=2, command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
         ttk.Button(bar, text='−', width=2, command=lambda: zoom(.8)).pack(side='right')
         ttk.Button(bar, text='+', width=2, command=lambda: zoom(1.25)).pack(side='right', padx=4)
-        ttk.Label(bar, text='Zoom').pack(side='right', padx=(8, 0))
         canvas.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, 'units'))
         show()
         from types import SimpleNamespace
