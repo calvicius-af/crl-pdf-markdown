@@ -53,6 +53,7 @@ def test_corrupt_recent_index_is_preserved_and_reported(tmp_path):
 
 @pytest.mark.skipif(os.environ.get('CRL_TEST_TK') != '1', reason='Ensaio Tk explícito numa sessão gráfica')
 def test_app_reopens_last_review_and_lists_primary_and_derived_folders(tmp_path, monkeypatch):
+    import tkinter as tk
     from tkinter import ttk
 
     from crl_markdown import app
