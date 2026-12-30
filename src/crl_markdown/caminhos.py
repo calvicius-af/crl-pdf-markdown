@@ -85,6 +85,15 @@ def open_with_system(path) -> Path:
     return path
 
 
+def open_folder(path) -> None:
+    """Mostrar uma pasta no Explorador, no Finder ou no gestor de ficheiros."""
+    if os.name == 'nt':
+        os.startfile(plain(str(path)))  # noqa: S606
+    else:
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(path)],  # noqa: S603
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 # Esperas entre tentativas: cerca de 6 s no total.
 REPLACE_WAITS = (.1, .2, .4, .8, 1.6, 3)
 

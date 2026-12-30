@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .caminhos import open_with_system
+from .caminhos import open_folder, open_with_system
 from .pipeline import Options, run
 
 
@@ -485,6 +485,40 @@ def main(argv=None):
         except (ValueError, OSError) as error:
             messagebox.showinfo("Ainda não é possível conferir", str(error))
 
+    def compare_versions():
+        if running.is_set():
+            return
+        if not workspace_path.get():
+            use_workspace()
+        if not workspace_path.get():
+            return
+        from .comparacoes_app import ComparacoesWindow
+        from .review_app import ReviewWindow
+
+        def execute(label, work, after):
+            if running.is_set():
+                messagebox.showinfo("Operação em curso", "Espere que a operação em curso termine.")
+                return
+            begin_operation(label)
+            def worker():
+                try:
+                    reporter = ProgressReporter(lambda line: events.put(("log", line)),
+                                                lambda event: events.put(("progress", event)))
+                    result = work(reporter.log, reporter)
+                except Exception as error:
+                    events.put(("failure", error))
+                    events.put(("done", ""))
+                else:
+                    events.put(("done", ""))
+                    events.put(("call", lambda: after(result)))
+            threading.Thread(target=worker, daemon=True).start()
+
+        ComparacoesWindow(root, Path(workspace_path.get()), execute,
+                          opcoes=lambda: Options(ocr.get(), Path(models.get()) if models.get() else None, offline.get()),
+                          textos=[configured["markdown"]] if configured else [],
+                          abrir=lambda path: open_folder(path) if Path(path).is_dir() else open_with_system(path),
+                          conferir=lambda folder: ReviewWindow(root, folder))
+
     def remember_review_folder(folder):
         try:
             settings.remember_review(Path(folder), workspace_path.get())
@@ -637,6 +671,8 @@ def main(argv=None):
         ("Recuperar importação interrompida…", recover_review_import, "Repõe o estado anterior a uma importação incompleta."),
         ("Entregar aprovados…", deliver_approved, "Cria uma entrega dos documentos já aprovados."),
         ("Reauditar lote (sem nova extração)", reaudit_batch, "Aplica os controlos atuais ao Markdown existente."),
+        ("Comparar versões…", compare_versions,
+         "Compara cada revisão global com a versão completa anterior e prepara o resultado para o MAXQDA."),
     )
     tool_descriptions = []
     for index, (label, command, description) in enumerate(tools):
@@ -664,6 +700,9 @@ def main(argv=None):
             elif kind == "report":
                 report_path = text
                 report_button.configure(state="normal")
+            elif kind == "call":
+                # Fora deste ciclo: uma falha chega à janela de erro sem parar a atividade.
+                root.after(0, text)
             elif kind == "notice":
                 # Depois de a operação terminar, para não ficar «em curso» atrás do aviso.
                 root.after(200, lambda notice=text: messagebox.showinfo(*notice))
