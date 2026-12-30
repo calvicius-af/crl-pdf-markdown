@@ -70,7 +70,8 @@ def test_os_botoes_cabem_na_janela_minima(janela):
         assert botao.winfo_rooty() + botao.winfo_height() <= janela.window.winfo_rooty() + janela.window.winfo_height()
 
 
-def test_o_botao_da_janela_principal_abre_a_comparacao_e_mostra_as_falhas(tmp_path, monkeypatch):
+def _na_janela_principal(tmp_path, monkeypatch, dados, passos):
+    """Abre a aplicação, clica em «Comparar versões…» e corre `passos(root, vistas, esperar)`."""
     import time
     from tkinter import ttk
 
@@ -78,7 +79,7 @@ def test_o_botao_da_janela_principal_abre_a_comparacao_e_mostra_as_falhas(tmp_pa
 
     root, vistas, falhas = tk_root(), [], []
     monkeypatch.setattr(app.tk, "Tk", lambda: root)
-    monkeypatch.setattr(settings, "load", lambda: settings.defaults(tmp_path / "dados"))
+    monkeypatch.setattr(settings, "load", lambda: settings.defaults(dados))
     monkeypatch.setattr(diagnostics, "support_dialog", lambda _root, erro, *a, **k: falhas.append(erro))
     original = comparacoes_app.ComparacoesWindow
     monkeypatch.setattr(comparacoes_app, "ComparacoesWindow", lambda *a, **k: vistas.append(original(*a, **k)))
@@ -88,18 +89,46 @@ def test_o_botao_da_janela_principal_abre_a_comparacao_e_mostra_as_falhas(tmp_pa
             yield filho
             yield from descendentes(filho)
 
+    def esperar(condicao):
+        limite = time.monotonic() + 15
+        while not condicao() and time.monotonic() < limite:
+            root.update()
+            time.sleep(.02)
+        assert condicao()
+
     def ensaiar():
         try:
             root.update()
             next(w for w in descendentes(root) if isinstance(w, ttk.Button)
                  and str(w.cget("text")) == "Comparar versões…").invoke()
-            limite = time.monotonic() + 15
-            while not falhas and time.monotonic() < limite:
-                root.update()
-                time.sleep(.02)
+            passos(vistas[0], falhas, esperar)
         finally:
             root.destroy()
     monkeypatch.setattr(root, "mainloop", ensaiar)
     app.main(["--installed", "--offline", "--models", str(tmp_path / "recursos/modelos")])
-    # Sem registo de recolha, a janela abre e diz o que falta.
-    assert len(vistas) == 1 and "Registo vazio" in str(falhas[0])
+
+
+def test_a_janela_principal_abre_a_comparacao_e_mostra_as_falhas(tmp_path, monkeypatch):
+    def passos(_janela, falhas, esperar):
+        esperar(lambda: falhas)
+        assert "Registo vazio" in str(falhas[0])
+    _na_janela_principal(tmp_path, monkeypatch, tmp_path / "dados", passos)
+
+
+def test_na_janela_principal_os_passos_correm_um_apos_o_outro(tmp_path, monkeypatch):
+    from crl_markdown import comparacoes_app
+
+    mesa = Mesa(tmp_path)
+    mesa.atual(Convencao(NOVA))
+    monkeypatch.setattr(comparacoes_app.messagebox, "askyesno", lambda *a, **k: True)
+
+    def passos(janela, falhas, esperar):
+        esperar(lambda: janela.tree.exists(NOME))
+        janela.botoes["1. Preparar pastas…"].invoke()
+        esperar(lambda: janela.tree.set(NOME, "estado") == comparacoes.ESTADOS["sem_anterior"])
+        assert not falhas and mesa.pasta().is_dir()
+        # Fechar a janela com trabalho em curso não provoca erro.
+        janela.atualizar()
+        janela.window.destroy()
+        esperar(lambda: True)
+    _na_janela_principal(tmp_path, monkeypatch, mesa.root, passos)

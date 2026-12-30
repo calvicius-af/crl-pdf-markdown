@@ -26,7 +26,7 @@ class ComparacoesWindow:
     e chama `depois(resultado)` nela, só se tudo tiver corrido bem."""
 
     def __init__(self, parent, workspace: Path, correr, *, opcoes, textos=(), abrir=None, conferir=None):
-        self.workspace, self.correr, self.opcoes = Path(workspace), correr, opcoes
+        self.workspace, self._executar, self.opcoes = Path(workspace), correr, opcoes
         self.textos, self.abrir, self.conferir = textos, abrir, conferir
         self.linhas = []
         self.window = window = tk.Toplevel(parent)
@@ -68,6 +68,10 @@ class ComparacoesWindow:
                     if e.widget is window else None)
         self.atualizar()
 
+    def correr(self, titulo, trabalho, depois):
+        # Se a janela foi fechada entretanto, o trabalho fica feito mas não há onde o mostrar.
+        self._executar(titulo, trabalho, lambda resultado: self.window.winfo_exists() and depois(resultado))
+
     # Leitura ---------------------------------------------------------------------
 
     def atualizar(self, _resultado=None):
@@ -75,8 +79,6 @@ class ComparacoesWindow:
                     lambda registar, evento: comparacoes.preparar(self.workspace, textos=self.textos), self._mostrar)
 
     def _mostrar(self, linhas):
-        if not self.window.winfo_exists():
-            return
         self.linhas = linhas
         escolhidas = set(self.tree.selection())
         self.tree.delete(*self.tree.get_children())

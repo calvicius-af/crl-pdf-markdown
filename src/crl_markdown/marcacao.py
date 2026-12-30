@@ -247,7 +247,7 @@ def _documento(pasta: Path, extracoes: Extracoes, exportados: dict[str, str] | N
     resultado = registo["resultado"]
     novo = resultado["documentos"]["novo"]
     versao = extracoes.obter(novo["sha256"])
-    d = {"nome": pasta.name, "pasta": pasta.name, "texto": "", "marcas": [], "eliminadas": [], "bloqueios": [],
+    d = {"nome": pasta.name, "pasta": pasta.name, "texto": "", "marcas": [], "eliminadas": [], "sem_par": [], "bloqueios": [],
          "conferir": [], "ano": pasta.name[:4]}
     if versao is None:
         d["bloqueios"].append("a versão atual não tem Markdown da aplicação; converta-a e refaça a comparação")
@@ -277,7 +277,7 @@ def _documento(pasta: Path, extracoes: Extracoes, exportados: dict[str, str] | N
             continue
         nome = (c["nova"] or c["anterior"]) + (f" ({c['titulo']})" if c["titulo"] else "")
         if not c["nova"]:
-            d["eliminadas"].append(nome)
+            d["eliminadas" if c["estado"] == "Eliminada" else "sem_par"].append(nome)
         elif c["estado"] in ESTADOS:
             d["marcas"].append({"id": c["id"], "nome": nome, "estado": c["estado"], "comentario": _comentario(c),
                                 "subcodigos": _subcodigos(c),
@@ -305,7 +305,8 @@ def _verificacao(nome: str, veredicto: str, documentos: list[dict], impressao: s
         linhas += ["", f"## {d['nome']}", "", f"{len(localizadas)} de {len(d['marcas'])} cláusulas marcadas."]
         for titulo, itens in (("Bloqueios", d["bloqueios"]), ("Pontos a conferir", d["conferir"]),
                               ("Não localizadas, a marcar à mão", faltam),
-                              ("Eliminadas, que não existem no texto novo", d["eliminadas"])):
+                              ("Eliminadas, que não existem no texto novo", d["eliminadas"]),
+                              ("Só na versão anterior, por validar", d["sem_par"])):
             if itens:
                 linhas += ["", f"### {titulo}: {d['nome']}", "", *(f"{n}. {item}" for n, item in enumerate(itens, 1))]
         if localizadas:
@@ -364,8 +365,9 @@ def marcar(root: Path, *, pastas=None, exportacao: Path | None = None, textos=()
         for m in d["marcas"]:
             escritor.writerow([d["nome"], m["nome"], m["estado"], m["metodo"], "sim" if m["confirmada"] else "não",
                                m["inicio"], m["fim"], " | ".join(" > ".join(s) for s in m["subcodigos"]), m["comentario"]])
-        for eliminada in d["eliminadas"]:
-            escritor.writerow([d["nome"], eliminada, "Eliminada", "não existe no texto novo", "", "", "", "", ""])
+        for estado, nomes in (("Eliminada", d["eliminadas"]), ("Por validar", d["sem_par"])):
+            for nome_ in nomes:
+                escritor.writerow([d["nome"], nome_, estado, "não existe no texto novo", "", "", "", "", ""])
     atomic_write(base / f"{nome}.csv", tabela.getvalue())
     marcadas = sum(m["inicio"] is not None for d in documentos for m in d["marcas"])
     total = sum(len(d["marcas"]) for d in documentos)
