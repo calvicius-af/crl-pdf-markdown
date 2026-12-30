@@ -122,7 +122,7 @@ def test_percurso_completo_diz_o_que_mudou_e_onde(mesa):
     estados = {titulo: linha["Estado"] for titulo, linha in linhas.items()}
     assert estados == {
         "Preâmbulo": "Igual", "Âmbito e vigência": "Alterada só na forma", "Subsídio de refeição": "Alterada",
-        "Deveres do empregador": "Alterada", "Teletrabalho": "Nova", "Formação profissional": "Alterada",
+        "Deveres do empregador": "Alterada", "Teletrabalho": "Nova", "Formação profissional": "Renumerada",
         "Valor da hora": "Por validar", "Tabela salarial": "Alterada", "Feriado municipal": "Eliminada"}
     assert linhas["Subsídio de refeição"]["O que mudou"] == "n.º 1, texto alterado."
     deveres = linhas["Deveres do empregador"]["O que mudou"]
@@ -232,6 +232,11 @@ def uma_clausula(mesa, antes, depois, titulo="Férias"):
     (["1- O objecto, os factores e a acta do fim-de-semana hão-de constar; quem vêem pára."],
      ["1- O objeto, os fatores e a ata do fim de semana hão de constar; quem veem para."],
      "Alterada só na forma", "n.º 1, só forma."),
+    # Uma vírgula no meio da frase é conteúdo; a pontuação de fecho não.
+    (["1- O trabalhador não pode recusar o serviço."], ["1- O trabalhador não, pode recusar o serviço."],
+     "Alterada", "n.º 1, texto alterado."),
+    (["a) O registo das horas, sempre atual;"], ["a) O registo das horas, sempre atual,"],
+     "Alterada só na forma", "alínea a), só forma."),
     # Um acento que muda a palavra é conteúdo.
     (["1- A pessoa é nomeada pela direção do serviço."], ["1- A pessoa e nomeada pela direção do serviço."],
      "Alterada", "n.º 1, texto alterado."),
@@ -270,7 +275,7 @@ def test_clausulas_trocadas_ficam_as_duas_deslocadas(mesa):
     comparar(mesa)
     linhas = por_titulo(mesa)
     for titulo in ("Férias", "Horários"):
-        assert linhas[titulo]["Estado"] == "Alterada"
+        assert linhas[titulo]["Estado"] == "Renumerada"
         assert "Mudou de posição" in linhas[titulo]["O que mudou"] and "Renumerada" in linhas[titulo]["O que mudou"]
     assert linhas["Âmbito"]["Estado"] == "Igual"
 
@@ -763,3 +768,34 @@ def test_uma_convencao_retificada_para_e_texto_consolidado_sai_do_lote(mesa, cap
     assert comando(mesa, "compare", "--pasta", NOME, "--substituir") == 0
     texto = (mesa.root / "3_analise/comparacoes/pastas_por_decidir.csv").read_text(encoding="utf-8")
     assert NOME in texto and "já não cumpre o critério" in texto
+
+
+def test_renumerada_so_quando_o_conteudo_e_o_mesmo(mesa, capsys):
+    """10.ª que passa a 25.ª com o mesmo texto é «Renumerada»; se um número mudar, é «Alterada»."""
+    def clausula(n, titulo, *regras):
+        return [f"Cláusula {n}.ª", titulo, *regras]
+    fixa = "1- O registo dos tempos é diário e fica na sede da empresa."
+    preparar_par(mesa, [*CORPO, *clausula(2, "Registo", fixa), *clausula(3, "Férias", "1- O período de férias é de 22 dias úteis.")],
+                 [*CORPO, *clausula(2, "Teletrabalho", "1- O regime depende sempre de acordo escrito entre as partes."),
+                  *clausula(3, "Registo", fixa), *clausula(4, "Férias", "1- O período de férias é de 25 dias úteis.")])
+    comparar(mesa)
+    linhas = por_titulo(mesa)
+    assert (linhas["Registo"]["Estado"], linhas["Registo"]["O que mudou"]) == (
+        "Renumerada", "Renumerada de Cláusula 2.ª para Cláusula 3.ª.")
+    assert linhas["Férias"]["Estado"] == "Alterada" and linhas["Férias"]["O que mudou"].startswith("Renumerada de")
+    comando(mesa, "mark-comparisons")
+    marcas, _ = ler_marcas(mesa.root / "3_analise/comparacoes/_marcacao/marcas_01.qdpx")
+    assert [m.split(" \n")[0] for m in marcas["Cláusula renumerada"]] == ["Cláusula 3.ª - Registo"]
+    assert [m.split(" \n")[0] for m in marcas["Cláusula alterada"]] == ["Cláusula 4.ª - Férias"]
+
+
+def test_um_resultado_de_regras_antigas_fica_desatualizado(mesa):
+    preparar_par(mesa)
+    comparar(mesa)
+    caminho = mesa.pasta() / "resultado.json"
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    dados["resultado"]["motor"] = "1.0.0"
+    caminho.write_text(json.dumps(dados), encoding="utf-8")
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert pendentes(mesa)[NOME]["estado"] == "desatualizada"
+    assert comando(mesa, "mark-comparisons") == 1

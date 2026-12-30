@@ -2,7 +2,10 @@
 
 1. Estado: proposto. António Fula aceitou os pontos 1 a 4 em 29/12/2026 e pediu o
    desenvolvimento em 30/12/2026, depois de ler os restantes na
-   [especificação](https://github.com/calvicius-af/crl-pdf-markdown/issues/82).
+   [especificação](https://github.com/calvicius-af/crl-pdf-markdown/issues/82). Em
+   30/12/2026, depois do ensaio, decidiu também as regras do ponto 7 sobre vírgulas e
+   cláusulas renumeradas, aceitou o formato do `leitura.docx` e confirmou que uma
+   convenção «e texto consolidado» pode servir de versão completa anterior.
 2. Data: 30/12/2026.
 3. Revisto para a versão 0.4.0rc12.
 4. Altera o [ADR-0028](0028-comparacao-com-a-versao-completa-anterior.md) nos pontos 1, 3,
@@ -37,7 +40,11 @@ bibliotecas Python impediram que corressem de forma estável.
 7. **Alteração só na forma** inclui a grafia anterior ao Acordo Ortográfico, espaços,
    pontuação e translineação. Um algarismo ou um acento diferente nunca é forma («é» e
    «e», «país» e «pais»), exceto os acentos que o Acordo retirou e as palavras em
-   maiúsculas. Uma vírgula conta como pontuação, como no ADR-0028.
+   maiúsculas. Uma vírgula acrescentada, retirada ou deslocada no meio do texto também é
+   alteração de conteúdo, porque pode mudar o sentido da frase. O sinal que fecha um número
+   ou uma alínea («;» ou «,») continua a ser forma. Uma cláusula que só muda de número, com
+   o mesmo conteúdo, fica **«Renumerada»**. Se algum dos seus números mudar, fica
+   «Alterada», mesmo que também tenha sido renumerada.
 8. **Fórmulas e tabelas com células fundidas** ficam sempre por validar, mesmo com texto
    igual: a leitura pode perder um expoente ou trocar uma célula nas duas versões.
 9. **Uma cláusula sem par só é «Nova» ou «Eliminada»** depois de a equipa confirmar que os
@@ -95,11 +102,13 @@ alterações sem texto consolidado também não se comparam.
    título parecido, semelhança de 0,5 ou risco de extração. Sem isto, uma só dúvida punha
    todas as cláusulas novas por validar.
 2. A deslocação mede-se pela maior sequência que manteve a ordem, e não por qualquer
-   inversão. Mover uma cláusula deixa de assinalar todas as outras. Uma cláusula só renumerada
-   continua «Alterada», como na skill, com a nota «Renumerada de … para …».
+   inversão. Mover uma cláusula deixa de assinalar todas as outras.
 3. Uma alínea nova dentro de uma cláusula com par não depende da confirmação do ponto 9.
 4. Um candidato que já tem outro par claramente melhor não conta como dúvida.
 5. As páginas são procuradas no PDF, sem o extrator da skill.
+6. Na skill, uma cláusula só renumerada era «Alterada» e uma vírgula era forma. O ponto 7
+   da decisão muda as duas regras. Uma cláusula que mantém o número, mas em que números ou
+   alíneas foram renumerados, continua «Alterada».
 
 ## Consequências
 
@@ -107,10 +116,13 @@ alterações sem texto consolidado também não se comparam.
    comparação para ter os ficheiros novos.
 2. Um erro de extração pode aparecer como alteração. Convém conferir as duas versões
    antes, sobretudo tabelas e fórmulas.
-3. As marcas dependem de o MAXQDA guardar o texto do Markdown como no ensaio de
-   07/12/2026 (MAXQDA 27.0.0, um documento). Falta repetir o ensaio com ficheiros desta
-   versão.
-4. Ficam por fazer a descarga automática da versão anterior e as variáveis MAXQDA derivadas
+3. As marcas dependem de o MAXQDA guardar o texto do Markdown como nos ensaios de
+   07/12/2026 (MAXQDA 27.0.0, marcador da skill) e de 30/12/2026 (ficheiro desta versão),
+   ambos com um documento. As cláusulas renumeradas têm um subcódigo próprio, acrescentado
+   depois do segundo ensaio.
+4. Quando as regras do motor mudam, as comparações já feitas ficam assinaladas como
+   desatualizadas e têm de ser refeitas antes de gerar marcas.
+5. Ficam por fazer a descarga automática da versão anterior e as variáveis MAXQDA derivadas
    da comparação ([issue #39](https://github.com/calvicius-af/crl-pdf-markdown/issues/39)).
 
 ## Onde se aplica

@@ -23,7 +23,7 @@ from functools import lru_cache
 
 from .legacy.numeracao import chave_numero
 
-MOTOR = "1.0.0"
+MOTOR = "1.1.0"
 IGUAL, TEXTO, FORMA = "Sem alteração", "Alteração textual", "Alteração de forma"
 RENUMERADA, DESLOCADA = "Renumeração", "Deslocação"
 NOVA, ELIMINADA = "Introdução", "Eliminação"
@@ -158,9 +158,23 @@ def _mesmos_acentos(a: str, b: str) -> bool:
     return len(x) == len(y) and all(c == d or "*" in (c, d) for c, d in zip(x, y))
 
 
+def _virgulas(texto: str) -> list[int]:
+    """Quantas letras e algarismos há antes de cada vírgula do meio do texto.
+
+    A vírgula final («…;» ou «…,» no fim de uma alínea) é só pontuação de fecho."""
+    posicoes, letras = [], 0
+    for c in normalizar_formal(texto).rstrip(" ,;:.!?"):
+        letras += c.isalnum()
+        if c == ",":
+            posicoes.append(letras)
+    return posicoes
+
+
 def so_forma(a: str, b: str) -> bool:
-    """Diferença só de forma. Uma mudança de algarismo ou de acento é de conteúdo."""
-    return chave_formal(a) == chave_formal(b) and _algarismos(a) == _algarismos(b) and _mesmos_acentos(a, b)
+    """Diferença só de forma. Uma mudança de algarismo, de acento ou de vírgula é de conteúdo:
+    qualquer delas pode mudar o sentido."""
+    return (chave_formal(a) == chave_formal(b) and _algarismos(a) == _algarismos(b) and _mesmos_acentos(a, b)
+            and _virgulas(a) == _virgulas(b))
 
 
 @lru_cache(maxsize=65536)

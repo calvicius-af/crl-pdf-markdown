@@ -91,7 +91,8 @@ Os estados na tabela são estes.
 | -------------------- | ----------------------------------------------------------------------------------- |
 | Nova                 | Existe só na versão nova                                                            |
 | Eliminada            | Existe só na versão anterior                                                        |
-| Alterada             | O conteúdo mudou: texto, valores, partes novas ou retiradas, número ou posição      |
+| Alterada             | O conteúdo mudou: texto, valores, vírgulas, partes novas, retiradas ou deslocadas   |
+| Renumerada           | A cláusula mudou de número e manteve o conteúdo                                     |
 | Alterada só na forma | Mudaram espaços, pontuação, maiúsculas ou a grafia anterior ao Acordo Ortográfico   |
 | Por validar          | As regras não decidem; é preciso confirmar no PDF                                   |
 | Igual                | Texto igual                                                                         |
@@ -103,19 +104,26 @@ ainda precisa de confirmação humana.
 As páginas são as do BTE, lidas no rodapé. Ficam em branco quando não foi possível
 localizar o texto com segurança.
 
-Uma cláusula que só mudou de número também fica «Alterada», com a nota «Renumerada de …
-para …». Para a separar das restantes, filtre a coluna **O que mudou**.
+Uma cláusula que só mudou de número, com o mesmo conteúdo, fica «Renumerada», com a nota
+«Renumerada de … para …». Se também mudou o conteúdo, por exemplo de 22 para 25 dias de
+férias, fica «Alterada» e mantém a nota. Uma cláusula com o mesmo número, mas com números
+ou alíneas renumerados no interior, fica «Alterada».
 
 As fórmulas e as tabelas com células fundidas ficam sempre por validar, mesmo com texto
 igual, porque a leitura não garante a sua estrutura.
 
-Uma vírgula acrescentada ou retirada conta como forma. Se a pontuação for importante numa
-cláusula, veja também as «Alterada só na forma».
+Uma vírgula acrescentada ou retirada no meio do texto conta como alteração, porque pode
+mudar o sentido da frase. O sinal que fecha um número ou uma alínea («;» ou «,») e a
+restante pontuação contam como forma.
+
+Uma comparação feita com regras anteriores aparece como desatualizada. Refaça-a antes de
+gerar as marcas.
 
 ## Marcar no MAXQDA
 
 A aplicação gera ficheiros `marcas_NN.qdpx` em `3_analise/comparacoes/_marcacao`, com o
-código «Alterado em AAAA» nas cláusulas alteradas, novas ou por validar. Ao lado fica um
+código «Alterado em AAAA» nas cláusulas alteradas, renumeradas, novas ou por validar. As
+renumeradas têm o subcódigo «Cláusula renumerada», para as poder separar. Ao lado fica um
 relatório `marcas_NN_verificacao.md` com o veredicto e as cláusulas por confirmar.
 
 Antes da primeira utilização num projeto:
@@ -139,8 +147,8 @@ Em cada lote:
 7. Confira no MAXQDA as cláusulas indicadas no relatório.
 
 Os passos foram ensaiados no MAXQDA 27.0.0, em 07/12/2026, com um documento e com o
-marcador que deu origem a esta função. Falta repetir o ensaio com ficheiros desta versão.
-Comece por um só documento.
+marcador que deu origem a esta função. Em 30/12/2026, um ficheiro desta versão, também com
+um documento, foi bem importado. Comece por um só documento.
 
 O subcódigo «Validada pela equipa» fica sempre vazio: é preenchido por pessoas.
 

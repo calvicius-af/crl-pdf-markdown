@@ -1,4 +1,4 @@
-"""QDPX que assinala no MAXQDA as cláusulas alteradas, novas ou por validar (ADR-0038).
+"""QDPX que assinala no MAXQDA as cláusulas alteradas, renumeradas, novas ou por validar (ADR-0038).
 
 O texto de cada documento é o do Markdown em vigor, convertido pelas regras inferidas de
 uma exportação REFI-QDA do MAXQDA 27.0.0 (ensaio de 07/12/2026 com um documento). O
@@ -29,14 +29,14 @@ Q = f"{{{ESPACO}}}"
 BASE = uuid.UUID("6f1c1e0a-5a5e-4c1b-9d0e-000000000c27")
 DATA = "2026-01-01T00:00:00Z"          # fixa, para o ficheiro ser repetível
 MARCAVEIS = {"clausula", "artigo", "anexo"}
-ESTADOS = ("Alterada", "Nova", "Por validar")
+ESTADOS = ("Alterada", "Renumerada", "Nova", "Por validar")
 LIMITE_COMENTARIO = 500                # o MAXQDA corta em 511
 ANCORA, MINIMO, RAZAO = 60, 12, (0.8, 1.25)
 TIPOS = {"texto": "Texto alterado", "novo": "Número ou alínea novos", "renumerado": "Renumeração interna",
          "tabela": "Tabela ou fórmula por validar", "fórmula": "Tabela ou fórmula por validar",
          "outro": "Outra parte por validar"}
 # «Validada pela equipa» fica vazio: só pessoas o preenchem.
-ARVORE = (("Estado", "Cláusula alterada"), ("Estado", "Cláusula nova"), ("Estado", "Só partes por validar"),
+ARVORE = (("Estado", "Cláusula alterada"), ("Estado", "Cláusula renumerada"), ("Estado", "Cláusula nova"), ("Estado", "Só partes por validar"),
           ("Validação", "Confirmada pelo programa"), ("Validação", "Por validar"),
           ("Validação", "Validada pela equipa"),
           *(("Tipo de diferença", nome) for nome in dict.fromkeys(TIPOS.values())))
@@ -164,7 +164,8 @@ def _comentario(clausula: dict) -> str:
 
 
 def _subcodigos(clausula: dict) -> list[tuple[str, str]]:
-    estado = {"Nova": "Cláusula nova", "Alterada": "Cláusula alterada"}.get(clausula["estado"], "Só partes por validar")
+    estado = {"Nova": "Cláusula nova", "Alterada": "Cláusula alterada",
+              "Renumerada": "Cláusula renumerada"}.get(clausula["estado"], "Só partes por validar")
     d = _diferencas(clausula)
     return [("Estado", estado),
             ("Validação", "Por validar" if clausula["por_validar"] else "Confirmada pelo programa"),
@@ -247,7 +248,7 @@ def _documento(pasta: Path, extracoes: Extracoes, exportados: dict[str, str] | N
         return d
     d["nome"] = versao["documento"]
     if versao["markdown_sha256"] != novo["markdown_sha256"] or estado_pasta(pasta, extracoes) != "comparada":
-        d["bloqueios"].append("uma das versões ou a confirmação dos textos mudou depois da comparação; refaça a comparação")
+        d["bloqueios"].append("uma das versões, a confirmação dos textos ou as regras mudou depois da comparação; refaça a comparação")
         return d
     markdown = Path(longpath(versao["markdown"])).read_text(encoding="utf-8")
     d["texto"], titulos = texto_maxqda(markdown)

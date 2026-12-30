@@ -12,18 +12,19 @@ from xml.sax.saxutils import escape
 
 from .diacronia import DESLOCADA, ELIMINADA, FORMA, IGUAL, NOVA, RENUMERADA, RISCO, TEXTO, VALIDAR
 
-ESTADOS = ("Nova", "Eliminada", "Alterada", "Alterada só na forma", "Por validar", "Igual")
+ESTADOS = ("Nova", "Eliminada", "Alterada", "Renumerada", "Alterada só na forma", "Por validar", "Igual")
 EXPLICACAO = {
     "Nova": "Existe só na versão nova.",
     "Eliminada": "Existe só na versão anterior.",
     "Alterada": "O conteúdo mudou: texto, números ou alíneas acrescentados, retirados, renumerados ou deslocados.",
-    "Alterada só na forma": "Mudou apenas a forma (espaços, hífenes, pontuação, maiúsculas ou grafia "
+    "Renumerada": "A cláusula mudou de número e manteve o conteúdo.",
+    "Alterada só na forma": "Mudou apenas a forma (espaços, hífenes, pontuação sem contar as vírgulas, maiúsculas ou grafia "
                             "anterior ao Acordo Ortográfico). O conteúdo é o mesmo.",
     "Por validar": "As regras não decidem (fórmulas, tabelas com células fundidas, correspondências "
                    "ambíguas). Uma pessoa tem de confirmar no PDF.",
     "Igual": "Texto igual nas duas versões.",
 }
-CORES = {"Nova": "E2EFDA", "Eliminada": "FCE4D6", "Alterada": "FFF2CC", "Alterada só na forma": "EDEDED",
+CORES = {"Nova": "E2EFDA", "Eliminada": "FCE4D6", "Alterada": "FFF2CC", "Renumerada": "DDEBF7", "Alterada só na forma": "EDEDED",
          "Por validar": "F8CBAD"}
 LIMITE_CELULA = 32767
 COLUNAS = (("ID", 34), ("Document Group", 20), ("Cláusula anterior", 18), ("Cláusula nova", 18), ("Título", 34),
@@ -86,10 +87,14 @@ def _estado(parte: dict, unidades: list[dict]) -> str:
         return "Nova"
     if ELIMINADA in classes:
         return "Eliminada"
-    if (classes | internas) & {TEXTO, NOVA, ELIMINADA, RENUMERADA, DESLOCADA}:
+    if (classes | internas) & {TEXTO, NOVA, ELIMINADA} or internas & {RENUMERADA, DESLOCADA}:
         return "Alterada"
     if classes & {VALIDAR, RISCO}:
         return "Por validar"
+    if RENUMERADA in classes:           # tenha ou não mudado também de posição
+        return "Renumerada"
+    if DESLOCADA in classes:
+        return "Alterada"
     return "Alterada só na forma" if FORMA in classes | internas else "Igual"
 
 
@@ -135,7 +140,7 @@ def clausulas(resultado: dict) -> list[dict]:
                         == lado["clausula"] and tabela["anterior" if lado is a else "novo"]["ambito"] == lado["ambito"]:
                     destino = tabela["novo" if lado is a else "anterior"]["clausula"]
                     geral.insert(0, f"Tabela igual {'passou para' if lado is a else 'veio de'} {destino}.")
-                    estado = "Alterada" if estado in ("Igual", "Alterada só na forma") else estado
+                    estado = "Alterada" if estado in ("Igual", "Alterada só na forma", "Renumerada") else estado
         if DESLOCADA in r["classes"]:
             geral.insert(0, "Mudou de posição no documento.")
         if RENUMERADA in r["classes"]:

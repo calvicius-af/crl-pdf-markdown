@@ -59,7 +59,7 @@ ESTADOS = {
     "por_extrair": "Falta converter pelo menos uma das versões",
     "pronta": "Pronta para comparar",
     "comparada": "Comparação feita",
-    "desatualizada": "Uma das versões mudou depois da comparação; refazer",
+    "desatualizada": "Uma das versões ou as regras de comparação mudaram; refazer",
     "falhou": "A comparação falhou",
 }
 
@@ -235,6 +235,7 @@ def estado_pasta(pasta: Path, extracoes: Extracoes, sha: str = "") -> str:
                     or (versoes[k] and documentos[k]["markdown_sha256"] != versoes[k]["markdown_sha256"])
                     for k in versoes)
         mudou = mudou or registo["resultado"]["textos_integrais"] != _integrais(pasta, shas["anterior"], shas["novo"])
+        mudou = mudou or registo["resultado"]["motor"] != diacronia.MOTOR
         return "desatualizada" if mudou else "comparada"
     return "pronta" if all(versoes.values()) else "por_extrair"
 
