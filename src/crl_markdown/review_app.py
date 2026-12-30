@@ -725,7 +725,7 @@ class ReviewWindow:
             show()
 
         ttk.Button(bar, text='Anterior', command=lambda: move(-1)).pack(side='left')
-        ttk.Label(bar, textvariable=label, width=18, anchor='center').pack(side='left', padx=6)
+        ttk.Label(bar, textvariable=label, width=15, anchor='center').pack(side='left', padx=6)
         ttk.Button(bar, text='Seguinte', command=lambda: move(1)).pack(side='left')
         wanted = tk.StringVar()
 
