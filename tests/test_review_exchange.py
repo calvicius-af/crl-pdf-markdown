@@ -106,19 +106,20 @@ def test_import_failure_rolls_back_applied_files(reviewed_output, tmp_path, monk
     approve(branch, 'a.pdf', 'Pessoa B')
     approve(branch, 'b.pdf', 'Pessoa B')
     before = inventory(out)
+    import os
     from pathlib import Path
-    replace = Path.replace
+    replace = os.replace
     count = 0
 
     def fail_second(path, target):
         nonlocal count
-        if path.name.startswith('.importacao-'):
+        if Path(path).name.startswith('.importacao-'):
             count += 1
             if count == 2:
                 raise OSError('Interrupção simulada')
         return replace(path, target)
 
-    monkeypatch.setattr(Path, 'replace', fail_second)
+    monkeypatch.setattr(os, 'replace', fail_second)
     with pytest.raises(OSError, match='Interrupção'):
         merge_review(out, branch, reviewer='Coordenador')
     after = inventory(out)

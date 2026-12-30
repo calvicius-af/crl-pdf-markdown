@@ -49,7 +49,8 @@ def test_failed_settings_write_preserves_previous_choice(tmp_path, monkeypatch):
     def deny(*args):
         raise PermissionError("sem escrita")
 
-    monkeypatch.setattr(Path, "replace", deny)
+    monkeypatch.setattr("crl_markdown.caminhos.os.replace", deny)
+    monkeypatch.setattr("crl_markdown.caminhos.time.sleep", lambda _seconds: None)
     with pytest.raises(PermissionError):
         settings.save(settings.defaults(tmp_path / "depois"), config)
     assert settings.load(config) == previous
