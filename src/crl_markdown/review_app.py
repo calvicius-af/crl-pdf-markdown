@@ -1102,8 +1102,9 @@ class CorrectionEditor:
         for name in ('ocorrencia', 'procura', 'procura_atual'):
             self.preview.tag_raise(name)
         self.horizontal = ttk.Scrollbar(edit_body, orient='horizontal', command=self.preview.xview)
-        self.preview.configure(xscrollcommand=self._scroll_horizontal)
+        self.preview.configure(xscrollcommand=self.horizontal.set)
         self.preview_width = 0
+        self.widest_table_line = 0
         self.preview_lines = {}
         self._resize_job = None
         self.preview.bind('<Configure>', self._preview_resized)
@@ -1164,6 +1165,7 @@ class CorrectionEditor:
         shown.configure(yscrollcommand=self.vertical.set)
         self.toggle.configure(text='Ver formatado' if mode == 'codigo' else 'Editar Markdown')
         settings.remember_markdown_view(mode)
+        self._fit_horizontal()
 
     def show_code(self):
         """Mostra o código Markdown, onde se fazem as correções (botão «Editar Markdown»)."""
@@ -1182,6 +1184,9 @@ class CorrectionEditor:
         widget.delete('1.0', 'end')
         self.preview_lines = {}
         lines = preview_lines(self.text.get('1.0', 'end-1c'), self.preview_width)
+        longest = max((line for line, tags, _ in lines if any(t[0].startswith('tabela') for t in tags)),
+                      key=len, default='')
+        self.widest_table_line = self.table_font.measure(longest)
         for number, (line, tags, source) in enumerate(lines, 1):
             widget.insert('end', ('\n' if number > 1 else '') + line)
             for tag, start, end in tags:
@@ -1192,6 +1197,7 @@ class CorrectionEditor:
         for start, _end in zip(*[iter(self.text.tag_ranges('ocorrencia'))] * 2):
             self._mark_preview(int(start.string.split('.')[0]))
         widget.configure(state='disabled')
+        self._fit_horizontal()
 
     def _table_width(self):
         """Caracteres da letra das tabelas que cabem na largura do painel."""
@@ -1206,6 +1212,7 @@ class CorrectionEditor:
     def _refit_tables(self):
         """Refazer as tabelas para a nova largura, sem perder o sítio onde se estava a ler."""
         self._resize_job = None
+        self._fit_horizontal()
         if self.mode != 'formatado' or self._table_width() == self.preview_width:
             return
         top = int(self.preview.index('@0,0').split('.')[0])
@@ -1215,9 +1222,13 @@ class CorrectionEditor:
         if source in self.preview_lines:
             self.preview.yview(f'{self.preview_lines[source][0]}.0')
 
-    def _scroll_horizontal(self, first, last):
-        self.horizontal.set(first, last)
-        if self.mode == 'formatado' and (float(first) > 0 or float(last) < 1):
+    def _fit_horizontal(self):
+        """Barra horizontal só quando uma tabela do documento não cabe na largura.
+
+        Não pode depender das linhas à vista, que é o que o Tk comunica: com uma tabela larga
+        no fundo do painel, a barra tapava-a, deixava de ser precisa, desaparecia, a tabela
+        voltava a ver-se e a janela ficava presa nesse ciclo."""
+        if self.mode == 'formatado' and self.widest_table_line > self.preview.winfo_width() - 24:
             self.horizontal.grid(row=2, column=0, sticky='ew')
         else:
             self.horizontal.grid_remove()

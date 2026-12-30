@@ -108,3 +108,41 @@ def test_fechar_a_janela_ativa_por_teclado_nao_fecha_a_aplicacao(damaged_output)
         assert pedidos == ['sair']
     finally:
         root.destroy()
+
+
+@tk_explicito
+def test_tabela_larga_no_fundo_da_janela_nao_prende_a_vista_formatada(damaged_output):  # noqa: F811
+    """A barra horizontal aparecia e desaparecia sem fim, consoante a tabela estava ou não à vista."""
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        view.reviewer.set('Pessoa de ensaio')
+        view.edit_revision()
+        editor = next(iter(view.editors.values()))[0]
+        correcao = editor.correction
+        colunas = range(14)
+        tabela = [' | '.join(f'Coluna {n:02d} larga' for n in colunas), '|'.join('---' for _ in colunas),
+                  ' | '.join(f'valor {n}' for n in colunas)]
+        correcao.text.delete('1.0', 'end')
+        correcao.text.insert('1.0', '\n\n'.join(f'Parágrafo {n}.' for n in range(12)) + '\n\n'
+                             + '\n'.join(f'| {linha} |' for linha in tabela) + '\n\n'
+                             + '\n\n'.join(f'Fim {n}.' for n in range(40)))
+        mudancas = []
+
+        def contar(_evento):
+            mudancas.append(1)
+            if len(mudancas) == 50:  # sem isto, o defeito deixava o teste preso
+                correcao.preview.configure(xscrollcommand='')
+
+        correcao.horizontal.bind('<Map>', contar)
+        correcao.show_preview()
+        for altura in range(300, 860, 8):
+            editor.geometry(f'900x{altura}')
+            root.update()
+        assert len(mudancas) < 5
+        assert correcao.horizontal.winfo_ismapped()
+        correcao.toggle_view()
+        root.update()
+        assert not correcao.horizontal.winfo_ismapped()
+    finally:
+        root.destroy()
