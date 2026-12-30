@@ -26,7 +26,8 @@ atualizada por um ZIP pequeno, e que se perceba a evolução ao abrir.
    descargas. As versões antigas só vão para o Lixo com autorização expressa.
 6. A montagem faz-se numa pasta que o macOS não indexa, para não criar ligações a mais.
 7. O ícone é o logótipo da equipa, redesenhado a partir da imagem dada pelo António
-   (`scripts/gerar_icone.py`), porque o original tem só 124 por 96 píxeis.
+   (`scripts/gerar_icones.py`), porque o original tem só 124 por 96 píxeis. No Windows
+   aparece nas janelas, nos atalhos e no instalador.
 
 ## Alternativas
 
