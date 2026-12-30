@@ -42,11 +42,26 @@ def close_front_window(event):
     return 'break'
 
 
+def _send_to_focus(root, event):
+    widget = root.focus_get()
+    if widget is not None:
+        widget.event_generate(event)
+
+
 def bind_system_commands(root, close, *, aqua=None):
     """Cmd+Q passa pelas mesmas perguntas que fechar a janela principal; Cmd+W fecha só a ativa."""
     if aqua is None:
         aqua = root.tk.call('tk', 'windowingsystem') == 'aqua'
     if not aqua:
         return
+    # Sem barra de menus própria, o Tk cria «File > Close» e o Cmd+W fechava a principal.
+    import tkinter as tk
+    bar = tk.Menu(root)
+    edit = tk.Menu(bar, tearoff=False)
+    for label, event in (('Cortar', '<<Cut>>'), ('Copiar', '<<Copy>>'), ('Colar', '<<Paste>>'),
+                         ('Selecionar tudo', '<<SelectAll>>')):
+        edit.add_command(label=label, command=lambda name=event: _send_to_focus(root, name))
+    bar.add_cascade(label='Editar', menu=edit)
+    root.configure(menu=bar)
     root.createcommand('::tk::mac::Quit', close)
     root.bind_all('<Command-w>', close_front_window)

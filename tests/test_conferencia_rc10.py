@@ -93,6 +93,7 @@ def test_fechar_a_janela_ativa_por_teclado_nao_fecha_a_aplicacao(damaged_output)
     pedidos = []
     try:
         bind_system_commands(root, lambda: pedidos.append('sair'), aqua=True)
+        assert str(root.cget('menu'))  # sem menu próprio, o do Tk fecha a principal com Cmd+W
         view = ReviewWindow(root, damaged_output)
         view.reviewer.set('Pessoa de ensaio')
         view.edit_revision()

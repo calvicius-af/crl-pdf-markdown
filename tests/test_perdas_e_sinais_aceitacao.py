@@ -141,3 +141,28 @@ def test_segunda_reextracao_conserva_a_primeira(tmp_path, monkeypatch):
     texto = alvo.read_text(encoding='utf-8')
     assert 'Lido por OCR 1' in texto and 'Lido por OCR 2' in texto and 'Por ler' not in texto
     assert texto.startswith('# x')  # título do documento, não o nome interno «doc»
+
+
+def test_formula_fica_em_linha_propria_e_nao_cria_um_numero_novo(tmp_path):
+    preparado = prepare(_documento(
+        (DocItemLabel.TEXT, 'Os pontos calculam-se assim:', 'Os pontos calculam-se assim:'),
+        (DocItemLabel.FORMULA, '', '6 + n - 500 200'),
+        (DocItemLabel.TEXT, 'em que n é o número de trabalhadores.', 'em que n é o número de trabalhadores.')), 'x')
+    assert '6 + n - 500 200' in preparado.markdown.splitlines()
+    pdf = escrever_pdf(tmp_path / 'f.pdf', [[
+        (50, 700, 'Os pontos calculam-se assim:'), (50, 680, '6 + n - 500'), (50, 665, '200'),
+        (50, 640, 'em que n é o número de trabalhadores.')]])
+    _, achados, _ = audit_pdf(pdf, preparado.plain, preparado.structure, preparado.structured_text, 0,
+                              formulas=list(preparado.formulas.values()))
+    assert 'CRITICAL_SYMBOLS' not in {f.rule for f in achados}
+
+
+@pytest.mark.parametrize('linhas, markdown', [
+    ([[(50, 700, 'Grelha A - 1 de janeiro de 2026')]], 'Grelha A - 1 de janeiro de 2026'),
+    ([[(50, 700, 'Voos FRV144'), (50, 685, '-'), (55.5, 685, '6 LVE')]], 'Voos FRV144 - 6 LVE'),
+    ([[(50, 700, 'Atualização'), (50, 685, '-'), (55.5, 685, '26,78 %')]], 'Atualização - 26,78 %'),
+])
+def test_o_mesmo_traco_conta_da_mesma_forma_no_pdf_e_no_markdown(tmp_path, linhas, markdown):
+    pdf = escrever_pdf(tmp_path / 't.pdf', linhas)
+    _, achados, _ = audit_pdf(pdf, markdown + '\n', {'nos': []}, '', 0)
+    assert not {'CRITICAL_SYMBOLS', 'AMOUNTS'} & {f.rule for f in achados}

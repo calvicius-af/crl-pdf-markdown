@@ -28,7 +28,8 @@ dos relatórios e a reprodução no mesmo Mac mostraram:
 ## Decisão
 
 1. No macOS, a aplicação recusa os separadores automáticos. Cmd+W fecha a janela ativa;
-   Cmd+Q faz as mesmas perguntas que fechar a janela principal.
+   Cmd+Q faz as mesmas perguntas que fechar a janela principal. A principal tem um menu
+   próprio, porque o que o Tk cria por omissão fechava a aplicação com Cmd+W.
 2. «Aprovar» está sempre ativo. Com erros por resolver, mostra-os e pede confirmação; ao
    confirmar, ficam registados como falsos alarmes, em nome de quem revê, e só depois se
    regista a aprovação. A regra «não se aprova com erros por resolver» mantém-se.
@@ -41,9 +42,10 @@ dos relatórios e a reprodução no mesmo Mac mostraram:
    secção «Aplicação» do ADR-0032.
 6. O filtro «Família» inclui os tipos de documento de cada pasta («Só: …»).
 7. Quando o Docling não dá texto, usa-se o que leu no PDF. Uma fórmula recuperada dá um
-   aviso, porque os traços de fração se perdem.
+   aviso, porque os traços de fração se perdem, e fica numa linha própria.
 8. Não contam como negativos: o traço antes de uma data por extenso ou de um ordinal, e a
-   marca de lista isolada no início da linha do PDF, fora de tabelas.
+   marca de lista isolada no início da linha do PDF, fora de tabelas. Neste último caso, o
+   PDF não permite distinguir a marca de um sinal: aceita-se o que o Markdown tiver.
 
 ## Consequências
 
@@ -52,7 +54,7 @@ dos relatórios e a reprodução no mesmo Mac mostraram:
 2. A reauditoria não leva decisões nem correções; a aplicação passa a avisar antes.
 3. Mais documentos ficam «Rever», por terem fórmulas a conferir.
 4. Um valor negativo escrito como marca de lista, fora de uma tabela («- 500» no início da
-   linha), deixa de ser contado no PDF; se o Markdown o conservar, é assinalado.
+   linha), deixa de ser conferido.
 5. Uma linha de tabela que o Docling não leu continua a ser um erro, a corrigir à mão.
 
 ## Aplicação

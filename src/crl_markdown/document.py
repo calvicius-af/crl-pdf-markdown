@@ -23,6 +23,7 @@ class Prepared:
     reordered: bool
     tables: int
     transformations: list[dict] = field(default_factory=list)
+    formulas: dict[str, str] = field(default_factory=dict)  # nó Docling: texto em linha
 
 
 def escape_text(text: str) -> str:
@@ -209,7 +210,7 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
     ordered = docling_rules._itens_ordenados(document)
     original = [item for item, _ in document.iterate_items()]
     reordered = [id(item) for item in ordered] != [id(item) for item in original]
-    stream, table_data = [], {}
+    stream, table_data, formula_data, formulas = [], {}, {}, {}
     transformations = []
     for item in ordered:
         if isinstance(item, PictureItem):
@@ -279,6 +280,11 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                     f"Página {page}: fórmula «{' '.join(text.split())[:90]}» copiada do PDF em linha; os "
                     "traços de fração e a posição dos termos perdem-se. Conferir no PDF.",
                     "warning", **item_location(item)))
+                # Numa linha própria: a estruturação juntava-a ao parágrafo seguinte.
+                key = f"CRLFORMULA{len(formula_data)} | CRLFORMULAEND"
+                formula_data[key] = formulas[item.self_ref] = " ".join(text.split())
+                stream.extend([rules.MARCA_TABELA_INI, key, rules.MARCA_TABELA_FIM])
+                continue
             if before != (text or ""):
                 transformations.append({
                     "stage": "normalizacao_item", "node": str(getattr(item, "self_ref", "")),
@@ -296,6 +302,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
     expanded = source
     for key, rows in table_data.items():
         expanded = expanded.replace(key, "\n".join(" | ".join(row) for row in rows))
+    for key, text in formula_data.items():
+        expanded = expanded.replace(key, text)
     structure, structured_text = rules.estruturar(expanded, doc_id, subtipo=subtype)
 
     by_id = {node["id"]: node for node in nodes["nos"]}
@@ -354,7 +362,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                 generated.append(heading)
         for line in body:
             output.append(
-                table_markdown(table_data[line]) if line in table_data else escape_text(line)
+                table_markdown(table_data[line]) if line in table_data
+                else escape_text(formula_data.get(line, line))
             )
     markdown = normalize("\n\n".join(output) + "\n")
     plain = plain_markdown(markdown, generated)
@@ -375,5 +384,5 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
         )
     return Prepared(
         markdown, plain, structure, structured_text, list({f.to_dict()['id']: f for f in findings}.values()), generated, reordered, len(table_data),
-        transformations
+        transformations, formulas
     )

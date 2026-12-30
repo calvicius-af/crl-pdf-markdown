@@ -13,6 +13,7 @@ AMOUNT = re.compile(r"(?<![\d.,])(?:[-−–—+][ \t\u00a0]*)?(?:\d{1,3}(?:[ .\
 SIGNED = re.compile(
     r"(?<![\w.,])[-−–—+][ \t\u00a0]*(?:\d{1,3}(?:[ .\u00a0]\d{3})+|\d+)(?:[.,]\d+)?"
 )
+FORMULA_SIGNED = re.compile(r'[-−–][ \t\u00a0]*\d+(?:[.,]\d+)?')
 CLOCK = re.compile(r'(?:[01]?\d|2[0-3])h[0-5]\dm?(?:[;,.])?')
 CLOCK_BULLET = re.compile(r'[-–—][ \t\u00a0]+(?:[01]?\d|2[0-3])h[0-5]\dm?(?=$|[\s;,.])')
 
@@ -80,8 +81,12 @@ def dedupe_chars(page):
     return filtrada
 
 
-def _pdf_numeric_tokens(pdf: Path, document=None):
-    """Agrupa sinais/milhares contíguos; não concatena colunas afastadas."""
+def _pdf_numeric_tokens(pdf: Path, document=None, list_marks=None):
+    """Agrupa sinais/milhares contíguos; não concatena colunas afastadas.
+
+    `list_marks` recebe os números antecedidos de um traço isolado no início da linha: no
+    PDF não se distingue a marca de lista de um sinal («FRV144\\n- 6 LVE»).
+    """
     with abrir_pdf(pdf, document) as document:
         for page in document.pages:
             words = dedupe_chars(page).extract_words(
@@ -154,6 +159,13 @@ def _pdf_numeric_tokens(pdf: Path, document=None):
                                              and other['x1'] <= previous['x0'] for other in words)
                                  and not same_cell(previous, word))
                     if list_mark:
+                        sign = False
+                        if list_marks is not None:
+                            list_marks.append('-' + value)
+                    # «Baião - 24 de agosto»: a mesma exceção que `signed_values`.
+                    if (sign and re.fullmatch(r'\d{1,2}', value) and index + 2 < len(words)
+                            and words[index + 1]['text'].lower() == 'de'
+                            and re.match(MONTH, words[index + 2]['text'], re.IGNORECASE)):
                         sign = False
                     numeric_tail = re.search(r'(?<![\w.,])[-−–—+]?\d+$', tokens[-1])
                     leading_group = numeric_tail and len(re.sub(r'\D', '', numeric_tail.group())) <= 3
@@ -249,23 +261,23 @@ def text_of_pages(document, pages) -> str:
 
 
 def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
-              docling_document=None, plumber_document=None, ocr_pages=()):
+              docling_document=None, plumber_document=None, ocr_pages=(), formulas=()):
     try:
         aberto = abrir_pdf(pdf, plumber_document)
     except Exception:
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables, reference=reference)
     with aberto as document:
         try:
-            signed, monetary = Counter(), Counter()
-            for value in _pdf_numeric_tokens(pdf, document):
+            signed, monetary, marks = Counter(), Counter(), []
+            for value in _pdf_numeric_tokens(pdf, document, marks):
                 signed.update(signed_values(value))
                 monetary.update(amounts(value))
-            counts = signed, monetary
+            counts = signed, monetary, marks
         except Exception:
             counts = None
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables,
                           reference=reference, shared_document=document, numeric_counts=counts,
-                          docling_document=docling_document, ocr_pages=ocr_pages)
+                          docling_document=docling_document, ocr_pages=ocr_pages, formulas=formulas)
 
 
 def _audit_pdf(
@@ -280,6 +292,7 @@ def _audit_pdf(
     numeric_counts=None,
     docling_document=None,
     ocr_pages=(),
+    formulas=(),
 ):
     try:
         pages, blind_pages = reference if reference is not None else completude.ler_referencia(pdf)
@@ -290,6 +303,9 @@ def _audit_pdf(
     findings = []
     ocr_text = text_of_pages(docling_document, ocr_pages)
     ocr_values = Counter()
+    marks = numeric_counts[2] if numeric_counts is not None else []
+    marked_signs = sum((signed_values(v) for v in marks), Counter())
+    marked_amounts = sum((amounts(v) for v in marks), Counter())
     if measure.erro:
         findings.append(
             Finding(
@@ -333,11 +349,16 @@ def _audit_pdf(
         try:
             expected_symbols += numeric_counts[0] if numeric_counts is not None else pdf_signed_values(pdf)
             actual_symbols += signed_values(plain)
+            for formula in formulas:
+                # «(n - 500) / 200» fica «n - 500 200» em linha: são dois números, não 500 200.
+                if formula in plain:
+                    actual_symbols -= signed_values(formula)
+                    actual_symbols += Counter(canonical_number(v) for v in FORMULA_SIGNED.findall(formula))
         except Exception as exc:
             findings.append(Finding("SIGNED_VALUES_UNAVAILABLE", 0,
                                     f"Não foi possível conferir sinais numéricos: {exc}", "error"))
         critical_missing = expected_symbols - actual_symbols
-        critical_extra = actual_symbols - expected_symbols
+        critical_extra = actual_symbols - expected_symbols - marked_signs
         if ocr_text:
             read = (symbols(ocr_text) + critical_values(ocr_text) + signed_values(ocr_text)) & critical_extra
             critical_extra -= read
@@ -353,6 +374,12 @@ def _audit_pdf(
     try:
         expected, actual = (numeric_counts[1] if numeric_counts is not None else pdf_amounts(pdf)), amounts(plain)
         missing_amounts, extra_amounts = expected - actual, actual - expected
+        for value, count in (marked_amounts & extra_amounts).items():
+            # O mesmo valor, com e sem o traço do início da linha: não há diferença a conferir.
+            same = min(count, missing_amounts[value.removeprefix('-')])
+            extra_amounts[value] -= same
+            missing_amounts[value.removeprefix('-')] -= same
+        missing_amounts, extra_amounts = +missing_amounts, +extra_amounts
         if ocr_text:
             read = amounts(ocr_text) & extra_amounts
             extra_amounts -= read

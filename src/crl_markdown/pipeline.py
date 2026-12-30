@@ -16,7 +16,7 @@ from pathlib import Path
 from . import models
 from .audit import abrir_duas_copias, audit_pdf
 from .caminhos import display, longpath, replace_file
-from .document import plain_markdown, prepare
+from .document import escape_text, plain_markdown, prepare
 from .isolamento import ConversorIsolado, FalhaArranque
 from .legacy import completude
 from .policies import fingerprint, informative, model_fingerprint, policy, profile_context
@@ -304,7 +304,10 @@ def convert_pdf(
             prepared.structure, prepared.structured_text = correction_structure(
                 markdown, prepared.generated_headings, doc_id, subtype)
             prepared.tables = sum(t.type == 'table_open' for t in parser().parse(markdown))
-            prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT']
+            prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT'
+                                 # Uma fórmula já reescrita à mão deixa de estar por conferir.
+                                 and not (f.rule == 'FORMULA' and escape_text(prepared.formulas.get(f.node, ''))
+                                          not in markdown)]
             prepared.transformations.append({'stage': 'correcao_humana',
                 'reason': 'Versão editada separadamente; nova auditoria de conteúdo e estrutura.'})
         title_added = not any(
@@ -329,6 +332,7 @@ def convert_pdf(
             docling_document=result.document,
             plumber_document=plumber_auditoria,
             ocr_pages=pages_read_by_ocr(getattr(converter, 'extraction_options', None)),
+            formulas=list(prepared.formulas.values()),
         )
     finally:
         if plumber_auditoria is not None:

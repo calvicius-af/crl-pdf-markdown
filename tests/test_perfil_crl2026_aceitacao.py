@@ -147,3 +147,15 @@ def test_artigo_que_anuncia_clausulas_alteradas_aditadas_ou_republicadas_e_aceit
 def test_anuncio_sem_clausula_a_seguir_continua_assinalado(tmp_path, monkeypatch):
     avisos = _sem_corpo(_converter(tmp_path, ANUNCIO_SEM_CLAUSULA, monkeypatch))
     assert len(avisos) == 1 and "Artigo 1.º" in avisos[0]
+
+
+def test_anuncio_seguido_de_titulo_solto_e_de_clausula_e_aceite(tmp_path, monkeypatch):
+    caso = ("2026_28_P_C_338_026667_APROSE-STAS", [
+        "Contrato coletivo entre a APROSE e o STAS - Alteração salarial e outras",
+        "Artigo 1.º - Revisão",
+        "As cláusulas 1.ª e 2.ª do contrato são alteradas nos termos seguintes:",
+        "CCT para a atividade de distribuição de seguros",
+        "Cláusula 1.ª",
+        "O presente contrato aplica-se em todo o território nacional.",
+    ])
+    assert _sem_corpo(_converter(tmp_path, caso, monkeypatch)) == []
