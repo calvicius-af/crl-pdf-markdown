@@ -46,12 +46,17 @@ dos relatórios e a reprodução no mesmo Mac mostraram:
 8. Não contam como negativos: o traço antes de uma data por extenso ou de um ordinal, e a
    marca de lista isolada no início da linha do PDF, fora de tabelas. Neste último caso, o
    PDF não permite distinguir a marca de um sinal: aceita-se o que o Markdown tiver.
+9. «Reauditar lote» passa para a pasta nova as decisões e as correções que incidem sobre o
+   mesmo PDF e exatamente o mesmo texto, sem alertas que não existissem na altura. A decisão
+   conserva o nome, as notas e a data de quem decidiu (`carried_from`). O que não passa é
+   indicado pelo nome e pelo motivo (`_auditoria/passagem.json`). A pasta anterior não muda.
 
 ## Consequências
 
 1. O Markdown dos documentos com trechos perdidos muda. Para os corrigir num lote já
    convertido basta «Reauditar lote»: a extração está guardada e não se repete.
-2. A reauditoria não leva decisões nem correções; a aplicação passa a avisar antes.
+2. Uma correção feita sobre um texto que mudou, ou depois de OCR, tem de ser repetida na
+   pasta nova. A reauditoria pela linha de comandos continua sem passar decisões.
 3. Mais documentos ficam «Rever», por terem fórmulas a conferir.
 4. Um valor negativo escrito como marca de lista, fora de uma tabela («- 500» no início da
    linha), deixa de ser conferido.
@@ -59,6 +64,6 @@ dos relatórios e a reprodução no mesmo Mac mostraram:
 
 ## Aplicação
 
-`janelas.py`, `pre_visualizacao.py`, `review_app.py`, `app.py`, `ui_labels.py`, `audit.py`,
+`passagem.py`, `janelas.py`, `pre_visualizacao.py`, `review_app.py`, `app.py`, `ui_labels.py`, `audit.py`,
 `document.py`, `page_ocr.py`, `revisions.py`, `pipeline.py`, `isolamento.py`;
 `tests/test_conferencia_rc10.py`, `tests/test_perdas_e_sinais_aceitacao.py`.

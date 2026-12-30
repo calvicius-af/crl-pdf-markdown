@@ -58,6 +58,9 @@ de correções, que conserva o original e cria uma publicação auditada separad
    **Pasta de saída** e clique em **Reauditar lote (sem nova extração)**.
    A operação verifica a cache e cria uma pasta nova. O campo de saída passa a
    apontar para essa nova corrida quando termina; a anterior fica conservada.
+   As decisões e as correções passam quando o texto é exatamente o mesmo e não há
+   alertas novos, com o nome e a data de quem decidiu. No fim, uma mensagem indica
+   as que têm de ser repetidas e porquê; a lista fica em `_auditoria/passagem.json`.
 2. Abra **Conferir / aprovar…**. O nome de quem revê fica guardado neste
    computador e aparece no topo da janela; altere-o se outra pessoa rever.
    Filtre pela **Decisão** (por omissão, **Por decidir**: só o trabalho que falta;

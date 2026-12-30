@@ -582,8 +582,9 @@ def main(argv=None):
                 "A reauditoria aplica as regras atuais à extração original, numa pasta nova, e a "
                 "conferência passa a abrir essa pasta.\n\n"
                 f"Nesta pasta há {corrected} documento(s) corrigidos ou relidos com OCR e {decided} com "
-                "decisão. Não passam para a pasta nova: ficam guardados aqui, e terá de os repetir "
-                "lá.\n\nContinuar?"):
+                "decisão. Passam para a pasta nova os que têm exatamente o mesmo texto e nenhum "
+                "alerta novo, com o nome e a data de quem decidiu. No fim mostra-se a lista dos que "
+                "têm de ser repetidos. Esta pasta fica como está.\n\nContinuar?"):
             return
         reaudit_cancel.clear()
         begin_operation("A reauditar o Markdown")
@@ -595,6 +596,11 @@ def main(argv=None):
                                                cancel_event=reaudit_cancel, include_history=True)
                 events.put(("output", str(destination)))
                 events.put(("report", destination / "_auditoria/diagnostico.md"))
+                if corrected or decided:
+                    from .passagem import carry_reviews, summary
+                    carried = carry_reviews(current_output, destination,
+                                            progress=lambda line: events.put(("log", line)))
+                    events.put(("notice", ("Decisões e correções", summary(carried))))
                 events.put(("log", f"Reauditoria terminada: {len(reports)} documentos. Nova saída: {destination}"))
             except (ValueError, OSError, RuntimeError) as error:
                 events.put(("failure", error))
@@ -658,6 +664,9 @@ def main(argv=None):
             elif kind == "report":
                 report_path = text
                 report_button.configure(state="normal")
+            elif kind == "notice":
+                # Depois de a operação terminar, para não ficar «em curso» atrás do aviso.
+                root.after(200, lambda notice=text: messagebox.showinfo(*notice))
             elif kind == "done":
                 running.clear()
                 operation.finish(failed=operation_failed)

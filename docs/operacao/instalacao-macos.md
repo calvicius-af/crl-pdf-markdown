@@ -45,7 +45,8 @@ registo a guardar, em `~/Library/Logs/CRL-PDF-Markdown`.
 Comece com uma pasta de saída nova: não continue no Mac uma pasta de saída criada
 por uma versão anterior à 0.4.0rc10, porque a aplicação trata-a como outra conversão.
 Para aproveitar um lote já convertido, escolha essa pasta e use **Reauditar lote**: as
-regras novas aplicam-se à extração guardada, numa pasta ao lado, em poucos minutos.
+regras novas aplicam-se à extração guardada, numa pasta ao lado, em poucos minutos. As
+aprovações e correções cujo texto não mudou passam para a pasta nova.
 
 Na lista de aplicações abertas pode aparecer o nome Python em vez de CRL. A versão
 em uso está sempre no título da janela.
