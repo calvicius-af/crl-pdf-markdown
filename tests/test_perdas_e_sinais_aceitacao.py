@@ -166,3 +166,28 @@ def test_o_mesmo_traco_conta_da_mesma_forma_no_pdf_e_no_markdown(tmp_path, linha
     pdf = escrever_pdf(tmp_path / 't.pdf', linhas)
     _, achados, _ = audit_pdf(pdf, markdown + '\n', {'nos': []}, '', 0)
     assert not {'CRITICAL_SYMBOLS', 'AMOUNTS'} & {f.rule for f in achados}
+
+
+def test_texto_antes_e_depois_da_formula_mantem_se_inteiro():
+    longo = 'O período normal de trabalho é fixado por acordo entre as partes outorgantes. ' * 4
+    paragrafos = ['Cláusula 1.ª', 'Âmbito', longo.strip(), 'Cláusula 2.ª', 'Retribuição horária',
+                  'A retribuição horária calcula-se assim:', None, 'sendo RM o valor da retribuição mensal.',
+                  'Cláusula 3.ª', 'Férias', longo.strip()]
+    preparado = prepare(_documento(*[
+        (DocItemLabel.FORMULA, '', '(RM × 12) : (52 × n)') if texto is None
+        else (DocItemLabel.TEXT, texto, texto) for texto in paragrafos]), 'x')
+    linhas = preparado.markdown.splitlines()
+    assert '(RM × 12) : (52 × n)' in linhas
+    for texto in filter(None, paragrafos):
+        assert texto in preparado.markdown, texto
+    assert preparado.markdown.count(longo.strip()) == 2
+
+
+def test_sinal_mais_de_uma_formula_conta_nos_dois_lados(tmp_path):
+    formula = 'CF = 0,5 NH + 0,1 (NT + 0,1 NF)'
+    preparado = prepare(_documento((DocItemLabel.TEXT, 'Cálculo:', 'Cálculo:'),
+                                   (DocItemLabel.FORMULA, '', formula)), 'x')
+    pdf = escrever_pdf(tmp_path / 'm.pdf', [[(50, 700, 'Cálculo:'), (50, 680, formula)]])
+    _, achados, _ = audit_pdf(pdf, preparado.plain, preparado.structure, preparado.structured_text, 0,
+                              formulas=list(preparado.formulas.values()))
+    assert 'CRITICAL_SYMBOLS' not in {f.rule for f in achados}

@@ -742,13 +742,13 @@ class ReviewWindow:
             show()
             return True
 
-        ttk.Label(bar, text='Ir para a página').pack(side='left', padx=(8, 4))
+        ttk.Label(bar, text='Ir para').pack(side='left', padx=(6, 2))
         entry = ttk.Entry(bar, textvariable=wanted, width=4)
         entry.pack(side='left')
         entry.bind('<Return>', lambda _e: go_to(wanted.get()))
-        ttk.Button(bar, text='Ir', width=3, command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
-        ttk.Button(bar, text='−', width=3, command=lambda: zoom(.8)).pack(side='right')
-        ttk.Button(bar, text='+', width=3, command=lambda: zoom(1.25)).pack(side='right', padx=4)
+        ttk.Button(bar, text='Ir', width=2, command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
+        ttk.Button(bar, text='−', width=2, command=lambda: zoom(.8)).pack(side='right')
+        ttk.Button(bar, text='+', width=2, command=lambda: zoom(1.25)).pack(side='right', padx=4)
         ttk.Label(bar, text='Zoom').pack(side='right', padx=(8, 0))
         canvas.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, 'units'))
         show()
@@ -1143,7 +1143,7 @@ class CorrectionEditor:
         ]
         for button in self.buttons:
             button.pack(side='left', padx=4)
-        self.hint = ttk.Label(controls, text='Depois, aprove ou rejeite na janela Rever documentos.')
+        self.hint = ttk.Label(controls, text='Depois, aprove ou rejeite em Rever documentos.')
         self.hint.pack(side='left', padx=8)
         # Indicação de trabalho em curso na própria janela (issue #75).
         self.working = False

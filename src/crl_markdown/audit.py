@@ -13,7 +13,7 @@ AMOUNT = re.compile(r"(?<![\d.,])(?:[-−–—+][ \t\u00a0]*)?(?:\d{1,3}(?:[ .\
 SIGNED = re.compile(
     r"(?<![\w.,])[-−–—+][ \t\u00a0]*(?:\d{1,3}(?:[ .\u00a0]\d{3})+|\d+)(?:[.,]\d+)?"
 )
-FORMULA_SIGNED = re.compile(r'[-−–][ \t\u00a0]*\d+(?:[.,]\d+)?')
+FORMULA_SIGNED = re.compile(r'[-−–+][ \t\u00a0]*\d+(?:[.,]\d+)?')
 CLOCK = re.compile(r'(?:[01]?\d|2[0-3])h[0-5]\dm?(?:[;,.])?')
 CLOCK_BULLET = re.compile(r'[-–—][ \t\u00a0]+(?:[01]?\d|2[0-3])h[0-5]\dm?(?=$|[\s;,.])')
 

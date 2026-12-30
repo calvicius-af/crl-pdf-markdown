@@ -302,8 +302,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
     expanded = source
     for key, rows in table_data.items():
         expanded = expanded.replace(key, "\n".join(" | ".join(row) for row in rows))
-    for key, text in formula_data.items():
-        expanded = expanded.replace(key, text)
+    for key, formula in formula_data.items():
+        expanded = expanded.replace(key, formula)
     structure, structured_text = rules.estruturar(expanded, doc_id, subtipo=subtype)
 
     by_id = {node["id"]: node for node in nodes["nos"]}
