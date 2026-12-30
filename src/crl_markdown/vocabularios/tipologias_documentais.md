@@ -86,7 +86,7 @@ documento presente no registo.
 
 ## Conversão e auditoria
 
-Na GUI, as alterações/deliberações entram em **Convenções (inclui ACEP/ACCE/ACCG)**.
+Na GUI, as alterações/deliberações entram em **Convenções (inclui ACEP/ACCE/ACCG, retificações e deliberações)**.
 As cessações podem ser escolhidas em **Cessações de vigência**. **Todos os
 documentos IRCT** inclui todas as famílias. Na CLI, usar `convert --workspace
 PASTA --familia cessacao` ou `--familia todos`.

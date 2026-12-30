@@ -35,7 +35,7 @@ def test_estado_mostra_o_perfil_e_a_sua_origem(damaged_output):  # noqa: F811
     try:
         view = ReviewWindow(root, damaged_output)
         root.update()
-        assert 'Não identificado (pelo nome do ficheiro)' in view.status.get()
+        assert 'Tipo de documento: Não identificado (segundo o nome do ficheiro)' in view.status.get()
     finally:
         root.destroy()
 
@@ -262,16 +262,30 @@ def test_painel_abre_na_pre_visualizacao_e_a_escolha_persiste(damaged_output,  #
 
 
 def test_pre_visualizacao_formata_titulos_listas_tabelas_e_negrito():
-    from crl_markdown.review_app import preview_lines
+    from crl_markdown.pre_visualizacao import preview_lines
     linhas = preview_lines('# Título\n\n## Cláusula 1.ª\n- item\n| A | B |\n|---|---|\n'
                            '| 1 | 2 |\nTexto **forte** e \\* asterisco.\n<!-- image -->')
-    textos = [texto for texto, _ in linhas]
-    assert textos[:5] == ['Título', '', 'Cláusula 1.ª', '• item', 'A │ B']
-    assert textos[6] == '1 │ 2'
-    assert textos[7] == 'Texto forte e * asterisco.'
-    assert ('negrito', 6, 11) in linhas[7][1]
-    assert textos[8] == '[imagem]'
-    assert len(linhas) == 9  # uma linha por linha do Markdown, para os avisos apontarem certo
+    textos = [texto for texto, _, _ in linhas]
+    assert textos[:4] == ['Título', '', 'Cláusula 1.ª', '• item']
+    assert textos[4:9] == ['┌───┬───┐', '│ A │ B │', '├───┼───┤', '│ 1 │ 2 │', '└───┴───┘']
+    assert textos[9] == 'Texto forte e * asterisco.'
+    assert ('negrito', 6, 11) in linhas[9][1]
+    assert textos[10] == '[imagem]'
+    # Cada linha da vista sabe de que linha do Markdown veio, para os avisos apontarem certo.
+    assert [origem for _, _, origem in linhas] == [1, 2, 3, 4, 5, 5, 6, 7, 7, 8, 9]
+
+
+def test_tabela_larga_quebra_dentro_das_celulas_e_fica_alinhada():
+    from crl_markdown.pre_visualizacao import preview_lines
+    linhas = preview_lines(
+        '| Nível qualificação | Gr. sal. | A |\n|---|---|---|\n'
+        '| Série H - Carreira 1 - SEP - Altamente qualificados | L | 4.00 |\n|  | K | 10 % |', width=44)
+    assert len({len(texto) for texto, _, _ in linhas}) == 1  # grelha direita
+    assert len(linhas[0][0]) <= 44
+    corpo = [texto for texto, _, origem in linhas if origem == 3]
+    assert len(corpo) > 1 and corpo[0].endswith('4.00 │')
+    assert ' '.join(linha.split('│')[1].strip() for linha in corpo) == (
+        'Série H - Carreira 1 - SEP - Altamente qualificados')
 
 
 @tk_explicito

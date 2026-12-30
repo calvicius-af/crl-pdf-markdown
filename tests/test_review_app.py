@@ -33,7 +33,7 @@ def test_native_review_window_opens_editor_and_blocks_unresolved_errors(damaged_
         assert view.approve.winfo_ismapped()
         assert view.approve.winfo_rooty() + view.approve.winfo_height() <= (
             view.window.winfo_rooty() + view.window.winfo_height())
-        assert str(view.approve['state']) == 'disabled'
+        assert str(view.approve['state']) == 'normal'  # explica e pede confirmação (ADR-0036)
         assert 'Bloqueado' in view.status.get()
         assert len(view.findings.get_children()) > 0
         view.reviewer.set('Revisor de ensaio')

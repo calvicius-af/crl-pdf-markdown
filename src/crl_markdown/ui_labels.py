@@ -27,7 +27,8 @@ PROFILES = {
     'deliberacao_comissao_paritaria': 'Deliberação de comissão paritária',
 }
 # Origem do perfil documental (issue #67): o catálogo da pasta tem precedência.
-PROFILE_ORIGINS = {'catalogo_rnc': 'pelo catálogo', 'nome_canonico': 'pelo nome do ficheiro'}
+PROFILE_ORIGINS = {'catalogo_rnc': 'segundo o catálogo do BTE',
+                   'nome_canonico': 'segundo o nome do ficheiro'}
 FAMILIES = {'convencoes': 'Convenções', 'portarias_extensao': 'Portarias de extensão',
             'acordos_adesao': 'Acordos de adesão', 'acordaos': 'Acórdãos',
             'cessacoes_vigencia': 'Cessações de vigência', 'avisos': 'Avisos', '.': 'Documentos na raiz'}

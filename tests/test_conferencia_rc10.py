@@ -1,0 +1,84 @@
+"""Observações do António sobre a rc9 no Mac (30/12/2026), pela janela de conferência."""
+import json
+
+from crl_markdown.review_app import ReviewWindow, family_choices
+from crl_markdown.validation import _load, decision_state
+from tests.conftest import tk_root
+from tests.test_conferencia_rc8 import (  # noqa: F401
+    _esperar,
+    sem_dialogos_bloqueantes,
+    tk_explicito,
+)
+from tests.test_desktop_distribution import (
+    collect_destroyed_tk_windows_on_main_thread,  # noqa: F401
+)
+from tests.test_revisions import damaged_output  # noqa: F401
+from tests.test_validation import reviewed_output  # noqa: F401
+
+
+@tk_explicito
+def test_aprovar_documento_bloqueado_mostra_os_erros_e_aprova_se_confirmado(
+        damaged_output, monkeypatch):  # noqa: F811
+    perguntas = []
+    resposta = [False]
+    monkeypatch.setattr('tkinter.messagebox.askyesno',
+                        lambda t, m, **k: perguntas.append(m) or resposta[0])
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        view.reviewer.set('Pessoa de ensaio')
+        assert view.current[2]['quality_status'] == 'blocked'
+        view.approve.invoke()
+        root.update()
+        assert 'por resolver' in perguntas[0]
+        documento = _load(damaged_output)['documents'][0]
+        assert decision_state(damaged_output, documento)[0] == 'por_decidir'  # «Não» nada muda
+        assert not (damaged_output / '_auditoria/correcoes').exists()
+
+        resposta[0] = True
+        nome = view.selected.get()
+        view.approve.invoke()
+        _esperar(root, view)
+        registos = [json.loads(p.read_text(encoding='utf-8'))
+                    for p in (damaged_output / '_auditoria/revisoes').rglob('*.json')]
+        assert [(r['decision'], r['reviewer'], r['relative_source']) for r in registos] == [
+            ('aprovado', 'Pessoa de ensaio', nome)]
+        view.decision.set('Aprovado')
+        view.filter_documents()
+        assert view.selected.get() == nome
+        resolvidos = [f for f in view.current[2]['findings'] if f.get('resolution')]
+        assert resolvidos and all(f['resolution']['action'] == 'falso_alarme'
+                                  and f['resolution']['reviewer'] == 'Pessoa de ensaio'
+                                  for f in resolvidos)
+    finally:
+        root.destroy()
+
+
+def test_filtro_familia_isola_deliberacoes_dentro_das_convencoes():
+    documentos = [
+        {'relative_source': 'convencoes/a.pdf', 'document_profile': 'convencao_privada'},
+        {'relative_source': 'convencoes/b.pdf', 'document_profile': 'deliberacao_comissao_paritaria'},
+        {'relative_source': 'portarias_extensao/c.pdf', 'document_profile': 'portaria'},
+    ]
+    assert list(family_choices(documentos)) == [
+        'Convenções', 'Só: Convenção privada', 'Só: Deliberação de comissão paritária',
+        'Portarias de extensão']
+
+
+@tk_explicito
+def test_filtro_familia_mostra_so_o_tipo_escolhido(reviewed_output):  # noqa: F811
+    from tests.test_review_exchange import add_second
+    add_second(reviewed_output)
+    caminho = reviewed_output / '_auditoria/manifest.json'
+    manifesto = json.loads(caminho.read_text(encoding='utf-8'))
+    manifesto['documents'][0]['document_profile'] = 'convencao_privada'
+    manifesto['documents'][1]['document_profile'] = 'deliberacao_comissao_paritaria'
+    caminho.write_text(json.dumps(manifesto), encoding='utf-8')
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, reviewed_output)
+        view.family.set('Só: Deliberação de comissão paritária')
+        view.filter_documents()
+        assert list(view.choices['values']) == [manifesto['documents'][1]['relative_source']]
+    finally:
+        root.destroy()
