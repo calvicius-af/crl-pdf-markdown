@@ -2,7 +2,6 @@
 
 import errno
 import json
-import os
 import platform
 import re
 import sys
@@ -159,7 +158,7 @@ def export_support(target, *, error=None, context="Interface", log="", attachmen
                 if path.is_file() and path.suffix in {".json", ".md", ".txt", ".jsonl", ".log", ".csv"}:
                     archive.writestr(f"relatorios/{index}-{path.name}",
                                      safe_detail(path.read_text(encoding="utf-8", errors="replace")))
-        os.replace(temporary, target)
+        replace_file(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
 

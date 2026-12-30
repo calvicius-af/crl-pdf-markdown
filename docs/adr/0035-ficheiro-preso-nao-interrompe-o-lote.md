@@ -2,7 +2,7 @@
 
 1. Estado: aceite pelo António a 29/12/2026 (juntar as correções de 03/12 na rc9).
 2. Data: 29/12/2026.
-3. Revisto para a versão 0.4.0rc9.
+3. Revisto para a versão 0.4.0rc11.
 
 ## Contexto
 
@@ -25,6 +25,11 @@ foram escritas nesse dia, mas ficaram só no Mac de trabalho.
 6. O bloqueio da pasta já não escreve antes de bloquear: no Windows, abrir uma pasta
    nova em duas janelas ao mesmo tempo dava «Permission denied» em vez de «Esta pasta
    está a ser usada por outra operação».
+7. Desde a 0.4.0rc11, as mesmas esperas valem para a entrega, a cópia de revisão, a
+   configuração, o relatório de apoio e os XLSX. Mudar o nome de uma pasta falha se um
+   só dos seus ficheiros estiver a ser lido (`caminhos.rename_folder`).
+8. Desde a 0.4.0rc11, organizar PDF numa partilha Windows que não aceite ligações
+   físicas usa a cópia exclusiva, como já acontecia noutros sistemas.
 
 ## Consequências
 

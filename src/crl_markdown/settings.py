@@ -5,6 +5,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from .caminhos import replace_file
+
 PATH_LABELS = {
     "workspace": "Pasta de trabalho RNC (catálogo e vocabulários)",
     "indices": "Índices Excel",
@@ -117,7 +119,7 @@ def save(values, path=None):
             temporary.unlink(missing_ok=True)
             raise
     try:
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

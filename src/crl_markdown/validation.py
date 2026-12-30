@@ -201,7 +201,7 @@ def _decision(output: Path, document: dict, report_path: Path):
 
 def deliver(output: Path, destination: Path) -> Path:
     """Cria entrega nova, completa e imutável; só documentos com revisão integral."""
-    from .caminhos import like, longpath
+    from .caminhos import like, longpath, rename_folder
     requested = destination
     output, destination = longpath(output), longpath(destination)
     with exclusive(output / '_auditoria/.operacao.lock'):
@@ -262,7 +262,7 @@ def deliver(output: Path, destination: Path) -> Path:
             # Uma pasta nova impede substituir um corpus já importado/codificado.
             if destination.exists():
                 raise FileExistsError('A pasta de entrega foi criada por outra operação; escolha outro nome.')
-            staging.rename(destination)
+            rename_folder(staging, destination)
         finally:
             if staging.exists():
                 shutil.rmtree(staging)

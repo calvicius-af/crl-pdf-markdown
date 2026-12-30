@@ -95,10 +95,23 @@ def replace_file(temporary, target):
     No Windows, a sincronização, o antivírus ou um leitor podem segurar o
     destino por momentos e a substituição falha com WinError 5 ou 32.
     """
+    _insist(os.replace, temporary, target)
+
+
+def rename_folder(source, target):
+    """Dá o nome final a uma pasta acabada de escrever, com as mesmas esperas.
+
+    Basta a sincronização ou o antivírus estar a ler um dos ficheiros novos para o
+    Windows recusar a mudança de nome da pasta inteira.
+    """
+    _insist(os.rename, source, target)
+
+
+def _insist(operation, source, target):
     for wait in REPLACE_WAITS:
         try:
-            os.replace(temporary, target)
+            operation(source, target)
             return
         except PermissionError:
             time.sleep(wait)
-    os.replace(temporary, target)
+    operation(source, target)

@@ -26,7 +26,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import nomeacao, tipologias
-from .caminhos import like, longpath
+from .caminhos import like, longpath, replace_file
 from .recolha import sem_acentos
 
 PASTA = Path("2_processamento/maxqda")
@@ -766,7 +766,7 @@ def escrever(pasta: Path, resultado: Resultado) -> list[Path]:
             temporario = Path(handle.name)
         try:
             livro.save(temporario)
-            temporario.replace(caminho)
+            replace_file(temporario, caminho)
         finally:
             temporario.unlink(missing_ok=True)
         caminhos.append(like(caminho, pedido))

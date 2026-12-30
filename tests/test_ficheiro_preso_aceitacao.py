@@ -5,6 +5,7 @@ lote a meio. O lote tem de continuar e dizer o que ficou por converter.
 """
 
 import csv
+import errno
 import io
 import os
 import zipfile
@@ -12,11 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from crl_markdown import caminhos, diagnostics, pipeline, settings
+from crl_markdown import caminhos, diagnostics, naming, pipeline, settings
 from crl_markdown.isolamento import ErroNoProcesso
 from crl_markdown.pipeline import Options, run
+from crl_markdown.validation import decide, deliver
 from crl_markdown.workspace import initialize, workspace_root
 from tests.test_pipeline import converter  # noqa: F401
+from tests.test_validation import reviewed_output  # noqa: F401
 
 
 @pytest.fixture
@@ -229,3 +232,40 @@ def test_pasta_em_uso_no_primeiro_arranque_da_a_mensagem_certa(tmp_path):
                 pass
     with exclusive(ficheiro):
         pass
+
+
+def test_entrega_espera_por_uma_pasta_presa_por_instantes(reviewed_output, tmp_path, monkeypatch, sem_espera):  # noqa: F811
+    """No Windows, um ficheiro novo a ser lido pela sincronização prende a pasta inteira."""
+    decide(reviewed_output, "a.pdf", reviewer="Pessoa A", decision="aprovado", scope="integral", notes="Conferido.")
+    original, tentativas = os.rename, []
+
+    def rename(source, target):
+        tentativas.append(Path(target).name)
+        if len(tentativas) <= 2:
+            raise PermissionError(13, "Acesso negado", str(target))
+        return original(source, target)
+
+    monkeypatch.setattr(caminhos.os, "rename", rename)
+    assert deliver(reviewed_output, tmp_path / "entrega").is_file()
+    assert tentativas == ["entrega"] * 3
+    assert not list(tmp_path.glob(".crl-entrega-*"))
+
+
+@pytest.mark.parametrize("codigo", [errno.EINVAL, errno.EACCES])
+def test_organizar_pdf_numa_partilha_windows_sem_hard_links(tmp_path, monkeypatch, codigo):
+    origem = tmp_path / "a.pdf"
+    origem.write_bytes(b"%PDF de ensaio")
+
+    def link(*_args, **_kwargs):
+        raise OSError(codigo, "Função incorreta")
+
+    monkeypatch.setattr(naming.os, "link", link)
+    naming._copy_verified(origem, tmp_path / "irct/b.pdf", naming.sha256_ficheiro(origem))
+    assert (tmp_path / "irct/b.pdf").read_bytes() == b"%PDF de ensaio"
+    assert [p.name for p in (tmp_path / "irct").iterdir()] == ["b.pdf"]
+
+
+def test_configuracao_presa_por_instantes_e_gravada(tmp_path, monkeypatch, sem_espera):
+    prender(monkeypatch, lambda _alvo, vez: vez <= 2)
+    settings.save(settings.defaults(tmp_path / "CRL"), tmp_path / "pastas.json")
+    assert settings.load(tmp_path / "pastas.json")
