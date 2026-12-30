@@ -1,6 +1,24 @@
-"""Comportamento das janelas no macOS (ADR-0036)."""
+"""Ícone das janelas e comportamento no macOS (ADR-0036)."""
 
 import sys
+from pathlib import Path
+
+ICONS = Path(__file__).resolve().parent / 'icones'
+
+
+def set_icon(root):
+    """Logótipo CRL nas janelas e, no macOS, na Dock.
+
+    O ícone do pacote .app não chega: quem corre é o Python embutido, e o Tk põe na Dock
+    o seu próprio ícone. No Windows acontece o mesmo com o pythonw.exe.
+    """
+    import tkinter as tk
+    name = 'crl-mac.png' if sys.platform == 'darwin' else 'crl.png'
+    try:
+        root.iconphoto(True, tk.PhotoImage(master=root, file=str(ICONS / name)))
+        return True
+    except tk.TclError:
+        return False  # Sem o ícone a aplicação funciona na mesma.
 
 
 def separate_windows():

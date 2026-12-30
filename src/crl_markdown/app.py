@@ -17,9 +17,10 @@ def main(argv=None):
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--installed", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    from .janelas import bind_system_commands, separate_windows
+    from .janelas import bind_system_commands, separate_windows, set_icon
     separate_windows()
     root = tk.Tk()
+    set_icon(root)
     from . import __version__, settings
     from .progress import OperationProgress, ProgressReporter, duration
     root.title(f"CRL — PDF para Markdown {__version__}")

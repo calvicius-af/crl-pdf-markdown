@@ -1,7 +1,7 @@
 """Passos do instalador macOS que correm no Python da própria aplicação.
 
 `modelos PASTA` confirma os modelos; `aplicacao APP` escreve o que falta ao
-pacote .app: Info.plist, arranque, comando de Terminal e manifesto com hashes.
+pacote .app: Info.plist, ícone, arranque, comando de Terminal e manifesto com hashes.
 """
 
 import argparse
@@ -10,7 +10,9 @@ import json
 import platform
 import plistlib
 import re
+import shutil
 from importlib.metadata import distributions, version
+from importlib.resources import files
 from pathlib import Path
 
 IDENTIFIER = "pt.crl.pdf-markdown"
@@ -50,6 +52,7 @@ def info_plist(app_version):
         "CFBundleName": f"CRL {app_version}",
         "CFBundleDisplayName": f"CRL {app_version}",
         "CFBundleExecutable": "CRL",
+        "CFBundleIconFile": "CRL.icns",
         "CFBundlePackageType": "APPL",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleShortVersionString": app_version,
@@ -97,6 +100,8 @@ def assemble(app, components, versions=None):
         path = contents / "MacOS" / name
         path.write_text(text, encoding="utf-8")
         path.chmod(0o755)
+    (contents / "Resources").mkdir(exist_ok=True)
+    shutil.copyfile(str(files("crl_markdown") / "icones/crl.icns"), contents / "Resources/CRL.icns")
     root = contents / "Resources/python"
     (root / "distribuicao.json").write_text(
         json.dumps(distribution(root, app_version, revision, versions), ensure_ascii=False, indent=2),

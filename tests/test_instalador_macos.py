@@ -84,6 +84,7 @@ def test_montagem_escreve_versao_arranque_e_manifesto(tmp_path):
     assert plist["CFBundleName"] == "CRL 0.4.0rc8"
     assert plist["CFBundleVersion"] == "0.4.0.8"
     assert (app / "Contents/MacOS" / plist["CFBundleExecutable"]).is_file()
+    assert (app / "Contents/Resources" / plist["CFBundleIconFile"]).read_bytes()[:4] == b"icns"
     manifest = json.loads((root / "distribuicao.json").read_text(encoding="utf-8"))
     assert manifest["version"] == "0.4.0rc8" and manifest["source_revision"] == "abc"
     assert list(manifest["files"]) == ["lib/modulo.py"]
