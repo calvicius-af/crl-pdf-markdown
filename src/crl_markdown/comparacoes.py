@@ -257,7 +257,39 @@ def _palavras(texto: str) -> set[str]:
     return {p for p in re.split(r"[^a-z0-9]+", _sem_acentos(texto)) if len(p) >= 3 and not p.isdigit()}
 
 
-def _associar(base: Path, por_documento: dict[tuple, list[dict]], nomes: set[str]):
+def _nome(entrada: dict) -> str:
+    nomeacao = entrada.get("nomeacao") or {}
+    return nomeacao.get("nome") or nomeacao.get("doc_id") or ""
+
+
+def _comparavel(entrada: dict) -> bool:
+    return (entrada.get("familia") or "convencao") == "convencao" and bool(ANOTAR.get(criterio(entrada)))
+
+
+def _fora_do_criterio(entradas: dict[str, dict]) -> set[str]:
+    """Nomes que o catálogo conhece e que não são, ou deixaram de ser, para comparar."""
+    return {_nome(e) for e in entradas.values() if not _comparavel(e)} - {""}
+
+
+def _importar(copias: list[tuple[Path, str]], pasta: Path) -> None:
+    """Copia todos os PDF da pasta da equipa ou nenhum: uma cópia a meio passaria por completa."""
+    from .naming import _copy_verified
+
+    feitas = []
+    try:
+        for pdf, digest in copias:
+            destino = pasta / pdf.name
+            novo = not destino.exists()
+            _copy_verified(pdf, destino, digest)
+            if novo:
+                feitas.append(destino)
+    except (ValueError, OSError):
+        for destino in feitas:
+            destino.unlink(missing_ok=True)
+        raise
+
+
+def _associar(base: Path, por_documento: dict[tuple, list[dict]], nomes: set[str], fora: set[str]):
     """Liga as pastas `NNN_BTE_NN_AAAA_INTERVENIENTES` às convenções, só quando não há dúvida.
 
     Devolve `({nome crl2026: (pasta, [PDF a copiar])}, [por decidir])`."""
@@ -267,8 +299,14 @@ def _associar(base: Path, por_documento: dict[tuple, list[dict]], nomes: set[str
             continue
 
         def decidir(motivo):
-            por_decidir.append({"pasta_equipa": pasta.name, "motivo": motivo,
-                                "ficheiros": ", ".join(p.name for p in _pdfs(pasta))})
+            try:
+                ficheiros = ", ".join(p.name for p in _pdfs(pasta))
+            except OSError:
+                ficheiros = ""
+            por_decidir.append({"pasta_equipa": pasta.name, "motivo": motivo, "ficheiros": ficheiros})
+        if pasta.name in fora:
+            decidir("Segundo o título no catálogo, já não cumpre o critério de comparação; fica como está")
+            continue
         m = _RE_EQUIPA.match(pasta.name)
         if not m:
             decidir("O nome não indica o número do documento, o BTE e o ano")
@@ -286,8 +324,12 @@ def _associar(base: Path, por_documento: dict[tuple, list[dict]], nomes: set[str
             decidir(f"{linha['pasta']} já está associada à pasta {associadas[linha['pasta']][0].name}")
             continue
         copiar, atual, duvidosos = [], linha["_sha"], []
-        for pdf in _pdfs(pasta):
-            digest = _sha(pdf)
+        try:
+            lidos = [(pdf, _sha(pdf)) for pdf in _pdfs(pasta)]
+        except OSError as erro:
+            decidir(f"Não foi possível ler todos os PDF; nada foi copiado: {erro}")
+            continue
+        for pdf, digest in lidos:
             if digest == atual or digest in {d for _, d in copiar}:
                 continue
             anos = {int(a) for a in re.findall(r"(?<!\d)((?:19|20)\d{2})(?!\d)", pdf.stem)}
@@ -327,6 +369,39 @@ def _observacoes(caminho: Path) -> dict[tuple, str]:
     return {_identidade(r): r.get("observacoes") or "" for r in csv.DictReader(StringIO(texto), delimiter=";")}
 
 
+def _preparar_linha(linha: dict, pasta: Path, associada, extracoes: Extracoes, linhas: Preparacao, copiar: bool) -> None:
+    """Cria a pasta de uma convenção, se for pedido, e diz em que passo está."""
+    from .naming import _copy_verified
+
+    origem, sha = linha.pop("_origem"), linha.pop("_sha")
+    destino = _atual(pasta)
+    equipa, a_copiar = associada
+    linha["pasta_equipa"] = equipa.name if equipa else ""
+    presentes = {_sha(p) for p in _pdfs(pasta)} if pasta.is_dir() else set()
+    a_copiar = [(pdf, digest) for pdf, digest in a_copiar if digest not in presentes]
+    if not destino.exists():
+        if not origem.is_file() or (sha and _sha(origem) != sha):
+            linha["estado"] = "sem_pdf_actual"
+            return
+        if not copiar:
+            linha.update(estado="a_criar", ficheiros_anteriores=", ".join(p.name for p, _ in a_copiar))
+            return
+        _copy_verified(origem, destino, sha or _sha(origem))
+    if copiar and a_copiar:
+        try:
+            _importar(a_copiar, pasta)
+        except (ValueError, OSError) as erro:
+            linhas.por_decidir.append({"pasta_equipa": equipa.name, "ficheiros": ", ".join(p.name for p, _ in a_copiar),
+                                       "motivo": f"Nada foi copiado para {pasta.name}: {erro}"})
+    linha["estado"] = estado_pasta(pasta, extracoes, sha)
+    anterior, _ = _resolver_anterior(pasta)
+    # A confirmação vale só para os dois ficheiros que lá estavam.
+    confirmados = anterior is not None and destino.is_file() and _integrais(pasta, _sha(anterior), _sha(destino))
+    linha["textos_integrais"] = "sim" if confirmados else "por confirmar"
+    linha["ficheiros_anteriores"] = ", ".join(p.name for p in anteriores(pasta))
+    linha["comparacao"] = TABELA if any((pasta / n).is_file() for n in SAIDAS) else ""
+
+
 def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=True, textos=()) -> Preparacao:
     """Planeia (ou, com `aplicar`, cria) as pastas e o `pendentes.csv`.
 
@@ -335,8 +410,6 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
     copiadas com verificação; o que não é seguro fica em `pastas_por_decidir.csv`.
     Com `copiar=False` só atualiza os estados. `textos`: outras pastas de conversões.
     """
-    from .naming import _copy_verified
-
     root = Path(root)
     registo = Path(registo or root / "0_gestao/catalogo/registo_bte.jsonl")
     entradas = Registo.carregar(registo).entradas
@@ -360,9 +433,10 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
             linhas.fora += 1
             continue
         nomeacao = entrada.get("nomeacao") or {}
-        nome = nomeacao.get("nome") or nomeacao.get("doc_id") or ""
+        nome = _nome(entrada)
         referencia, aviso = descrever_referencias(entrada.get("altera", ""))
-        linha = {"pasta": nome, "criterio": expressao, "anotar": ANOTAR[expressao], "versao_anterior_indice": referencia, "aviso_indice": aviso, "estado": "",
+        linha = {"pasta": nome, "criterio": expressao, "anotar": ANOTAR[expressao], "versao_anterior_indice": referencia,
+                 "aviso_indice": aviso, "estado": "",
                  **{c: entrada.get(c, "") for c in ("num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo")}}
         linha["observacoes"] = observacoes.get(_identidade(linha), "")
         linhas.append(linha)
@@ -373,47 +447,19 @@ def preparar(root: Path, registo: Path | None = None, *, aplicar=False, copiar=T
         numero = re.match(r"\s*(\d+)", str(entrada.get("id_dgert") or ""))
         if numero and entrada.get("num_bte") and entrada.get("ano"):
             por_documento.setdefault((int(numero[1]), int(entrada["num_bte"]), int(entrada["ano"])), []).append(linha)
-    associadas, linhas.por_decidir = _associar(base, por_documento, {li["pasta"] for li in linhas if li["pasta"]})
+    associadas, linhas.por_decidir = _associar(base, por_documento, {li["pasta"] for li in linhas if li["pasta"]},
+                                                _fora_do_criterio(entradas))
     extracoes = Extracoes(root, textos)
     for linha in linhas:
         if linha["estado"]:
             continue
-        nome, origem, sha = linha["pasta"], linha.pop("_origem"), linha.pop("_sha")
-        pasta = base / nome
-        destino = pasta / (nome + ".pdf")
-        equipa, a_copiar = associadas.get(nome, (None, []))
-        linha["pasta_equipa"] = equipa.name if equipa else ""
+        nome = linha["pasta"]
         try:
-            presentes = {_sha(p) for p in _pdfs(pasta)} if pasta.is_dir() else set()
-        except OSError as erro:
-            linha["estado"] = "falhou"
-            linhas.avisos.append(f"{nome}: {erro}")
-            continue
-        a_copiar = [(pdf, digest) for pdf, digest in a_copiar if digest not in presentes]
-        if not destino.exists():
-            if not origem.is_file() or (sha and _sha(origem) != sha):
-                linha["estado"] = "sem_pdf_actual"
-                continue
-            if not (aplicar and copiar):
-                linha.update(estado="a_criar", ficheiros_anteriores=", ".join(p.name for p, _ in a_copiar))
-                continue
-            _copy_verified(origem, destino, sha or _sha(origem))
-        if aplicar and copiar:
-            for pdf, digest in a_copiar:
-                try:
-                    _copy_verified(pdf, pasta / pdf.name, digest)
-                except (ValueError, OSError) as erro:
-                    linhas.por_decidir.append({"pasta_equipa": equipa.name, "ficheiros": pdf.name,
-                                               "motivo": f"Não copiado para {nome}: {erro}"})
-        try:
-            linha["estado"] = estado_pasta(pasta, extracoes, sha)
-            linha["textos_integrais"] = "sim" if ler_escolha(pasta).get("textos_integrais") else "por confirmar"
+            _preparar_linha(linha, base / nome, associadas.get(nome, (None, [])), extracoes, linhas, aplicar and copiar)
         except (ValueError, KeyError, OSError) as erro:
+            # A falha de uma convenção não interrompe as outras.
             linha["estado"] = "falhou"
             linhas.avisos.append(f"{nome}: {erro}")
-            continue
-        linha["ficheiros_anteriores"] = ", ".join(p.name for p in anteriores(pasta))
-        linha["comparacao"] = TABELA if any((pasta / n).is_file() for n in SAIDAS) else ""
     linhas.avisos += extracoes.avisos
     if aplicar:
         base.mkdir(parents=True, exist_ok=True)
@@ -447,11 +493,16 @@ def texto_resumo(linhas: list[dict], *, aplicar: bool) -> str:
 
 
 def pastas_de_comparacao(root: Path) -> list[Path]:
-    """As pastas da aplicação. As da equipa, com outros nomes, só servem de origem."""
+    """As pastas da aplicação que são para comparar.
+
+    As da equipa, com outros nomes, só servem de origem. As que o catálogo dá como fora do
+    critério (por exemplo, por retificação do título) só se comparam quando pedidas pelo nome."""
     base = longpath(Path(root) / PASTA)
     if not base.is_dir():
         return []
-    return sorted(p for p in base.iterdir() if p.is_dir() and not _RE_EQUIPA.match(p.name) and _atual(p).is_file())
+    fora = _fora_do_criterio(Registo.carregar(Path(root) / "0_gestao/catalogo/registo_bte.jsonl").entradas)
+    return sorted(p for p in base.iterdir() if p.is_dir() and p.name not in fora and not _RE_EQUIPA.match(p.name)
+                  and _atual(p).is_file())
 
 
 def alvos(root: Path, pastas) -> list[Path]:

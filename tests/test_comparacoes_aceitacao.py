@@ -676,3 +676,90 @@ def test_a_versao_anterior_com_alteracoes_e_consolidado_usa_so_o_texto_integral(
     excluidos = resultado(mesa)["resultado"]["excluidos"]["anterior"]
     assert any("passa a ter a seguinte" in x["texto"] for x in excluidos)
     assert por_titulo(mesa)["Subsídio de refeição"]["Estado"] == "Alterada"
+
+
+# Revisão do PR 84 ------------------------------------------------------------------
+
+def test_a_confirmacao_mostrada_vale_so_para_aqueles_dois_ficheiros(mesa):
+    preparar_par(mesa)
+    comparar(mesa)
+    assert pendentes(mesa)[NOME]["textos_integrais"] == "sim"
+    anterior = mesa.pasta() / "ACAP_SINDEL_2023.pdf"
+    mesa.pdf(anterior, Convencao(CORPO))
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert pendentes(mesa)[NOME]["textos_integrais"] == "por confirmar"
+    anterior.unlink()
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert (pendentes(mesa)[NOME]["textos_integrais"], pendentes(mesa)[NOME]["estado"]) == ("por confirmar", "sem_anterior")
+
+
+def duas_convencoes(mesa):
+    mesa.atual(Convencao(NOVA))
+    mesa.atual(Convencao(NOVA, pagina=301), OUTRA, 52, "Contrato coletivo entre a ANIVEC e a FESETE")
+    antiga = mesa.root / "3_analise/comparacoes" / EQUIPA
+    mesa.pdf(antiga / "ACAP_2020.pdf", Convencao(CORPO))
+    mesa.pdf(antiga / "ACAP_2023.pdf", Convencao(ANTERIOR, pagina=501))
+    return antiga
+
+
+def test_um_pdf_da_equipa_sem_acesso_nao_para_as_outras(mesa, monkeypatch):
+    duas_convencoes(mesa)
+    original = comparacoes.sha256_ficheiro
+
+    def sem_acesso(caminho):
+        if Path(caminho).name == "ACAP_2023.pdf":
+            raise PermissionError("acesso negado")
+        return original(caminho)
+    monkeypatch.setattr(comparacoes, "sha256_ficheiro", sem_acesso)
+    assert comando(mesa, "prepare-comparisons", "--aplicar") == 0
+    assert {li["estado"] for li in pendentes(mesa).values()} == {"sem_anterior"} and len(pendentes(mesa)) == 2
+    assert [p.name for p in mesa.pasta().iterdir()] == [NOME + ".pdf"]
+    texto = (mesa.root / "3_analise/comparacoes/pastas_por_decidir.csv").read_text(encoding="utf-8")
+    assert EQUIPA in texto and "acesso negado" in texto
+
+
+@pytest.mark.parametrize("falha,estados", [
+    (NOME + ".pdf", {NOME: "falhou", OUTRA: "sem_anterior"}),
+    ("ACAP_2023.pdf", {NOME: "sem_anterior", OUTRA: "sem_anterior"})])
+def test_uma_copia_que_falha_nao_para_as_outras_nem_fica_a_meio(mesa, monkeypatch, capsys, falha, estados):
+    antiga = duas_convencoes(mesa)
+    original = naming._copy_verified
+
+    def copiar(origem, destino, digest):
+        if Path(destino).name == falha:
+            raise PermissionError("acesso negado")
+        return original(origem, destino, digest)
+    monkeypatch.setattr(naming, "_copy_verified", copiar)
+    assert comando(mesa, "prepare-comparisons", "--aplicar") == 0
+    assert "acesso negado" in capsys.readouterr().out
+    assert {nome: li["estado"] for nome, li in pendentes(mesa).items()} == estados
+    assert not list(mesa.pasta().glob("ACAP_20*.pdf")) and len(list(antiga.iterdir())) == 2
+    monkeypatch.undo()
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert pendentes(mesa)[NOME]["estado"] == "varias_anteriores"
+
+
+def test_uma_convencao_retificada_para_e_texto_consolidado_sai_do_lote(mesa, capsys):
+    preparar_par(mesa)
+    comparar(mesa)
+    mesa.atual(Convencao(NOVA, pagina=301), OUTRA, 52, "Contrato coletivo entre a ANIVEC e a FESETE")
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    mesa.pdf(mesa.pasta(OUTRA) / "ANIVEC_2022.pdf", Convencao(ANTERIOR, pagina=601))
+    entrada = next(e for e in mesa.entradas.values() if e["nomeacao"]["nome"] == NOME)
+    entrada["titulo"] = "Contrato coletivo - Alteração salarial e outras e texto consolidado."
+    Registo(mesa.root / "0_gestao/catalogo/registo_bte.jsonl", mesa.entradas).guardar()
+    antes = (mesa.pasta() / "resultado.json").read_bytes()
+    comando(mesa, "convert-comparisons")
+    capsys.readouterr()
+    assert comando(mesa, "compare", "--substituir") == 0
+    assert NOME not in capsys.readouterr().out.split("Pastas da equipa")[0]
+    assert (mesa.pasta() / "resultado.json").read_bytes() == antes
+    assert (mesa.pasta(OUTRA) / "resultado.json").is_file()
+    comando(mesa, "mark-comparisons")
+    with zipfile.ZipFile(mesa.root / "3_analise/comparacoes/_marcacao/marcas_01.qdpx") as arquivo:
+        raiz = ET.fromstring(arquivo.read("project.qde"))
+    assert [f.get("name") for f in raiz.iter(ESPACO + "TextSource")] == [OUTRA]
+    # Pedida pelo nome, continua a poder ser comparada.
+    assert comando(mesa, "compare", "--pasta", NOME, "--substituir") == 0
+    texto = (mesa.root / "3_analise/comparacoes/pastas_por_decidir.csv").read_text(encoding="utf-8")
+    assert NOME in texto and "já não cumpre o critério" in texto

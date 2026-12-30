@@ -179,6 +179,13 @@ O subcódigo «Validada pela equipa» fica sempre vazio: é preenchido por pesso
 | `desatualizada`            | Uma das versões mudou depois da comparação; refazer        |
 | `falhou`                   | A pasta tem um ficheiro que não foi possível ler           |
 
+Se o título for retificado no catálogo e a convenção deixar de cumprir o critério, a pasta
+fica como está, mas sai das comparações em lote e é indicada em `pastas_por_decidir.csv`.
+Ainda pode ser comparada quando é pedida pelo nome, com `--pasta`.
+
+A confirmação dos textos integrais vale só para aqueles dois ficheiros. Se um deles mudar,
+volta a «por confirmar».
+
 A coluna `observacoes` é da equipa e é conservada quando o ficheiro é refeito.
 
 ## Comparações feitas com versões anteriores da aplicação
