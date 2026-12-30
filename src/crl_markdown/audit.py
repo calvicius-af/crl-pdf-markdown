@@ -16,6 +16,11 @@ SIGNED = re.compile(
 CLOCK = re.compile(r'(?:[01]?\d|2[0-3])h[0-5]\dm?(?:[;,.])?')
 CLOCK_BULLET = re.compile(r'[-–—][ \t\u00a0]+(?:[01]?\d|2[0-3])h[0-5]\dm?(?=$|[\s;,.])')
 
+MONTH = r'(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)'
+# «– 25 de abril» numa lista de feriados e «– 1.ª classe»: o traço é marca de lista.
+DATE_OR_ORDINAL = re.compile(
+    rf'[-–—][ \t\u00a0]*\d{{1,2}}(?:\s*\.?\s*[ºª°](?!\s*C\b)|\s+de\s+{MONTH}\b)', re.IGNORECASE)
+
 
 def canonical_number(value: str) -> str:
     value = re.sub(r"[ \t\u00a0]", "", value).replace("−", "-").replace("–", "-").replace("—", "-")
@@ -30,6 +35,8 @@ def signed_values(text: str) -> Counter:
         # Exigir início de linha, separação e hora válida; o sinal matemático
         # «−», sinais colados e operadores em prosa continuam a ser conferidos.
         if not text[line_start:match.start()].strip() and CLOCK_BULLET.match(text, match.start()):
+            continue
+        if DATE_OR_ORDINAL.match(text, match.start()):
             continue
         values[canonical_number(match.group())] += 1
     return values
@@ -98,6 +105,11 @@ def _pdf_numeric_tokens(pdf: Path, document=None):
                 return False
             for index, word in enumerate(words):
                 value = word['text']
+                # «-25 de abril» com o traço colado: marca de lista, não um negativo.
+                if (re.fullmatch(r'[-–—]\d{1,2}', value) and index + 2 < len(words)
+                        and words[index + 1]['text'].lower() == 'de'
+                        and re.match(MONTH, words[index + 2]['text'], re.IGNORECASE)):
+                    value = value[1:]
                 if index:
                     previous = words[index - 1]
                     direction = word.get('direction', 'ltr')
@@ -133,10 +145,20 @@ def _pdf_numeric_tokens(pdf: Path, document=None):
                                                 for other in words[:index-1]))
                     if clock_bullet:
                         sign = False
+                    # Marca de lista: traço sozinho no início da linha, separado do número
+                    # («– 120 dias», «– 1 de maio»). O Markdown retira-a. Dentro de uma
+                    # tabela desenhada pode ser um valor negativo e continua a contar.
+                    list_mark = (sign and aligned and direction == 'ltr' and gap > 1.5
+                                 and previous['text'] in {'-', '–', '—'}
+                                 and not any(abs(other['top'] - previous['top']) < 2
+                                             and other['x1'] <= previous['x0'] for other in words)
+                                 and not same_cell(previous, word))
+                    if list_mark:
+                        sign = False
                     numeric_tail = re.search(r'(?<![\w.,])[-−–—+]?\d+$', tokens[-1])
                     leading_group = numeric_tail and len(re.sub(r'\D', '', numeric_tail.group())) <= 3
                     thousands = (numeric_tail and (grouped[-1] or leading_group)
-                                 and re.fullmatch(r"\d{3}(?:[,.]\d{2})?", value))
+                                 and re.fullmatch(r"\d{3}(?:[,.]\d{2})?[,;.)]?", value))
                     if close and direction == 'ltr':
                         # Uma fronteira de célula não é espaço de milhares
                         # nem liga um travessão isolado ao valor da outra coluna.
@@ -214,8 +236,20 @@ def abrir_duas_copias(pdf: Path):
     return primeiro, segundo
 
 
+def text_of_pages(document, pages) -> str:
+    """Texto e células que o Docling atribui às páginas indicadas."""
+    if document is None or not pages:
+        return ''
+    parts = []
+    for item, _ in document.iterate_items():
+        if any(p.page_no in pages for p in getattr(item, 'prov', [])):
+            parts.append(getattr(item, 'text', '') or '')
+            parts.extend(cell.text for cell in getattr(getattr(item, 'data', None), 'table_cells', []))
+    return '\n'.join(parts)
+
+
 def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, reference=None,
-              docling_document=None, plumber_document=None):
+              docling_document=None, plumber_document=None, ocr_pages=()):
     try:
         aberto = abrir_pdf(pdf, plumber_document)
     except Exception:
@@ -231,7 +265,7 @@ def audit_pdf(pdf, plain, structure, structured_text, exported_tables, *, refere
             counts = None
         return _audit_pdf(pdf, plain, structure, structured_text, exported_tables,
                           reference=reference, shared_document=document, numeric_counts=counts,
-                          docling_document=docling_document)
+                          docling_document=docling_document, ocr_pages=ocr_pages)
 
 
 def _audit_pdf(
@@ -245,6 +279,7 @@ def _audit_pdf(
     shared_document=None,
     numeric_counts=None,
     docling_document=None,
+    ocr_pages=(),
 ):
     try:
         pages, blind_pages = reference if reference is not None else completude.ler_referencia(pdf)
@@ -253,6 +288,8 @@ def _audit_pdf(
     except Exception as exc:
         measure = completude.Medida(pdf.stem, erro=f"{type(exc).__name__}: {exc}")
     findings = []
+    ocr_text = text_of_pages(docling_document, ocr_pages)
+    ocr_values = Counter()
     if measure.erro:
         findings.append(
             Finding(
@@ -301,6 +338,10 @@ def _audit_pdf(
                                     f"Não foi possível conferir sinais numéricos: {exc}", "error"))
         critical_missing = expected_symbols - actual_symbols
         critical_extra = actual_symbols - expected_symbols
+        if ocr_text:
+            read = (symbols(ocr_text) + critical_values(ocr_text) + signed_values(ocr_text)) & critical_extra
+            critical_extra -= read
+            ocr_values += read
         if critical_missing or critical_extra:
             findings.append(Finding("CRITICAL_SYMBOLS", 0,
                 f"Símbolos críticos em falta: {dict(critical_missing)}; "
@@ -312,6 +353,10 @@ def _audit_pdf(
     try:
         expected, actual = (numeric_counts[1] if numeric_counts is not None else pdf_amounts(pdf)), amounts(plain)
         missing_amounts, extra_amounts = expected - actual, actual - expected
+        if ocr_text:
+            read = amounts(ocr_text) & extra_amounts
+            extra_amounts -= read
+            ocr_values += read
         if missing_amounts or extra_amounts:
             findings.append(
                 Finding(
@@ -340,6 +385,12 @@ def _audit_pdf(
             )
     except Exception as exc:
         findings.append(Finding("TABLE_AUDIT_UNAVAILABLE", 0, str(exc), "error"))
+    if ocr_values:
+        listed = ', '.join(map(str, sorted(ocr_pages)))
+        findings.append(Finding(
+            "OCR_VALUES", 0, f"Página(s) {listed}: {sum(ocr_values.values())} valores e símbolos lidos por OCR "
+            "numa imagem. O PDF não tem texto para os confirmar: conferir à vista.", "warning",
+            page=min(ocr_pages)))
     if reference or structured_text:
         for message in sanidade.verificar(
             structure, structured_text, measure.palavras_referencia, image_pages

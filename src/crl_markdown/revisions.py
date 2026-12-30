@@ -148,6 +148,17 @@ def restore_active(output, relative_source, set_aside):
         Path(path).unlink(missing_ok=True)
 
 
+def extraction_digest(report):
+    """SHA-256 do Markdown tal como saiu da extração (ou reextração) que serve de base."""
+    revision = report.get('revision')
+    return revision.get('extraction_markdown_sha256') if revision else report['markdown_sha256']
+
+
+def has_text_edits(report):
+    """A versão ativa tem texto corrigido à mão? Marcar falsos alarmes não muda o texto."""
+    return report['markdown_sha256'] != extraction_digest(report)
+
+
 def create_revision(output, relative_source, reviewer):
     from .validation import _key, _verified
 
@@ -171,7 +182,8 @@ def create_revision(output, relative_source, reviewer):
                 'parent': _identity(target, report_path, report),
                 'generated_headings': report.get('generated_headings', []),
                 'table_signature': table_signature(target.read_text(encoding='utf-8')),
-                'revision_id': revision.name}
+                'revision_id': revision.name,
+                'extraction_markdown_sha256': extraction_digest(report)}
         atomic_write(revision / 'revision.json', json.dumps(meta, ensure_ascii=False, indent=2) + '\n')
         return like(revision, requested)
 

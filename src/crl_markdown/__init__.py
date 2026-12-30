@@ -1,6 +1,6 @@
 """Preparação de documentos Markdown para análise qualitativa."""
 
-__version__ = "0.4.0rc9"
+__version__ = "0.4.0rc10"
 
 
 def utf8_output():

@@ -1,6 +1,6 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc9 (29/12/2026), com a lista de documentos por converter
+Revisto para a versão 0.4.0rc10 (30/12/2026), com a lista de documentos por converter
 (ADR-0035), as correções da janela de conferência
 pedidas no teste da rc7 (spec #66), a reextração de páginas num documento já corrigido
 (ADR-0031), a pré-visualização do Markdown (ADR-0032) e o perfil documental pelos nomes
@@ -62,11 +62,12 @@ de correções, que conserva o original e cria uma publicação auditada separad
    computador e aparece no topo da janela; altere-o se outra pessoa rever.
    Filtre pela **Decisão** (por omissão, **Por decidir**: só o trabalho que falta;
    também **Aprovado**, **Rejeitado** ou **Todas**), pelo estado de qualidade, pela
-   família ou pelo tipo de problema (**Texto**, **Números e sinais**, **Tabelas** ou
+   família (as opções «Só: …» isolam, por exemplo, as deliberações ou as
+   retificações dentro das convenções) ou pelo tipo de problema (**Texto**, **Números e sinais**, **Tabelas** ou
    **Imagens**) e use **Anterior** e **Seguinte** para percorrer os documentos. A lista
    mostra só os alertas que pedem ação; o primeiro fica selecionado e a sua descrição
-   aparece logo por baixo. A linha de estado diz a qualidade, o perfil documental e de
-   onde veio (pelo catálogo ou pelo nome do ficheiro) e a decisão atual, com o
+   aparece logo por baixo. A linha de estado diz a qualidade, o tipo de documento e
+   de onde a aplicação o soube (o catálogo do BTE ou o nome do ficheiro) e a decisão atual, com o
    responsável e a data.
 3. Se o Markdown tem um erro, clique em **Corrigir (PDF e Markdown lado a lado)**
    ou faça duplo clique no alerta. Abre uma janela com a página do PDF à
@@ -89,8 +90,9 @@ de correções, que conserva o original e cria uma publicação auditada separad
    Cada alerta fica no histórico com o responsável, a página e a gravidade original.
 5. Clique em **Aprovar** ou **Rejeitar**. A decisão fica gravada nesse momento. Aprovar
    declara que conferiu o documento e é a decisão que **Entregar aprovados…** aceita;
-   esse botão, na janela principal, só cria a pasta de entrega, quando quiser. A
-   aprovação é recusada enquanto houver erros por resolver. Depois de registar, a
+   esse botão, na janela principal, só cria a pasta de entrega, quando quiser. Se
+   ainda houver alertas por resolver, a aplicação mostra-os e pergunta se os conferiu no
+   PDF; ao confirmar, ficam registados como falsos alarmes em seu nome. Depois de registar, a
    janela passa ao documento seguinte e, com o filtro **Por decidir**, o documento
    decidido sai da lista. Uma correção publicada depois da aprovação põe o documento
    outra vez em **Por decidir**, porque a aprovação era de outra versão.
@@ -105,7 +107,12 @@ Todos os erros admitem falso alarme, que fica registado com o nome de quem o mar
    em nome de quem revê, que não altera decisões já registadas),
    **Reler páginas com OCR**, **Rodar páginas e reextrair (tabela deitada)**, o
    histórico de ocorrências e a troca de cópias de revisão com outra pessoa. O
-   OCR relê só as páginas indicadas e confirma antes a pasta de modelos. O OCR
+   OCR serve para tabelas ou texto que no PDF são uma imagem. Relê só as páginas
+   indicadas (a aplicação propõe as que têm figuras ou tabelas por ler), conserva as
+   que já releu e diz quantas tabelas encontrou em cada uma. O resultado entra na
+   conferência e na entrega; o ficheiro da pasta de saída conserva a extração original.
+   Os valores lidos de uma imagem ficam com um aviso, por não haver texto no PDF que os
+   confirme. O OCR
    troca o texto, mas não endireita uma tabela impressa deitada (90 graus): para
    essa, use **Rodar páginas e reextrair**. A janela sugere o sentido pela direção
    do texto da página; o OCR é opcional e só serve se o texto do PDF estiver mal.

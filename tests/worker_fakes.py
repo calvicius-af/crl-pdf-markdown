@@ -66,3 +66,18 @@ def releitura_da_cache(options):
         return SimpleNamespace(status=SimpleNamespace(value="success"), document=document)
 
     return SimpleNamespace(convert=convert, docling_version="ensaio")
+
+
+def ocr_por_pagina(options):
+    """OCR dirigido de ensaio: troca o texto das páginas pedidas e conserva as restantes."""
+    base = releitura_da_cache(options)
+
+    def convert(path):
+        result = base.convert(path)
+        for item, _ in result.document.iterate_items():
+            page = item.prov[0].page_no
+            if page in options.selected_pages:
+                item.text = f"Lido por OCR {page}"
+        return result
+
+    return SimpleNamespace(convert=convert, docling_version="ensaio")

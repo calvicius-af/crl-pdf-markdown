@@ -2,7 +2,8 @@
 
 1. Estado: aceite; implementado na 0.4.0rc8 (issue #77).
 2. Data da decisão: 10/12/2026 (António Fula).
-3. Revisto para a versão 0.4.0rc8.
+3. Revisto para a versão 0.4.0rc10: o [ADR-0036](0036-conferencia-no-mac-e-conteudo-por-ler.md)
+   substitui o ponto 1 da secção «Aplicação» (tabelas em grelha).
 
 ## Contexto
 

@@ -16,6 +16,7 @@ RULES = {
     'CLAUSE_TITLE_SPLIT': 'Título de cláusula separado', 'EMPTY': 'Documento vazio',
     'UNICODE': 'Caracteres especiais', 'MD001': 'Níveis dos títulos', 'MD033': 'Conteúdo HTML',
     'MD056': 'Número de colunas da tabela', 'RENDER_CONTENT': 'Conteúdo após formatação',
+    'FORMULA': 'Fórmula por conferir', 'OCR_VALUES': 'Valores lidos por OCR',
     'TABLE_UNPARSED': 'Tabela não interpretada',
 }
 PROFILES = {
@@ -36,7 +37,7 @@ FAMILIES = {'convencoes': 'Convenções', 'portarias_extensao': 'Portarias de ex
 
 # Quatro categorias para a pessoa que revê; os códigos ficam nos relatórios.
 CATEGORIES = {'texto': 'Texto', 'numeros': 'Números e sinais', 'tabelas': 'Tabelas', 'imagens': 'Imagens'}
-_NUMBERS = {'AMOUNTS', 'CRITICAL_SYMBOLS', 'SIGNED_VALUES_UNAVAILABLE'}
+_NUMBERS = {'AMOUNTS', 'CRITICAL_SYMBOLS', 'SIGNED_VALUES_UNAVAILABLE', 'FORMULA', 'OCR_VALUES'}
 _IMAGES = {'IMAGE'}
 
 

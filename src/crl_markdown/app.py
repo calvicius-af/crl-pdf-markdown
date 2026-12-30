@@ -574,6 +574,17 @@ def main(argv=None):
             messagebox.showinfo("Pasta de saída", "Selecione a saída de uma conversão existente.")
             return
         current_output = Path(output.get())
+        audit = current_output / "_auditoria"
+        corrected = len(list((audit / "versoes").glob("*.json")))
+        decided = sum(1 for folder in (audit / "revisoes").glob("*") if folder.is_dir())
+        if (corrected or decided) and not messagebox.askyesno(
+                "Reauditar lote",
+                "A reauditoria aplica as regras atuais à extração original, numa pasta nova, e a "
+                "conferência passa a abrir essa pasta.\n\n"
+                f"Nesta pasta há {corrected} documento(s) corrigidos ou relidos com OCR e {decided} com "
+                "decisão. Não passam para a pasta nova: ficam guardados aqui, e terá de os repetir "
+                "lá.\n\nContinuar?"):
+            return
         reaudit_cancel.clear()
         begin_operation("A reauditar o Markdown")
         def worker():

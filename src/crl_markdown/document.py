@@ -107,13 +107,33 @@ def table_markdown(rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
+STRUCTURAL = re.compile(r"^(?:artigo|cl[aá]usula|cap[ií]tulo|t[ií]tulo|sec[çc][ãa]o|anexo)\b", re.IGNORECASE)
+
+
+def original_text(item) -> str:
+    """Texto do item; sem ele, o que o Docling leu no PDF.
+
+    O Docling classifica alguns trechos como fórmula e, sem o modelo de fórmulas, deixa
+    `text` vazio: só `orig` tem o conteúdo. Desapareciam fórmulas e títulos «Artigo 2.º».
+    """
+    return item.text or getattr(item, "orig", "") or ""
+
+
+def is_formula(item) -> bool:
+    """Fórmula recuperada de `orig`, em que se perde a disposição (frações, expoentes)."""
+    label = getattr(getattr(item, "label", None), "value", "")
+    text = original_text(item).strip()
+    return (label == "formula" and not item.text and bool(re.search(r"[=×÷*/+<>≤≥]|\d\s*[-−–]\s*\d|[(]", text))
+            and not STRUCTURAL.match(text))
+
+
 def item_text(item, findings, reference_words=()) -> str | None:
     from docling_core.types.doc import ListItem
 
     label = getattr(getattr(item, "label", None), "value", "")
     if label in {"page_header", "page_footer"}:
         return None
-    text = repair_wrapped(html.unescape(item.text or ""), reference_words)
+    text = repair_wrapped(html.unescape(original_text(item)), reference_words)
     # As mesmas regras estreitas de limpeza do projeto original.
     cleaned = docling_rules.limpar_texto_item(text)
     if cleaned is None:
@@ -253,6 +273,12 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
         elif isinstance(item, TextItem):
             text = item_text(item, findings, reference_words)
             before = item.text or ""
+            if text and is_formula(item):
+                page = item.prov[0].page_no if item.prov else "?"
+                findings.append(Finding("FORMULA", 0,
+                    f"Página {page}: fórmula «{' '.join(text.split())[:90]}» copiada do PDF em linha; os "
+                    "traços de fração e a posição dos termos perdem-se. Conferir no PDF.",
+                    "warning", **item_location(item)))
             if before != (text or ""):
                 transformations.append({
                     "stage": "normalizacao_item", "node": str(getattr(item, "self_ref", "")),

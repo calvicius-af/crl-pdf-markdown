@@ -229,6 +229,15 @@ def check_output_paths(target: Path, audit_dir: Path | None, *, overwrite=False)
         raise FileExistsError(f"Saída já existente: {target}; usar --overwrite para substituir.")
 
 
+def pages_read_by_ocr(options) -> set[int]:
+    """Páginas cujo texto veio de OCR dirigido, seguindo as reextrações encadeadas."""
+    if not isinstance(options, dict) or not options.get("selected_pages"):
+        return set()
+    selected = set(options["selected_pages"])
+    earlier = pages_read_by_ocr(options.get("parent_options")) - selected
+    return earlier | selected if options.get("force_full_page_ocr") else earlier
+
+
 def titulo_do_documento(markdown: str) -> str:
     """Primeiras linhas do documento, antes do primeiro cabeçalho estrutural."""
     from .legacy.sanidade import _linhas_do_titulo
@@ -319,6 +328,7 @@ def convert_pdf(
             reference=reference,
             docling_document=result.document,
             plumber_document=plumber_auditoria,
+            ocr_pages=pages_read_by_ocr(getattr(converter, 'extraction_options', None)),
         )
     finally:
         if plumber_auditoria is not None:
@@ -499,7 +509,11 @@ def _run(
                 elif report_provider is not None:
                     report = report_provider(pdf, target, audit_dir)
                 elif isolated is not None:
-                    report = isolated.convert_pdf(pdf, target, overwrite, audit_dir)
+                    # Numa publicação o ficheiro chama-se sempre «doc»: o título e o
+                    # perfil vêm do nome real do documento.
+                    report = isolated.convert_pdf(
+                        pdf, target, overwrite, audit_dir,
+                        logical_name=(Path(relative_sources[index - 1]).stem if publication else None))
                 else:
                     report = convert_pdf(
                         pdf, target, converter, options, overwrite, audit_dir=audit_dir,

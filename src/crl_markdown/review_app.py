@@ -642,7 +642,7 @@ class ReviewWindow:
         if self.window.winfo_exists():
             self.window.after(100, self.poll)
 
-    def edit_revision(self):
+    def edit_revision(self, focus=None):
         if not self.current or self.busy:
             return
         from .revisions import create_revision
@@ -673,7 +673,7 @@ class ReviewWindow:
         finding = None
         if self.findings.selection():
             finding = self.current[2]['findings'][int(self.findings.selection()[0])]
-        CorrectionEditor(self, revision, finding)
+        CorrectionEditor(self, revision, focus or finding)
 
     def pdf_panel(self, parent, first_page):
         """Página do PDF desenhada na própria janela, para comparar sem trocar de aplicação."""
@@ -829,7 +829,10 @@ class ReviewWindow:
             messagebox.showinfo('Responsável', 'Indique o responsável pela nova extração.', parent=self.window)
             return
         self.discard_active = False
-        if self.current[2].get('revision'):
+        if any(not guard() for window, guard in list(self.editors.values()) if window.winfo_exists()):
+            return
+        from .revisions import has_text_edits
+        if has_text_edits(self.current[2]):
             from .page_ocr import MENSAGEM_CORRECAO_ATIVA
             if not messagebox.askyesno('Correção ativa', MENSAGEM_CORRECAO_ATIVA + '\n\nContinuar?',
                                        parent=self.window):
@@ -845,10 +848,16 @@ class ReviewWindow:
                 'do PDF; o PDF original não muda.')).pack(anchor='w', pady=(0, 8))
         else:
             ttk.Label(frame, wraplength=460, justify='left', text=(
-                'O OCR substitui o texto das páginas. Não endireita tabelas deitadas: '
-                'para essas, use «Rodar páginas e reextrair».')).pack(anchor='w', pady=(0, 8))
+                'Para tabelas ou texto que no PDF são uma imagem (não se consegue selecionar o texto). '
+                'As páginas são lidas de novo e entram no Markdown desta conferência; pode indicar '
+                'várias, e as que já releu mantêm-se. Não endireita tabelas deitadas: para essas, '
+                'use «Rodar páginas e reextrair».')).pack(anchor='w', pady=(0, 8))
         ttk.Label(frame, text='Páginas a reler (exemplo: 2,5-7)').pack(anchor='w')
-        pages = tk.StringVar(value=self.page.get())
+        # Sem rotação, propor todas as páginas com figura ou tabela por ler, e não só a do aviso.
+        unread = sorted({f['page'] for f in self.current[2].get('findings', [])
+                         if f.get('rule') in {'IMAGE', 'TABLE_EMPTY'} and f.get('page')
+                         and f.get('severity') == 'error'})
+        pages = tk.StringVar(value=self.page.get() if rotate or not unread else ','.join(map(str, unread)))
         ttk.Entry(frame, textvariable=pages, width=60).pack(fill='x', pady=6)
         angles = {'90 graus, sentido horário': 90, '270 graus (90 no sentido anti-horário)': 270,
                   '180 graus': 180}
@@ -902,13 +911,24 @@ class ReviewWindow:
             dialog.destroy()
 
             def finished(result):
+                # Uma janela «Corrigir» aberta mostrava ainda o texto anterior à leitura.
+                for window, _guard in list(self.editors.values()):
+                    if window.winfo_exists():
+                        window.destroy()
                 self.refresh()
                 _publication, report = result
                 listed = ', '.join(map(str, selected))
+                found = '\n'.join(f'Página {page}: ' + (f'{count} tabela(s) com conteúdo' if count
+                                                        else 'nenhuma tabela reconhecida')
+                                  for page, count in report.get('tables_on_pages', {}).items())
                 if report.get('markdown_changed'):
-                    text = (f'Páginas {listed} reextraídas. O Markdown mudou e esta é agora a versão ativa '
-                            'nesta conferência. Confira-a com «Abrir Markdown» ou «Corrigir». A pasta de '
-                            'saída só muda na próxima entrega.')
+                    if messagebox.askyesno(title, (
+                            f'Leitura terminada.\n\n{found}\n\nO resultado já está no Markdown desta '
+                            'conferência e será o entregue depois de aprovar. O ficheiro na pasta de '
+                            'saída conserva a extração original.\n\n'
+                            'Abrir agora o PDF e o Markdown lado a lado, nessa página?'), parent=self.window):
+                        self.edit_revision(focus={'page': selected[0], 'line': report.get('first_line', 0)})
+                    return
                 else:
                     text = (f'Páginas {listed} reextraídas, mas o Markdown ficou igual ao anterior. '
                             + ('Experimente o outro sentido de rotação ou corrija a tabela à mão.' if rotation

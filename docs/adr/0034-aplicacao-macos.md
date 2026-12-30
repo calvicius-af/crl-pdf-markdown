@@ -2,7 +2,7 @@
 
 1. Estado: proposto.
 2. Data: 29/12/2026.
-3. Revisto para a versão 0.4.0rc9.
+3. Revisto para a versão 0.4.0rc10.
 
 ## Contexto
 
