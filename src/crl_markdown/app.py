@@ -1,6 +1,7 @@
 """Interface local; extração em thread e atualizações Tk apenas na thread principal."""
 
 import queue
+import sys
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -20,6 +21,9 @@ def main(argv=None):
     from .janelas import bind_system_commands, separate_windows
     separate_windows()
     root = tk.Tk()
+    icon = "crl-mac.png" if sys.platform == "darwin" else "crl.png"
+    # Vale para todas as janelas e, no macOS, para a Dock (senão aparece o ícone do Python).
+    root.iconphoto(True, tk.PhotoImage(master=root, file=Path(__file__).with_name("icones") / icon))
     from . import __version__, settings
     from .progress import OperationProgress, ProgressReporter, duration
     root.title(f"CRL — PDF para Markdown {__version__}")
@@ -88,6 +92,7 @@ def main(argv=None):
             source.set(str(document_source(workspace_path.get(), family_labels[selected_family.get()])))
     ttk.Label(frame, text="Preparar documentos Markdown para importação no MAXQDA").grid(
         row=0, column=0, sticky="w")
+    ttk.Label(frame, text=f"Versão {__version__}").grid(row=0, column=0, sticky="e")
     def use_workspace():
         from .workspace import initialize, workspace_root
         folder = filedialog.askdirectory(title="Escolha ou crie a pasta RNC_Dados_AAAA")
@@ -111,20 +116,24 @@ def main(argv=None):
             if running.is_set():
                 messagebox.showinfo("Atualização", "Espere que a operação em curso termine.")
                 return
-            package = filedialog.askopenfilename(
-                title="Pacote de atualização CRL", filetypes=[("Pacote CRL", "CRL-atualizacao-*.zip")])
+            # O seletor do macOS só aceita extensões; o Safari pode já ter descompactado o ZIP.
+            kinds = ([("Pacote CRL", ".zip"), ("Pacote CRL descompactado", ".json")] if sys.platform == "darwin"
+                     else [("Pacote CRL", "CRL-atualizacao-*.zip")])
+            package = filedialog.askopenfilename(title="Pacote de atualização CRL", filetypes=kinds)
             if not package:
                 return
-            from .atualizacao import apply
+            from .atualizacao import apply, reopen_when_closed
             try:
                 record = apply(Path(package))
-            except ValueError as error:
+            except (ValueError, OSError) as error:
                 messagebox.showerror("Atualização não aplicada", str(error))
                 return
             # O código novo só deve correr num processo novo: fechar já.
             messagebox.showinfo("Atualização aplicada",
-                                f"Versão {record['version']} instalada. A aplicação vai fechar; "
-                                "abra-a de novo pelo atalho Abrir CRL.")
+                                f"Versão {record['version']} instalada. A aplicação vai fechar "
+                                + ("e abrir de novo." if sys.platform == "darwin"
+                                   else "e pode abri-la de novo pelo atalho Abrir CRL."))
+            reopen_when_closed()
             root.destroy()
         ttk.Button(toolbar, text="Aplicar atualização…", command=apply_update).pack(side="left", padx=(8, 0))
     if not args.installed:
@@ -757,6 +766,10 @@ def main(argv=None):
     root.update_idletasks()
     minimum_height = max(600, frame.winfo_reqheight() - activity.winfo_reqheight() + 100)
     root.minsize(750, minimum_height)
+    from .atualizacao import history
+    from .novidades import linhas
+    for text in linhas(__version__, history() if args.installed else ()):
+        events.put(('log', text))
     poll()
     def first_start():
         if startup_error:

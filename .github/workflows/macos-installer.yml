@@ -25,11 +25,11 @@ jobs:
         run: python scripts/preparar_macos.py --saida "$RUNNER_TEMP/pacote"
       - name: Instalar a partir do ZIP, com descarga dos modelos
         run: |
-          ditto -x -k "$RUNNER_TEMP"/pacote/*.zip "$RUNNER_TEMP/descompactado"
+          ditto -x -k "$RUNNER_TEMP"/pacote/CRL-*-macos-arm64.zip "$RUNNER_TEMP/descompactado"
           instalador="$(ls "$RUNNER_TEMP"/descompactado/*/Instalar*.command)"
           test -x "$instalador"
           "$instalador" --destino "$RUNNER_TEMP/Aplicações CRL"
-          app="$(ls -d "$RUNNER_TEMP/Aplicações CRL"/CRL*.app)"
+          app="$RUNNER_TEMP/Aplicações CRL/CRL.app"
           plutil -lint "$app/Contents/Info.plist"
           du -sh "$app"
           echo "CRL_APP=$app" >> "$GITHUB_ENV"
@@ -42,6 +42,37 @@ jobs:
           test -d "$CRL_APP"
           "$instalador" --destino "$RUNNER_TEMP/Aplicações CRL" --substituir
           test "$(ls -A "$RUNNER_TEMP/Aplicações CRL" | wc -l | tr -d ' ')" = 1
+      - name: Passar de uma versão com o número no nome para a aplicação única, sem descarregar
+        run: |
+          pasta="$RUNNER_TEMP/Aplicações CRL"
+          mv "$CRL_APP" "$pasta/CRL 0.4.0rc12.app"
+          instalador="$(ls "$RUNNER_TEMP"/descompactado/*/Instalar*.command)"
+          "$instalador" --destino "$pasta" < /dev/null | tee "$RUNNER_TEMP/passagem.txt"
+          grep -q 'Aproveitar o Python' "$RUNNER_TEMP/passagem.txt"
+          test -d "$CRL_APP"
+          test -d "$pasta/CRL 0.4.0rc12.app"
+          rm -rf "$pasta/CRL 0.4.0rc12.app"
+      - name: Aplicar o pacote de atualização e voltar atrás
+        run: |
+          python - "$RUNNER_TEMP" <<'PY'
+          import re, shutil, sys
+          from pathlib import Path
+          sys.path[:0] = ['src', 'scripts']
+          import preparar_macos
+          raiz = Path(sys.argv[1]) / 'seguinte'
+          shutil.copytree('src/crl_markdown', raiz / 'crl_markdown')
+          inicio = raiz / 'crl_markdown/__init__.py'
+          inicio.write_text(re.sub(r'__version__ = "[^"]+"', '__version__ = "9.9.9"', inicio.read_text('utf-8')), 'utf-8')
+          print(preparar_macos.update_package(raiz, raiz / 'crl_markdown'))
+          PY
+          py="$CRL_APP/Contents/Resources/python/bin/python3"
+          versao() { plutil -extract CFBundleShortVersionString raw "$CRL_APP/Contents/Info.plist"; }
+          antes="$(versao)"
+          "$py" -I -X utf8 -B -m crl_markdown.atualizacao --aplicar "$RUNNER_TEMP"/seguinte/CRL-atualizacao-*.zip
+          test "$(versao)" = 9.9.9
+          "$py" -I -X utf8 -B -m crl_markdown.release_check --out "$RUNNER_TEMP/ensaio-atualizacao"
+          "$py" -I -X utf8 -B -m crl_markdown.atualizacao --reverter
+          test "$(versao)" = "$antes"
       - name: Abrir a aplicação como no Finder
         run: |
           open "$CRL_APP"

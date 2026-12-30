@@ -1,7 +1,10 @@
 #!/bin/bash
-# Instala a aplicação CRL no macOS como «CRL <versão>.app», com Python,
-# bibliotecas e modelos próprios. Não precisa de administrador, não usa nem
+# Instala a aplicação CRL no macOS como «CRL.app», com Python, bibliotecas e
+# modelos próprios. O nome é sempre o mesmo: uma versão nova substitui a anterior
+# e a ligação na Dock continua a servir. Não precisa de administrador, não usa nem
 # altera o Python do sistema ou do Homebrew, e só escreve na pasta de destino.
+# Se já houver uma versão CRL com as mesmas bibliotecas, aproveita-a e não
+# descarrega nada.
 #
 # Uso: duplo clique, ou no Terminal:
 #   bash "Instalar CRL <versão>.command" [--destino PASTA] [--modelos PASTA] [--substituir]
@@ -18,6 +21,7 @@ SUBSTITUIR=0
 PYTHON_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20251120/cpython-3.13.9%2B20251120-aarch64-apple-darwin-install_only_stripped.tar.gz"
 PYTHON_SHA256="29d38bd5fbe267b37cecac990015c662796edcf51c2f5e321d59ec06a1850816"
 ESPACO_MINIMO_GB=6
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 parar() {
   echo
@@ -36,7 +40,7 @@ done
 
 [ -f "$COMPONENTES/versao.txt" ] || parar "falta a pasta «componentes». Descompacte o ZIP completo e execute o instalador a partir dessa pasta."
 VERSAO="$(cat "$COMPONENTES/versao.txt")"
-NOME="CRL $VERSAO.app"
+NOME="CRL.app"
 echo "Instalar a aplicação CRL, versão $VERSAO"
 echo
 
@@ -51,22 +55,26 @@ MACOS="$(sw_vers -productVersion)"
 mkdir -p "$DESTINO" || parar "não há permissão para escrever em $DESTINO."
 DESTINO="$(cd "$DESTINO" && pwd)"
 FINAL="$DESTINO/$NOME"
-LIVRE_GB=$(( $(df -k "$DESTINO" | awk 'NR==2 {print $4}') / 1048576 ))
-[ "$LIVRE_GB" -ge "$ESPACO_MINIMO_GB" ] || parar "são precisos $ESPACO_MINIMO_GB GB livres em $DESTINO (há $LIVRE_GB GB)."
+versao_de() { plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" 2>/dev/null || echo desconhecida; }
+aberta() { [ -n "$(ps -axo command= | grep -F "$1/Contents/Resources/python/bin/" | grep -v grep)" ]; }
 
 if [ -e "$FINAL" ] && [ "$SUBSTITUIR" = "0" ]; then
   RESPOSTA=""
   if [ -t 0 ]; then
-    read -r -p "«${NOME}» já está instalada. Substituir? Os documentos e as definições não mudam. (s/N) " RESPOSTA
+    read -r -p "A CRL $(versao_de "$FINAL") já está instalada. Passar para a $VERSAO? Os documentos e as definições não mudam. (s/N) " RESPOSTA
   fi
   case "$RESPOSTA" in s|S|sim|Sim) SUBSTITUIR=1 ;; *) parar "a aplicação instalada foi conservada." ;; esac
 fi
+if aberta "$FINAL"; then parar "a aplicação CRL está aberta. Feche-a e execute de novo o instalador."; fi
 
 REGISTOS="$HOME/Library/Logs/CRL-PDF-Markdown"
 mkdir -p "$REGISTOS"
 REGISTO="$REGISTOS/instalacao-$VERSAO-$(date +%Y%m%d-%H%M%S).txt"
 # Tudo se prepara numa pasta temporária ao lado; só no fim ocupa o nome final.
+# «.noindex» e um nome sem «.app» evitam que o macOS mostre a montagem como outra aplicação.
 TRABALHO="$(mktemp -d "$DESTINO/.crl-instalacao.XXXXXX")"
+mv "$TRABALHO" "$TRABALHO.noindex"
+TRABALHO="$TRABALHO.noindex"
 CONCLUIDO=0
 limpar() {
   # Interrompido a meio da troca: repor a aplicação anterior antes de limpar.
@@ -84,26 +92,49 @@ trap 'exit 1' INT TERM
 
 etapa() { echo "$1"; echo "== $(date +%H:%M:%S) $1" >> "$REGISTO"; }
 
-APP="$TRABALHO/$NOME"
+APP="$TRABALHO/montagem"
 RAIZ="$APP/Contents/Resources/python"
 PY="$RAIZ/bin/python3"
 mkdir -p "$APP/Contents/Resources" "$APP/Contents/MacOS"
-
-etapa "1 de 6. Descarregar o Python próprio da aplicação (cerca de 20 MB)"
-curl -fL --retry 3 --connect-timeout 30 -sS -o "$TRABALHO/python.tar.gz" "$PYTHON_URL" 2>>"$REGISTO" \
-  || parar "não foi possível descarregar o Python. Confirme a ligação à Internet."
-[ "$(shasum -a 256 "$TRABALHO/python.tar.gz" | awk '{print $1}')" = "$PYTHON_SHA256" ] \
-  || parar "o Python descarregado não corresponde ao esperado."
-tar -xzf "$TRABALHO/python.tar.gz" -C "$APP/Contents/Resources"
-rm "$TRABALHO/python.tar.gz"
 
 # Ambiente limpo: nada do Python, do pip ou do Docling do utilizador interfere.
 for variavel in $(env | awk -F= '/^(PYTHON|PIP_|HF_|TRANSFORMERS_|DOCLING_ARTIFACTS)/ {print $1}'); do unset "$variavel"; done
 export PIP_CONFIG_FILE=/dev/null PIP_DISABLE_PIP_VERSION_CHECK=1 HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1
 
-etapa "2 de 6. Instalar as bibliotecas nas versões ensaiadas (demora alguns minutos)"
-"$PY" -I -m pip install --require-hashes --no-deps --only-binary :all: \
-  -r "$COMPONENTES/bibliotecas.txt" >>"$REGISTO" 2>&1 || parar "falhou a instalação das bibliotecas."
+# Uma instalação intacta, com as mesmas bibliotecas e modelos, é copiada em vez de
+# descarregada. No disco do Mac (APFS) a cópia é imediata e não ocupa mais espaço.
+aproveitavel() {
+  local python="$1/Contents/Resources/python/bin/python3"
+  [ -x "$python" ] && "$python" -I -X utf8 -B "$COMPONENTES/montar_macos.py" reutilizar "$COMPONENTES/bibliotecas.txt" >>"$REGISTO" 2>&1
+}
+ORIGEM=""
+if [ -z "$MODELOS" ]; then
+  for candidata in "$FINAL" "$DESTINO"/CRL\ [0-9]*.app; do
+    if [ -d "$candidata" ] && aproveitavel "$candidata"; then ORIGEM="$candidata"; break; fi
+  done
+fi
+
+if [ -n "$ORIGEM" ]; then
+  etapa "1 e 2 de 6. Aproveitar o Python, as bibliotecas e os modelos da CRL $(versao_de "$ORIGEM"), já instalada"
+  cp -cR "$ORIGEM/Contents/Resources/python" "$APP/Contents/Resources/" 2>>"$REGISTO" \
+    || { rm -rf "$RAIZ"; cp -R "$ORIGEM/Contents/Resources/python" "$APP/Contents/Resources/"; } \
+    || parar "não foi possível copiar a instalação existente."
+  rm -rf "$RAIZ"/lib/python3.13/site-packages/crl_markdown* \
+    "$RAIZ"/lib/python3.13/site-packages/crl_pdf_markdown-*.dist-info "$RAIZ"/distribuicao*.json
+else
+  LIVRE_GB=$(( $(df -k "$DESTINO" | awk 'NR==2 {print $4}') / 1048576 ))
+  [ "$LIVRE_GB" -ge "$ESPACO_MINIMO_GB" ] || parar "são precisos $ESPACO_MINIMO_GB GB livres em $DESTINO (há $LIVRE_GB GB)."
+  etapa "1 de 6. Descarregar o Python próprio da aplicação (cerca de 20 MB)"
+  curl -fL --retry 3 --connect-timeout 30 -sS -o "$TRABALHO/python.tar.gz" "$PYTHON_URL" 2>>"$REGISTO" \
+    || parar "não foi possível descarregar o Python. Confirme a ligação à Internet."
+  [ "$(shasum -a 256 "$TRABALHO/python.tar.gz" | awk '{print $1}')" = "$PYTHON_SHA256" ] \
+    || parar "o Python descarregado não corresponde ao esperado."
+  tar -xzf "$TRABALHO/python.tar.gz" -C "$APP/Contents/Resources"
+  rm "$TRABALHO/python.tar.gz"
+  etapa "2 de 6. Instalar as bibliotecas nas versões ensaiadas (demora alguns minutos)"
+  "$PY" -I -m pip install --require-hashes --no-deps --only-binary :all: \
+    -r "$COMPONENTES/bibliotecas.txt" >>"$REGISTO" 2>&1 || parar "falhou a instalação das bibliotecas."
+fi
 
 etapa "3 de 6. Instalar a aplicação"
 "$PY" -I -m pip install --no-deps --no-index "$COMPONENTES"/crl_pdf_markdown-*.whl >>"$REGISTO" 2>&1 \
@@ -115,7 +146,9 @@ mkdir -p "$RECURSOS"
 modelos_validos() {
   "$PY" -I -X utf8 "$COMPONENTES/montar_macos.py" modelos "$1" >>"$REGISTO" 2>&1
 }
-if [ -n "$MODELOS" ]; then
+if [ -n "$ORIGEM" ]; then
+  :
+elif [ -n "$MODELOS" ]; then
   modelos_validos "$MODELOS" || parar "a pasta de modelos indicada está incompleta ou é de outra versão: $MODELOS"
 else
   # Uma versão CRL já instalada evita nova descarga, se os modelos forem os mesmos.
@@ -123,7 +156,9 @@ else
     if [ -d "$candidata" ] && modelos_validos "$candidata"; then MODELOS="$candidata"; break; fi
   done
 fi
-if [ -n "$MODELOS" ]; then
+if [ -n "$ORIGEM" ]; then
+  etapa "4 de 6. Modelos de leitura de PDF já incluídos"
+elif [ -n "$MODELOS" ]; then
   etapa "4 de 6. Copiar os modelos de $MODELOS"
   cp -R "$MODELOS" "$RECURSOS/modelos"
 else
@@ -154,8 +189,40 @@ if ! mv "$APP" "$FINAL"; then
   parar "não foi possível guardar a aplicação em $DESTINO."
 fi
 CONCLUIDO=1
+"$LSREGISTER" -f "$FINAL" >>"$REGISTO" 2>&1 || true
 etapa "Concluído"
 echo
-echo "A aplicação está em: $FINAL"
-echo "O ensaio converteu um PDF de teste. Para abrir, faça duplo clique em «CRL ${VERSAO}»."
+echo "A CRL $VERSAO está em: $FINAL"
+echo "O ensaio converteu um PDF de teste. As próximas versões aplicam-se na própria"
+echo "aplicação, em «Aplicar atualização…», sem voltar a instalar."
+
+# As versões com o número no nome ficavam lado a lado. Só saem com autorização, e para o Lixo.
+ANTIGAS=()
+for candidata in "$DESTINO"/CRL\ [0-9]*.app; do
+  if [ "$(plutil -extract CFBundleIdentifier raw "$candidata/Contents/Info.plist" 2>/dev/null || true)" = "pt.crl.pdf-markdown" ]; then
+    ANTIGAS+=("$candidata")
+  fi
+done
+if [ "${#ANTIGAS[@]}" -gt 0 ]; then
+  echo
+  echo "Ficaram instaladas versões anteriores, que já não são precisas:"
+  for candidata in "${ANTIGAS[@]}"; do echo "  $candidata"; done
+  RESPOSTA=""
+  if [ -t 0 ]; then read -r -p "Mover estas para o Lixo? (s/N) " RESPOSTA; fi
+  case "$RESPOSTA" in
+    s|S|sim|Sim)
+      for candidata in "${ANTIGAS[@]}"; do
+        if aberta "$candidata"; then
+          echo "Está aberta e ficou onde estava: $candidata"
+        elif osascript -e 'on run argv' -e 'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)' \
+            -e 'end run' "$candidata" >>"$REGISTO" 2>&1; then
+          "$LSREGISTER" -u "$candidata" >>"$REGISTO" 2>&1 || true
+          echo "No Lixo: $candidata"
+        else
+          echo "Não foi possível mover. Arraste para o Lixo: $candidata"
+        fi
+      done ;;
+    *) echo "Ficaram onde estavam. Pode arrastá-las para o Lixo quando quiser." ;;
+  esac
+fi
 if [ -t 0 ] && [ -t 1 ]; then open -R "$FINAL"; fi

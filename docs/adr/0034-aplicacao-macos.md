@@ -1,8 +1,9 @@
 # ADR-0034: Aplicação macOS autónoma como alternativa à estação Windows
 
-1. Estado: proposto.
+1. Estado: proposto. O ponto 1 da decisão, no nome da aplicação, e a consequência 2
+   foram alterados pelo [ADR-0039](0039-uma-so-aplicacao-no-mac.md).
 2. Data: 29/12/2026.
-3. Revisto para a versão 0.4.0rc11.
+3. Revisto para a versão 0.4.0rc13.
 
 ## Contexto
 

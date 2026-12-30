@@ -12,8 +12,9 @@ ensaiado. Aplica-se na pasta do utilizador, sem administrador:
 3. Prepara a pasta nova ao lado, guarda a atual como `crl_markdown.anterior-…`
    e troca as duas. Uma falha a meio repõe a anterior.
 
-O ZIP executa-se com o Python instalado (o ficheiro «Atualizar CRL.cmd» faz
-isso) ou pela janela principal, em «Aplicar atualização…».
+O mesmo ZIP serve no Windows e no macOS. Aplica-se na janela principal, em «Aplicar
+atualização…», ou executando-o com o Python instalado (no Windows, o ficheiro
+«Atualizar CRL.cmd» faz isso). No macOS, a `.app` conserva o nome e o sítio.
 """
 
 import argparse
@@ -21,11 +22,15 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
+import sysconfig
 import zipfile
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+from . import macos_app
 
 MANIFEST = 'atualizacao.json'
 PACKAGE = 'crl_markdown'
@@ -49,13 +54,16 @@ def _installed(name):
         return None
 
 
-def build(destination: Path, source: Path | None = None) -> Path:
-    """Cria o pacote a partir do código em `source` (por omissão, este pacote)."""
-    from . import __version__
+def build(destination: Path, source: Path | None = None, versions: dict | None = None) -> Path:
+    """Cria o pacote a partir do código em `source` (por omissão, este pacote).
+
+    `versions`: bibliotecas do ensaio; por omissão, as instaladas neste Python.
+    """
     source = Path(source) if source else Path(__file__).resolve().parent
     files = {}
     destination.mkdir(parents=True, exist_ok=True)
-    target = destination / f'CRL-atualizacao-{__version__}.zip'
+    code = _package_version(source)
+    target = destination / f'CRL-atualizacao-{code}.zip'
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(source.rglob('*')):
             if not path.is_file() or '__pycache__' in path.parts or path.suffix in {'.pyc', '.pyo'}:
@@ -66,15 +74,47 @@ def build(destination: Path, source: Path | None = None) -> Path:
             archive.writestr(name, data)
         archive.writestr('__main__.py', MAIN)
         archive.writestr(MANIFEST, json.dumps({
-            'schema': 1, 'version': __version__,
+            'schema': 1, 'version': code,
             'created_utc': datetime.now(timezone.utc).isoformat(),
-            'dependencies': {name: _installed(name) for name in DEPENDENCIES},
+            'dependencies': {name: versions[name] if versions else _installed(name) for name in DEPENDENCIES},
             'files': files}, ensure_ascii=False, indent=2))
     return target
 
 
+class _Folder:
+    """O ZIP já descompactado: o Safari fá-lo sozinho e deixa só a pasta."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
+    def read(self, name):
+        return (self.path / name).read_bytes()
+
+    def namelist(self):
+        return [p.relative_to(self.path).as_posix() for p in self.path.rglob('*') if p.is_file()]
+
+
+def _open(path: Path):
+    path = Path(path)
+    if path.name == MANIFEST:
+        return _Folder(path.parent)
+    try:
+        return zipfile.ZipFile(path)
+    except zipfile.BadZipFile as error:
+        raise ValueError('O ficheiro escolhido não é um pacote de atualização CRL.') from error
+
+
 def read_package(path: Path) -> dict:
-    with zipfile.ZipFile(path) as archive:
+    with _open(path) as archive:
+        if MANIFEST not in archive.namelist():
+            raise ValueError('O ficheiro escolhido não é um pacote de atualização CRL. '
+                             'Escolha o ficheiro CRL-atualizacao-VERSAO.zip.')
         manifest = json.loads(archive.read(MANIFEST))
         names = {n for n in archive.namelist() if n.startswith(PACKAGE + '/') and not n.endswith('/')}
         if names != set(manifest['files']):
@@ -87,7 +127,9 @@ def read_package(path: Path) -> dict:
 
 def installation(site=None) -> tuple[Path, Path]:
     """Pasta da instalação e site-packages do Python que corre este código."""
-    site = Path(site) if site else Path(sys.prefix) / 'Lib' / 'site-packages'
+    if site is None:
+        site = Path(sys.prefix) / 'Lib' / 'site-packages' if sys.platform == 'win32' else sysconfig.get_path('purelib')
+    site = Path(site)
     root = site.parents[2]
     if not (root / 'distribuicao.json').is_file() or not (site / PACKAGE).is_dir():
         raise ValueError('Esta pasta não é uma instalação da aplicação CRL. '
@@ -110,7 +152,7 @@ def apply(package: Path, site=None, *, check_dependencies=True) -> dict:
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     staging = site / f'{PACKAGE}.novo-{stamp}'
     previous = site / f'{PACKAGE}.anterior-{from_version}-{stamp}'
-    with zipfile.ZipFile(package) as archive:
+    with _open(package) as archive:
         for name in manifest['files']:
             target = staging / name.removeprefix(PACKAGE + '/')
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -122,7 +164,10 @@ def apply(package: Path, site=None, *, check_dependencies=True) -> dict:
         raise ValueError('Feche a aplicação CRL antes de atualizar e tente de novo.') from error
     try:
         staging.rename(current)
+        _refresh_bundle(root, current)
     except BaseException:
+        if current.exists():
+            current.rename(staging)
         previous.rename(current)
         shutil.rmtree(staging, ignore_errors=True)
         raise
@@ -130,6 +175,37 @@ def apply(package: Path, site=None, *, check_dependencies=True) -> dict:
               'previous_folder': previous.name, 'package_sha256': _digest(Path(package).read_bytes())}
     _record_distribution(root, site, record)
     return record
+
+
+def _refresh_bundle(root: Path, code: Path):
+    """No macOS, a versão nova escreve o seu próprio arranque e o número que o Finder mostra."""
+    app, script = macos_app.bundle(root), code / 'macos_app.py'
+    if app and script.is_file():
+        result = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-B', str(script), str(app)],
+                                capture_output=True, text=True, encoding='utf-8')
+        if result.returncode:
+            raise ValueError('Não foi possível atualizar a aplicação; ficou a versão que estava. '
+                             + result.stderr.strip()[-300:])
+
+
+def history(site=None) -> list[dict]:
+    """Atualizações já aplicadas a esta instalação; vazio se não houver registo."""
+    try:
+        root, _site = installation(site)
+        return json.loads((root / 'distribuicao.json').read_text(encoding='utf-8')).get('atualizacoes', [])
+    except (ValueError, OSError):
+        return []
+
+
+def reopen_when_closed() -> bool:
+    """No macOS, volta a abrir a aplicação quando este processo terminar."""
+    app = macos_app.bundle(Path(sys.prefix))
+    if sys.platform != 'darwin' or app is None:
+        return False
+    subprocess.Popen(['/bin/sh', '-c', 'while kill -0 "$1" 2>/dev/null; do sleep 0.3; done; open "$2"',
+                      'crl', str(os.getpid()), str(app)], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
 
 
 def revert(site=None) -> dict:
@@ -143,6 +219,7 @@ def revert(site=None) -> dict:
     discarded = site / f'{PACKAGE}.revertida-{_package_version(current)}-{stamp}'
     current.rename(discarded)
     previous[-1].rename(current)
+    _refresh_bundle(root, current)
     record = {'version': _package_version(current), 'reverted_utc': stamp, 'discarded_folder': discarded.name}
     _record_distribution(root, site, record)
     return record

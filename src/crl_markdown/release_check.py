@@ -49,7 +49,7 @@ def check(output, source=None):
     import tkinter as tk
     window = tk.Tk()
     window.withdraw()
-    window.update()
+    window.update_idletasks()  # update() pode não voltar no Mac com a janela escondida
     window.destroy()
     from .pipeline import Options, run
     from .release_check import converter as factory

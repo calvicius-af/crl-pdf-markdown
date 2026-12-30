@@ -72,7 +72,7 @@ def test_montagem_escreve_versao_arranque_e_manifesto(tmp_path):
     components.mkdir()
     (components / "versao.txt").write_text("0.4.0rc8\n", encoding="utf-8")
     (components / "revisao.txt").write_text("abc\n", encoding="utf-8")
-    app = tmp_path / "CRL 0.4.0rc8.app"
+    app = tmp_path / "montagem"
     root = app / "Contents/Resources/python"
     (root / "lib/__pycache__").mkdir(parents=True)
     (root / "lib/modulo.py").write_text("x = 1\n", encoding="utf-8")
@@ -81,7 +81,7 @@ def test_montagem_escreve_versao_arranque_e_manifesto(tmp_path):
         module.assemble(app, components, {"crl-pdf-markdown": "0.4.0rc7"})
     module.assemble(app, components, {"crl-pdf-markdown": "0.4.0rc8"})
     plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    assert plist["CFBundleName"] == "CRL 0.4.0rc8"
+    assert plist["CFBundleName"] == "CRL" and plist["CFBundleShortVersionString"] == "0.4.0rc8"
     assert plist["CFBundleVersion"] == "0.4.0.8"
     assert (app / "Contents/MacOS" / plist["CFBundleExecutable"]).is_file()
     manifest = json.loads((root / "distribuicao.json").read_text(encoding="utf-8"))
@@ -111,3 +111,36 @@ def test_zip_tem_a_versao_nos_nomes_e_o_instalador_executavel(tmp_path, monkeypa
     assert {line.split("  ", 1)[1] for line in sums.splitlines()} == components - {"SHA256SUMS.txt"}
     with pytest.raises(ValueError, match="Já existe"):
         module.prepare(tmp_path / "saida")
+
+
+def test_pacote_de_atualizacao_leva_as_bibliotecas_fixadas(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    module = load("preparar_macos", ROOT / "scripts/preparar_macos.py")
+    package = module.update_package(tmp_path)
+    assert package.name == f"CRL-atualizacao-{__version__}.zip"
+    assert package.stat().st_size < 3_000_000
+    from crl_markdown.atualizacao import DEPENDENCIES, read_package
+    listed = pins("offline-macos-arm64-py313.txt")
+    assert read_package(package)["dependencies"] == {name: listed[name] for name in DEPENDENCIES}
+
+
+def test_instalacao_so_se_aproveita_com_as_mesmas_bibliotecas_e_intacta(tmp_path, monkeypatch):
+    module = load("montar_macos", ROOT / "packaging/macos/montar_macos.py")
+    installed = module.pins("pytest==0 \\\n    --hash=sha256:abc\n")
+    assert installed == {"pytest": "0"}
+    assert module.reuse_problems(installed, tmp_path)[0].startswith("pytest ")
+    monkeypatch.setattr(module, "PYTHON", module.platform.python_version())
+    monkeypatch.setattr(module, "check_models", lambda _folder: [])
+    (tmp_path / "ficheiro").write_text("a", encoding="utf-8")
+    manifest = {"files": {"ficheiro": module.sha256(tmp_path / "ficheiro")}, "versions": {}}
+    (tmp_path / "distribuicao.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert module.reuse_problems({}, tmp_path) == []
+    (tmp_path / "ficheiro").write_text("b", encoding="utf-8")
+    assert "alterado" in module.reuse_problems({}, tmp_path)[0]
+
+
+def test_ha_uma_so_aplicacao_e_a_montagem_nao_aparece_no_mac():
+    text = INSTALLER.read_text(encoding="utf-8")
+    assert 'NOME="CRL.app"' in text
+    # O macOS registava cada pasta temporária «….app» como mais uma aplicação CRL.
+    assert 'APP="$TRABALHO/montagem"' in text and 'TRABALHO="$TRABALHO.noindex"' in text

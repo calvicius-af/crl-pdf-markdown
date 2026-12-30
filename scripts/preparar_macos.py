@@ -1,9 +1,12 @@
-"""Criar o ZIP do instalador macOS (cerca de 1 MB; o resto é descarregado ao instalar).
+"""Criar o ZIP do instalador macOS e o pacote de atualização (cerca de 1 MB cada).
+
+O instalador serve para a primeira vez; descarrega o resto. O pacote
+`CRL-atualizacao-VERSAO.zip` aplica-se dentro da aplicação já instalada, no macOS e no Windows.
 
     python scripts/preparar_macos.py --saida PASTA
 
-Corre em qualquer sistema: a wheel da aplicação é só Python. O nome da pasta, do
-ZIP e do instalador levam o número da versão.
+Corre em qualquer sistema: a wheel da aplicação é só Python. O nome da pasta, dos
+ZIP e do instalador levam o número da versão; a aplicação chama-se sempre «CRL».
 """
 
 import argparse
@@ -27,6 +30,16 @@ def source_revision():
         return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
     changed = git("status", "--porcelain", "--untracked-files=no")
     return git("rev-parse", "HEAD") + ("-com-alteracoes" if changed else "")
+
+
+def update_package(output, source=ROOT / "src/crl_markdown"):
+    """Pacote de atualização, com as versões das bibliotecas fixadas na lista do macOS."""
+    sys.path[:0] = [str(ROOT / "src"), str(ROOT / "packaging/macos")]
+    from montar_macos import pins
+
+    from crl_markdown.atualizacao import build
+    listed = pins((ROOT / "requirements/offline-macos-arm64-py313.txt").read_text(encoding="utf-8"))
+    return build(output, source, listed)
 
 
 def prepare(output):
@@ -73,4 +86,6 @@ def prepare(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--saida", type=Path, required=True)
-    print(prepare(parser.parse_args().saida.absolute()))
+    folder = parser.parse_args().saida.absolute()
+    print(prepare(folder))
+    print(update_package(folder))
