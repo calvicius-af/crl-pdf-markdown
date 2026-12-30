@@ -53,10 +53,10 @@ def test_corrupt_recent_index_is_preserved_and_reported(tmp_path):
 
 @pytest.mark.skipif(os.environ.get('CRL_TEST_TK') != '1', reason='Ensaio Tk explícito numa sessão gráfica')
 def test_app_reopens_last_review_and_lists_primary_and_derived_folders(tmp_path, monkeypatch):
-    import tkinter as tk
     from tkinter import ttk
 
     from crl_markdown import app
+    from tests.conftest import tk_root
 
     primary = make_output(tmp_path, 'principal')
     derived = make_output(tmp_path, 'reauditoria')
@@ -66,7 +66,7 @@ def test_app_reopens_last_review_and_lists_primary_and_derived_folders(tmp_path,
     values['markdown'] = str(primary)
     settings.save(values)
     settings.remember_review(derived, values['workspace'])
-    root = tk.Tk()
+    root = tk_root()  # o runner Windows às vezes não lê o init.tcl à primeira
     monkeypatch.setattr(app.tk, 'Tk', lambda: root)
 
     def descendants(widget):
