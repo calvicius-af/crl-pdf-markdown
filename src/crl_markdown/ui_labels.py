@@ -20,6 +20,9 @@ RULES = {
     'FORMULA': 'Fórmula por conferir', 'OCR_VALUES': 'Valores lidos por OCR',
     'TABLE_UNPARSED': 'Tabela não interpretada',
 }
+# Respostas a um alerta; os códigos ficam nos registos.
+RESPONSES = {'falso_alarme': 'Falso alarme', 'corrigido_manual': 'Corrigido à mão', 'corrigido': 'Corrigido',
+             'transcrito': 'Transcrito', 'decorativo': 'Imagem decorativa', 'conferido': 'Conferido'}
 PROFILES = {
     'desconhecido': 'Não identificado', 'convencao_privada': 'Convenção privada',
     'convencao_publica': 'Convenção pública', 'alteracao_privada': 'Alteração de convenção privada',

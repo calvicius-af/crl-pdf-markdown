@@ -58,12 +58,13 @@ def test_percurso_completo_pela_janela(janela):
     assert {e["stage"] for e in progresso} >= {"converting", "comparing"}
     assert any("1 nova" in linha for linha in registo)
     janela.botoes["7. Marcar no MAXQDA…"].invoke()
+    janela.botoes_marcar["Gerar sem confirmação"].invoke()
     assert (mesa.root / "3_analise/comparacoes/_marcacao/marcas_01.qdpx").is_file()
     assert "PRONTO, COM PONTOS A CONFERIR" in mensagens[-1][1]
 
 
 def test_os_botoes_cabem_na_janela_minima(janela):
-    janela.window.geometry("940x440")
+    janela.window.geometry("940x520")
     janela.window.update()
     for botao in janela.botoes.values():
         assert botao.winfo_ismapped() and botao.winfo_reqwidth() <= botao.winfo_width()

@@ -133,9 +133,10 @@ def escrever_pdf(destino: Path, paginas: list[list[tuple]]) -> Path:
     return Path(destino)
 
 
-def pagina_bte(numero: int, corpo: list[str], bte: int = 31) -> list[tuple[float, float, str]]:
+def pagina_bte(numero: int, corpo: list[str], bte: int = 31,
+               cabecalho: str = "Boletim do Trabalho e Emprego, n.º {bte}, 22/8/2026") -> list[tuple[float, float, str]]:
     """Página com o mobiliário do BTE: cabeçalho no topo, rodapé no fundo."""
-    linhas = [(72, 800, f"Boletim do Trabalho e Emprego, n.º {bte}, 22/8/2026")]
+    linhas = [(72, 800, cabecalho.format(bte=bte))]
     y = 760.0
     for texto in corpo:
         linhas.append((72, y, texto))

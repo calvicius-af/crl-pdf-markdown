@@ -22,8 +22,8 @@ LINHAS_POR_PAGINA = 30
 class Convencao:
     """Linhas de texto e tabelas (listas de listas), com a primeira página no BTE."""
 
-    def __init__(self, partes, pagina=101, fundidas=False):
-        self.partes, self.pagina, self.fundidas = partes, pagina, fundidas
+    def __init__(self, partes, pagina=101, fundidas=False, **mobiliario):
+        self.partes, self.pagina, self.fundidas, self.mobiliario = partes, pagina, fundidas, mobiliario
 
     def escrever(self, caminho):
         linhas = []
@@ -31,7 +31,7 @@ class Convencao:
             linhas += [parte] if isinstance(parte, str) else [" ".join(linha) for linha in parte]
         folhas = [linhas[i:i + LINHAS_POR_PAGINA] for i in range(0, len(linhas), LINHAS_POR_PAGINA)]
         caminho.parent.mkdir(parents=True, exist_ok=True)
-        escrever_pdf(caminho, [pagina_bte(self.pagina + n, folha) for n, folha in enumerate(folhas)])
+        escrever_pdf(caminho, [pagina_bte(self.pagina + n, folha, **self.mobiliario) for n, folha in enumerate(folhas)])
         return caminho
 
     def docling(self):

@@ -1,6 +1,12 @@
 """O que muda em cada versão, em poucas palavras, mostrado na atividade ao abrir a aplicação."""
 
 NOVIDADES = {
+    "0.4.0rc14": (
+        "Responder aos alertas…: uma resposta e uma nota por alerta, com «Corrigido à mão» separado de «Falso alarme».",
+        "Nas comparações, a versão anterior tem nome próprio, com o seu ano e BTE.",
+        "O passo 7 das comparações explica para que serve a cópia do projeto do MAXQDA.",
+        "Os textos de ajuda têm quebras de linha.",
+    ),
     "0.4.0rc13": (
         "No Mac há uma só aplicação, «CRL», que se atualiza em Aplicar atualização….",
         "Ao abrir, a atividade diz a versão, desde quando e o que mudou.",

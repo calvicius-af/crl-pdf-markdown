@@ -12,11 +12,24 @@ from . import comparacoes
 from .extracoes import AREA
 
 EXPLICACAO = (
-    "Cada linha é uma revisão global ou uma alteração «/ texto consolidado» do ano. Percurso: preparar as pastas, pôr em cada uma a versão completa "
-    "anterior, converter o que falta, conferir, confirmar que os dois textos são integrais e comparar. "
+    "Cada linha é uma revisão global ou uma alteração «/ texto consolidado» do ano.\n"
+    "Siga os botões por ordem: preparar as pastas, pôr em cada uma a versão completa anterior, converter, conferir, "
+    "confirmar que os textos são integrais e comparar.\n"
+    "O passo 7 é opcional: leva as cláusulas alteradas para o MAXQDA.\n"
     "Sem linhas selecionadas, converter, comparar e marcar aplicam-se a todas.")
-COLUNAS = (("pasta", "Convenção", 280, True), ("criterio", "Critério", 145, False), ("estado", "Situação", 310, True),
+MARCAR = (
+    "A aplicação cria um ficheiro com as cláusulas alteradas já codificadas. Junta-se ao seu projeto do MAXQDA, "
+    "onde os documentos do ano já têm de estar importados.\n\n"
+    "Para as marcas ficarem no sítio certo, o texto no MAXQDA tem de ser igual ao Markdown atual. A aplicação pode "
+    "confirmá-lo, se lhe der uma cópia do projeto em formato REFI-QDA (.qdpx):\n"
+    "1. No MAXQDA, abra o seu projeto.\n"
+    "2. Em Início, escolha «Guardar projeto como» e o formato «Projeto REFI-QDA».\n"
+    "3. Volte aqui e use «Gerar com confirmação…» para escolher esse ficheiro.\n\n"
+    "Essa cópia só é lida: nem ela nem o seu projeto são alterados. "
+    "Sem ela, as marcas são geradas na mesma e o relatório indica que o texto não foi confirmado.")
+COLUNAS = (("pasta", "Convenção", 280, True), ("criterio", "Critério", 145, False), ("estado", "Situação", 260, True),
            ("ficheiros_anteriores", "Versão anterior na pasta", 175, True),
+           ("markdown_anterior", "Markdown da anterior", 240, True),
            ("versao_anterior_indice", "A procurar, pelo índice", 190, True),
            ("textos_integrais", "Textos integrais", 110, False))
 
@@ -31,8 +44,8 @@ class ComparacoesWindow:
         self.linhas = []
         self.window = window = tk.Toplevel(parent)
         window.title("Comparar versões")
-        window.geometry("1300x600")
-        window.minsize(940, 440)
+        window.geometry("1400x640")
+        window.minsize(940, 520)
         window.columnconfigure(0, weight=1)
         window.rowconfigure(1, weight=1)
         explicacao = ttk.Label(window, text=EXPLICACAO, wraplength=1080, justify="left")
@@ -91,7 +104,8 @@ class ComparacoesWindow:
                     filter(None, (linha["versao_anterior_indice"], linha["aviso_indice"])))
             self.tree.insert("", "end", iid=identificador, values=[valores.get(c[0]) or "" for c in COLUNAS])
         self.tree.selection_set([i for i in escolhidas if self.tree.exists(i)])
-        self.resumo.set("  ".join(comparacoes.texto_resumo(linhas, aplicar=True).splitlines()[:8]))
+        # Uma linha por situação, para se ler de relance.
+        self.resumo.set("\n".join(comparacoes.texto_resumo(linhas, aplicar=True).splitlines()[:8]))
 
     def _selecionadas(self, uma=False) -> list[str]:
         nomes = [i for i in self.tree.selection() if not i.startswith("por_nomear_")
@@ -207,30 +221,47 @@ class ComparacoesWindow:
         nomes = self._pedir()
         if nomes is None:
             return
-        com_exportacao = messagebox.askyesnocancel(
-            "Marcar no MAXQDA", "Tem uma exportação REFI-QDA (.qdpx) do projeto principal? Com ela, a aplicação "
-            "confirma que o texto no MAXQDA é igual ao Markdown. Sem ela, o relatório diz que o texto não foi "
-            "confirmado.", parent=self.window)
-        if com_exportacao is None:
-            return
-        exportacao = None
-        if com_exportacao:
-            exportacao = filedialog.askopenfilename(parent=self.window, title="Exportação REFI-QDA do projeto",
-                                                    filetypes=[("REFI-QDA", "*.qdpx")])
-            if not exportacao:
-                return
+        dialogo = self.dialogo_marcar = tk.Toplevel(self.window)
+        dialogo.title("Marcar no MAXQDA")
+        dialogo.resizable(False, False)
+        if self.window.winfo_viewable():
+            dialogo.transient(self.window)
+        corpo = ttk.Frame(dialogo, padding=16)
+        corpo.pack(fill="both", expand=True)
+        ttk.Label(corpo, text=MARCAR, wraplength=600, justify="left").pack(anchor="w")
+        botoes = ttk.Frame(corpo)
+        botoes.pack(fill="x", pady=(14, 0))
 
+        def com_confirmacao():
+            exportacao = filedialog.askopenfilename(parent=dialogo, title="Cópia do projeto em formato REFI-QDA",
+                                                    filetypes=[("REFI-QDA", "*.qdpx")])
+            if exportacao:
+                dialogo.destroy()
+                self._gerar_marcas(nomes, Path(exportacao))
+
+        def sem_confirmacao():
+            dialogo.destroy()
+            self._gerar_marcas(nomes, None)
+        self.botoes_marcar = {}
+        for texto, comando in (("Gerar com confirmação…", com_confirmacao), ("Gerar sem confirmação", sem_confirmacao),
+                               ("Cancelar", dialogo.destroy)):
+            self.botoes_marcar[texto] = ttk.Button(botoes, text=texto, command=comando)
+            self.botoes_marcar[texto].pack(side="right", padx=(6, 0))
+
+    def _gerar_marcas(self, nomes, exportacao):
         def trabalho(registar, evento):
             from .marcacao import marcar
             resultado = marcar(self.workspace, pastas=nomes, textos=self.textos,
-                               exportacao=Path(exportacao) if exportacao else None)
+                               exportacao=exportacao)
             registar(resultado["texto"])
             return resultado
 
         def fim(resultado):
             linhas = resultado["texto"].splitlines()
             messagebox.showinfo("Marcar no MAXQDA", "\n".join([*linhas[:12], *(["…"] if len(linhas) > 12 else [])])
-                                + "\n\nOs passos no MAXQDA estão no guia de comparações.", parent=self.window)
+                                + "\n\nA seguir, no MAXQDA:\n1. Abra o ficheiro .qdpx: cria um projeto temporário.\n"
+                                "2. Em Trabalho em equipa, exporte daí os documentos e o código das alterações.\n"
+                                "3. No seu projeto, importe esse trabalho em equipa e associe cada documento ao que já existe.", parent=self.window)
             if self.abrir:
                 self.abrir(resultado["verificacao"])
         self.correr("A gerar as marcas para o MAXQDA", trabalho, fim)

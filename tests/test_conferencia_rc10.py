@@ -2,6 +2,7 @@
 import json
 
 from crl_markdown.review_app import ReviewWindow, family_choices
+from crl_markdown.revisions import audit_revision, create_revision
 from crl_markdown.validation import _load, decision_state
 from tests.conftest import tk_root
 from tests.test_conferencia_rc8 import (  # noqa: F401
@@ -17,39 +18,65 @@ from tests.test_validation import reviewed_output  # noqa: F401
 
 
 @tk_explicito
-def test_aprovar_documento_bloqueado_mostra_os_erros_e_aprova_se_confirmado(
-        damaged_output, monkeypatch):  # noqa: F811
-    perguntas = []
-    resposta = [False]
-    monkeypatch.setattr('tkinter.messagebox.askyesno',
-                        lambda t, m, **k: perguntas.append(m) or resposta[0])
+def test_aprovar_documento_bloqueado_pede_uma_resposta_por_alerta(damaged_output, monkeypatch):  # noqa: F811
+    """31/12/2026: um alerta que a pessoa corrigiu não pode ficar como falso alarme."""
+    avisos = []
+    monkeypatch.setattr('tkinter.messagebox.showinfo', lambda t, m, **k: avisos.append(m))
+    revisao = create_revision(damaged_output, 'source.pdf', 'Pessoa de ensaio')
+    texto = revisao / 'correcao.md'
+    texto.write_text(texto.read_text(encoding='utf-8') + '\nTabela transcrita: 998,00.\n', encoding='utf-8')
+    audit_revision(revisao)
     root = tk_root()
     try:
         view = ReviewWindow(root, damaged_output)
         view.reviewer.set('Pessoa de ensaio')
+        nome = view.selected.get()
         assert view.current[2]['quality_status'] == 'blocked'
         view.approve.invoke()
-        root.update()
-        assert 'por resolver' in perguntas[0]
+        respostas = view.responses
+        alertas = respostas.tree.get_children()
+        assert len(alertas) >= 2
+        respostas.finish(True)
+        assert 'Falta responder' in avisos[-1]
         documento = _load(damaged_output)['documents'][0]
-        assert decision_state(damaged_output, documento)[0] == 'por_decidir'  # «Não» nada muda
-        assert not (damaged_output / '_auditoria/correcoes').exists()
+        assert decision_state(damaged_output, documento)[0] == 'por_decidir'
 
-        resposta[0] = True
-        nome = view.selected.get()
-        view.approve.invoke()
+        respostas.tree.selection_set(alertas[0])
+        respostas.action.set('corrigido_manual')
+        respostas.note.insert('1.0', 'Tabela da página 1 transcrita.')
+        respostas.apply()
+        respostas.tree.selection_set(alertas[1:])
+        respostas.action.set('falso_alarme')
+        respostas.apply()
+        respostas.finish(True)
         _esperar(root, view)
         registos = [json.loads(p.read_text(encoding='utf-8'))
                     for p in (damaged_output / '_auditoria/revisoes').rglob('*.json')]
         assert [(r['decision'], r['reviewer'], r['relative_source']) for r in registos] == [
             ('aprovado', 'Pessoa de ensaio', nome)]
+        assert 'Corrigido à mão (1)' in registos[0]['notes'] and 'Falso alarme' in registos[0]['notes']
         view.decision.set('Aprovado')
         view.filter_documents()
-        assert view.selected.get() == nome
-        resolvidos = [f for f in view.current[2]['findings'] if f.get('resolution')]
-        assert resolvidos and all(f['resolution']['action'] == 'falso_alarme'
-                                  and f['resolution']['reviewer'] == 'Pessoa de ensaio'
-                                  for f in resolvidos)
+        gravadas = {f['id']: f['resolution'] for f in view.current[2]['findings'] if f.get('resolution')}
+        assert gravadas[alertas[0]]['action'] == 'corrigido_manual'
+        assert gravadas[alertas[0]]['notes'] == 'Tabela da página 1 transcrita.'
+        assert {gravadas[a]['action'] for a in alertas[1:]} == {'falso_alarme'}
+        # Uma resposta dada pode ser corrigida depois.
+        view.answer_alerts()
+        assert view.responses.tree.set(alertas[0], 'answer') == 'Corrigido à mão'
+    finally:
+        root.destroy()
+
+
+@tk_explicito
+def test_sem_texto_corrigido_nao_se_pode_dizer_que_foi_corrigido(damaged_output):  # noqa: F811
+    root = tk_root()
+    try:
+        view = ReviewWindow(root, damaged_output)
+        view.reviewer.set('Pessoa de ensaio')
+        view.answer_alerts()
+        assert view.responses.corrected.instate(['disabled'])
+        assert view.responses.action.get() == 'falso_alarme'
     finally:
         root.destroy()
 

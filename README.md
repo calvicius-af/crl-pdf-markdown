@@ -1,6 +1,6 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc13 (30/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc14 (31/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
@@ -8,7 +8,10 @@ offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
 Num Mac com processador Apple, consulte
 [instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
-A versão **0.4.0rc13** instala-se no Mac como uma só aplicação, atualizada por dentro com um
+A versão **0.4.0rc14** pede uma resposta por alerta, separa o que foi corrigido à mão dos falsos
+alarmes e dá nome próprio às versões anteriores das comparações
+([ADR-0040](docs/adr/0040-respostas-por-alerta-e-nome-da-versao-anterior.md)). A versão
+**0.4.0rc13** instala-se no Mac como uma só aplicação, atualizada por dentro com um
 ZIP pequeno ([instalar no macOS](docs/operacao/instalacao-macos.md)). Desde a
 0.4.0rc12, compara as revisões globais e os textos «/ texto consolidado» com a versão
 completa anterior, na janela ou por comandos, e gera as marcas das cláusulas alteradas para o MAXQDA
@@ -128,7 +131,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc13**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc14**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.

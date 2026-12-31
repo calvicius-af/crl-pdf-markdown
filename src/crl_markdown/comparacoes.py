@@ -45,7 +45,8 @@ ESCOLHA = "escolha.json"
 SUFIXO_EXCEL = "_comparacao.xlsx"          # até à 0.4.0rc11; conserva-se o que existir
 NOMEADOS = ESTADOS_COM_NOME
 CAMPOS_PENDENTES = (
-    "pasta", "criterio", "anotar", "estado", "versao_anterior_indice", "aviso_indice", "ficheiros_anteriores", "pasta_equipa",
+    "pasta", "criterio", "anotar", "estado", "versao_anterior_indice", "aviso_indice", "ficheiros_anteriores", "markdown_anterior",
+    "pasta_equipa",
     "textos_integrais", "comparacao", "num_bte", "ano", "id_dgert", "tipo", "cod_irct", "titulo", "observacoes",
 )
 _RE_REFERENCIA = re.compile(r"([A-Z]+(?:-[A-Z]+)*)\s*\.\s*(\d{4})(\d{2})(\d{2})\s*\.\s*(\d+/\d{4})")
@@ -400,6 +401,8 @@ def _preparar_linha(linha: dict, pasta: Path, associada, extracoes: Extracoes, l
     confirmados = anterior is not None and destino.is_file() and _integrais(pasta, _sha(anterior), _sha(destino))
     linha["textos_integrais"] = "sim" if confirmados else "por confirmar"
     linha["ficheiros_anteriores"] = ", ".join(p.name for p in anteriores(pasta))
+    versao = extracoes.obter(_sha(anterior)) if anterior is not None else None
+    linha["markdown_anterior"] = versao["documento"] if versao else ""
     linha["comparacao"] = TABELA if any((pasta / n).is_file() for n in SAIDAS) else ""
 
 
@@ -525,20 +528,67 @@ def alvos(root: Path, pastas) -> list[Path]:
 
 # Extração das versões que faltam ------------------------------------------------
 
-def por_converter(root: Path, pastas=None, extracoes: Extracoes | None = None) -> list[tuple[Path, Path]]:
+def nome_anterior(pasta: str, pdf: Path, altera: str = "") -> str | None:
+    """O nome próprio da versão anterior, pela regra das convenções do ano (ADR-0040).
+
+    O ano e o BTE vêm do cabeçalho do PDF ou, sem ele, de um nome como `BRISA_41_2024.pdf`.
+    O número do documento só se escreve se o índice indicar um documento da mesma data; se
+    não, fica `000`. O setor, o código IRCT, que não muda entre revisões, e os intervenientes
+    são os da convenção atual, e ligam as duas versões."""
+    partes = pasta.split("_", 6)
+    if len(partes) != 7:
+        return None
+    lido = paginas.identificar(pdf)
+    if lido:
+        ano, bte, data = lido
+        numeros = {r["documento"] for r in referencias(altera) if r["data"] == data}
+        numero = int(numeros.pop().split("/")[0]) if len(numeros) == 1 else 0
+    else:
+        m = re.search(r"_0*(\d{1,2})_((?:19|20)\d{2})(?!\d)", pdf.stem)
+        if not m:
+            return None
+        ano, bte, numero = int(m[2]), int(m[1]), 0
+    return f"{ano}_{bte:02d}_{partes[2]}_{partes[3]}_{numero:03d}_{partes[5]}_{partes[6]}"
+
+
+def pares(root: Path) -> dict[str, list[str]]:
+    """SHA-256 de cada versão anterior → convenções atuais com que se compara."""
+    ligacoes: dict[str, list[str]] = {}
+    for pasta in pastas_de_comparacao(root):
+        try:
+            anterior, _ = _resolver_anterior(pasta)
+            if anterior is not None:
+                ligacoes.setdefault(_sha(anterior), []).append(pasta.name)
+        except (ValueError, OSError):
+            continue
+    return ligacoes
+
+
+def por_converter(root: Path, pastas=None, extracoes: Extracoes | None = None, avisar=None) -> list[tuple[Path, Path]]:
     """`(PDF, nome do Markdown)` das versões sem extração, das pastas que já têm as duas."""
     extracoes = extracoes or Extracoes(root)
     entradas: dict[str, tuple[Path, Path]] = {}
+    altera = {_nome(e): e.get("altera", "") for e in
+              Registo.carregar(Path(root) / "0_gestao/catalogo/registo_bte.jsonl").entradas.values()}
+    usados = {p.stem.casefold() for p in longpath(Path(root) / AREA).glob("*.md")}
     for pasta in alvos(root, pastas):
         anterior, _ = _resolver_anterior(pasta)
         if anterior is None:
             continue
         digest = _sha(anterior)
-        # O nome da convenção atual abre o da anterior: reconhece-se o par na conferência.
-        for pdf, sha, nome in ((anterior, digest, f"{pasta.name}_ANT-{digest[:8]}"),
-                               (_atual(pasta), _sha(_atual(pasta)), pasta.name)):
-            if extracoes.obter(sha) is None:
-                entradas.setdefault(sha, (Path(display(pdf)), Path(nome + ".md")))
+        for pdf, sha in ((anterior, digest), (_atual(pasta), _sha(_atual(pasta)))):
+            if extracoes.obter(sha) is not None or sha in entradas:
+                continue
+            nome = pasta.name if pdf != anterior else nome_anterior(pasta.name, pdf, altera.get(pasta.name, ""))
+            if nome is None:
+                if avisar:
+                    avisar(f"{pasta.name}: não foi possível ler em {pdf.name} o número e o ano do BTE. "
+                           "Acrescente-os ao nome do ficheiro, por exemplo BRISA_41_2024.pdf, e converta de novo.")
+                continue
+            if nome.casefold() in usados:
+                nome = f"{nome}-{sha[:4]}"       # outro PDF da mesma publicação
+            usados.add(nome.casefold())
+            entradas[sha] = (Path(display(pdf)), Path(nome + ".md"))
     return list(entradas.values())
 
 
@@ -546,9 +596,13 @@ def converter(root: Path, options, *, pastas=None, textos=(), progresso=print, c
     """Converte só o que falta, para uma área separada das convenções do ano."""
     from .pipeline import run
 
-    entradas = por_converter(root, pastas, Extracoes(root, textos))
+    avisos = []
+    entradas = por_converter(root, pastas, Extracoes(root, textos), avisar=avisos.append)
+    for aviso in avisos:
+        progresso(aviso)
     if not entradas:
-        progresso("Todas as versões com par já estão convertidas.")
+        if not avisos:
+            progresso("Todas as versões com par já estão convertidas.")
         return []
     return run(Path(root) / PASTA, Path(root) / AREA, options, progress=progresso, converter=converter,
                entries_override=entradas, relative_sources=[nome.with_suffix(".pdf") for _, nome in entradas])

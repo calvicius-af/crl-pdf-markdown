@@ -1,8 +1,9 @@
 # Comparar com a versão completa anterior
 
-Revisto para a versão 0.4.0rc12 (30/12/2026). Decisões no
-[ADR-0028](../adr/0028-comparacao-com-a-versao-completa-anterior.md) e no
-[ADR-0038](../adr/0038-comparar-versoes-na-aplicacao.md); as fases seguintes estão no
+Revisto para a versão 0.4.0rc14 (31/12/2026). Decisões no
+[ADR-0028](../adr/0028-comparacao-com-a-versao-completa-anterior.md), no
+[ADR-0038](../adr/0038-comparar-versoes-na-aplicacao.md) e no
+[ADR-0040](../adr/0040-respostas-por-alerta-e-nome-da-versao-anterior.md); as fases seguintes estão no
 [issue #39](https://github.com/calvicius-af/crl-pdf-markdown/issues/39).
 
 As convenções do ano são comparadas com a versão completa anterior da mesma convenção: cláusula a cláusula e, dentro de cada uma, número a número e alínea a alínea.
@@ -62,6 +63,26 @@ consolidado ou convenção inicial.
 
 Ponha o PDF na pasta da convenção, com qualquer nome. Se puser mais de um, a aplicação não
 escolhe por si: use **Escolher versão anterior…**.
+
+## Nome das versões anteriores
+
+O PDF que põe na pasta mantém o nome que lhe deu. O Markdown criado a partir dele segue a
+regra das convenções do ano, com o seu próprio ano e BTE. Por exemplo,
+`2024_41_P_C_484_017203_BRISA-SETACCOP` é a versão anterior de
+`2026_01_P_C_016_017203_BRISA-SETACCOP`.
+
+1. O ano e o BTE são lidos no cabeçalho do PDF. Se não for possível, contam os do nome do
+   ficheiro, como em `BRISA_41_2024.pdf`. Sem nenhum dos dois, a aplicação pede que os
+   acrescente ao nome.
+2. O número do documento (`484`) só aparece quando o índice indica um documento publicado na
+   mesma data. Nos outros casos fica `000`, que significa «por confirmar».
+3. O código IRCT (`017203`) mantém-se entre revisões e liga as duas versões. O setor e os
+   intervenientes são os da convenção atual.
+4. O par aparece na janela, na coluna **Markdown da anterior**, e na conferência, com a
+   indicação «Versão anterior de …».
+
+As versões anteriores convertidas até à 0.4.0rc13 mantêm o nome antigo, terminado em
+`_ANT-` e oito carateres, e as decisões já tomadas.
 
 ## Pastas que a equipa já tinha
 
@@ -129,9 +150,14 @@ relatório `marcas_NN_verificacao.md` com o veredicto e as cláusulas por confir
 Antes da primeira utilização num projeto:
 
 1. Faça uma cópia de segurança do projeto principal.
-2. Exporte o projeto como REFI-QDA e indique essa exportação quando a aplicação perguntar.
-   Serve para confirmar que o texto no MAXQDA é igual ao Markdown. É recomendado, não
-   obrigatório.
+2. Importe para esse projeto os Markdown das convenções do ano, se ainda não o fez.
+3. Crie uma cópia do projeto em formato REFI-QDA: **Início > Guardar projeto como**, com o
+   formato **Projeto REFI-QDA** (os nomes dos menus podem variar com a versão do MAXQDA).
+   Em **Marcar no MAXQDA…**, use **Gerar com confirmação…** e escolha esse ficheiro.
+
+A cópia só é lida. Serve para confirmar que o texto no MAXQDA é igual ao Markdown atual,
+porque as marcas são posições no texto: se um dos dois tiver mudado, ficariam deslocadas. É
+recomendada, não obrigatória. Sem ela, o relatório diz que o texto não foi confirmado.
 
 Em cada lote:
 

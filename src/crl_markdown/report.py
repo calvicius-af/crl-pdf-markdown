@@ -11,6 +11,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from .quality import normalize
+from .ui_labels import RESPONSES
 
 STATUS = {
     "passed": "Sem alertas automáticos",
@@ -328,7 +329,7 @@ def diagnostic(manifest, parent, *, detailed=True):
                 ]
                 if finding.get('resolution'):
                     resolution = finding['resolution']
-                    lines.append('  Resolução ' + escaped(resolution['action']) + ': '
+                    lines.append('  Resolução ' + escaped(RESPONSES.get(resolution['action'], resolution['action'])) + ': '
                                  + escaped(resolution['notes']) + ' — ' + escaped(resolution['reviewer']))
                 if finding.get('evidence'):
                     lines.append('  Fonte: ' + escaped(finding['evidence'].get('source_cell', ''))

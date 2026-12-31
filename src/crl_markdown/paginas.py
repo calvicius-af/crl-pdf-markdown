@@ -14,6 +14,12 @@ from .caminhos import longpath
 MINIMO = 25            # letras e algarismos: abaixo disto uma linha repete-se por acaso
 RODAPE = re.compile(r"^\s*BTE\s*\d*\s*\|\s*(\d{1,5})\s*$", re.MULTILINE)
 CABECALHO_ANTIGO = re.compile(r"Boletim do Trabalho e Emprego,?\s*n\.?\s*º\s*\d+", re.IGNORECASE)
+# «…, n.º 45, 8/12/2018» até 2021; «… 41 8 novembro 2024» depois.
+IDENTIFICACAO = re.compile(r"Boletim\s+do\s+Trabalho\s+e\s+Emprego,?\s*(?:n\.?\s*º\s*)?(\d{1,2}),?\s+"
+                           r"(\d{1,2})\s*(?:/|\s(?:de\s+)?)\s*(\d{1,2}|[a-zç]+)\s*(?:/|\s(?:de\s+)?)\s*((?:19|20)\d{2})\b",
+                           re.IGNORECASE)
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+         "novembro", "dezembro")
 NUMERO_SOLTO = re.compile(r"^\s*(\d{1,5})\s*$")
 
 
@@ -49,6 +55,31 @@ def ler(pdf) -> list[dict]:
     finally:
         documento.close()
     return paginas
+
+
+def identificar(pdf) -> tuple[int, int, str] | None:
+    """`(ano, número do BTE, data dd/mm/aaaa)` do cabeçalho das duas primeiras páginas, se for claro."""
+    import pypdfium2
+
+    documento = pypdfium2.PdfDocument(longpath(pdf).read_bytes())
+    encontrados = set()
+    try:
+        for indice in range(min(2, len(documento))):
+            pagina = documento[indice]
+            leitor = pagina.get_textpage()
+            linhas = [linha for linha in leitor.get_text_range().replace("\r", "").split("\n") if linha.strip()]
+            leitor.close()
+            pagina.close()
+            # Só o cabeçalho: no corpo, uma convenção cita os BTE das versões que altera.
+            for linha in linhas[:5]:
+                if not (m := IDENTIFICACAO.match(linha.strip())):
+                    continue
+                mes = int(m[3]) if m[3].isdigit() else MESES.index(m[3].lower()) + 1 if m[3].lower() in MESES else 0
+                if 1 <= mes <= 12 and 1 <= int(m[1]) <= 53:
+                    encontrados.add((int(m[4]), int(m[1]), f"{int(m[2]):02d}/{mes:02d}/{m[4]}"))
+    finally:
+        documento.close()
+    return encontrados.pop() if len(encontrados) == 1 else None
 
 
 def _unica(paginas: list[dict], procurado: str) -> int | None:

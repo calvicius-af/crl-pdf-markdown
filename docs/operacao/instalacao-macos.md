@@ -1,6 +1,6 @@
 # CRL: instalar e abrir no macOS
 
-Revisto para a versão 0.4.0rc13 (30/12/2026).
+Revisto para a versão 0.4.0rc14 (31/12/2026).
 
 A versão macOS é a alternativa à estação Windows enquanto esta não estiver
 operacional ([ADR-0034](../adr/0034-aplicacao-macos.md),

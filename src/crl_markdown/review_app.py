@@ -8,6 +8,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
+from .alertas_app import FALSE_ALARM, NOTES, AlertResponses, open_alerts
 from .caminhos import longpath, open_with_system
 from .models import _sha256
 from .pipeline import atomic_write
@@ -18,19 +19,18 @@ from .ui_labels import (
     FAMILIES,
     PROFILE_ORIGINS,
     PROFILES,
+    RESPONSES,
     category,
     family,
     rule_label,
 )
 from .validation import _load, _verified, decide, decision_state, review_head
 
-FALSE_ALARM = 'está correto (falso alarme)'
 # Decisão humana sobre a versão atual, separada do estado de qualidade (issue #74).
 DECISIONS = {'por_decidir': 'Por decidir', 'aprovado': 'Aprovado', 'rejeitado': 'Rejeitado'}
 DECISION_FILTER = ['Por decidir', 'Aprovado', 'Rejeitado', 'Todas']
 BATCH_NOTE = 'Aprovação em lote: documento sem alertas automáticos.'
 APPROVAL_NOTE = 'Avisos conferidos no PDF; o Markdown está correto.'
-FALSE_ALARM_NOTE = 'Conferido no PDF: o Markdown está correto; o alerta automático não corresponde a um erro.'
 
 
 def load_document(output, document):
@@ -107,6 +107,8 @@ class ReviewWindow:
         self.shown_document = ''
         self.saved_notes = ''
         self.decision_head = None
+        self.responses = None
+        self.pairs = None  # versões anteriores e a convenção com que se comparam
         self.discard_active = False
         self.window = tk.Toplevel(root)
         self.window.title('Rever documentos')
@@ -160,7 +162,10 @@ class ReviewWindow:
         self.position = tk.StringVar()
         ttk.Label(navigation, textvariable=self.position, width=12, anchor='e').pack(side='left')
         self.status = tk.StringVar()
-        ttk.Label(frame, textvariable=self.status, wraplength=1080).pack(anchor='w')
+        status = ttk.Label(frame, textvariable=self.status, wraplength=1080, justify='left')
+        status.pack(anchor='w')
+        self.window.bind('<Configure>', lambda e: status.configure(wraplength=max(400, e.width - 40))
+                         if e.widget is self.window else None)
         self.findings = ttk.Treeview(frame, columns=('severity', 'rule', 'page', 'message'),
                                      show='headings', height=10, selectmode='browse')
         for key, label, width in [('severity', 'Gravidade', 85), ('rule', 'Problema', 190),
@@ -179,12 +184,11 @@ class ReviewWindow:
         # aparecem na janela principal.
         self.integral = tk.BooleanVar()
         self.page = tk.StringVar()
-        self.resolution_action = tk.StringVar(value=FALSE_ALARM)
         actions = ttk.Frame(frame)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Corrigir (PDF e Markdown lado a lado)',
                    command=self.edit_revision).pack(side='left')
-        ttk.Button(actions, text='Está correto (falso alarme)', command=self.resolve).pack(side='left', padx=6)
+        ttk.Button(actions, text='Responder aos alertas…', command=self.answer_alerts).pack(side='left', padx=6)
         self.approve = ttk.Button(actions, text='Aprovar', command=lambda: self.record('aprovado'))
         self.approve.pack(side='left', padx=(18, 6))
         ttk.Button(actions, text='Rejeitar', command=lambda: self.record('rejeitado')).pack(side='left')
@@ -348,11 +352,12 @@ class ReviewWindow:
         origin = PROFILE_ORIGINS.get(report.get('profile_origin'))
         if origin:
             profile += f' ({origin})'
-        self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)} · '
+        profile += self.pair_label(report)
+        self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)}\n'
                         + (self.unblock_steps(report) if state == 'blocked'
                            else 'Confira e aprove ou rejeite.'))
         if document.get('latest_attempt'):
-            self.status.set(self.status.get() + ' · A última tentativa não terminou; '
+            self.status.set(self.status.get() + '\nA última tentativa não terminou; '
                             'está a conferir a versão anterior verificada.')
         # Sempre ativo: um botão apagado não explicava porquê. Com erros por resolver,
         # `record` diz quais são e pede a confirmação que falta (ADR-0036).
@@ -380,18 +385,33 @@ class ReviewWindow:
             self.notes.insert('1.0', draft['notes'])
             self.saved_notes = draft['notes']
             # Uma nota recuperada nunca equivale a uma nova conferência integral.
-            self.status.set(self.status.get() + f" · Notas de {draft['reviewer']} recuperadas (não é aprovação). "
+            self.status.set(self.status.get() + f"\nNotas de {draft['reviewer']} recuperadas (não é aprovação). "
                             'Indique quem está a rever.')
+
+    def pair_label(self, report):
+        """Na área das comparações, a convenção atual com que esta versão se compara."""
+        from .comparacoes import pares
+        from .extracoes import AREA
+        output = Path(self.output)
+        if '/'.join(output.parts[-2:]) != AREA:
+            return ''
+        if self.pairs is None:
+            try:
+                self.pairs = pares(output.parents[1])
+            except (ValueError, OSError):
+                self.pairs = {}
+        names = self.pairs.get(report.get('source_sha256'))
+        return f" · Versão anterior de {', '.join(names)}" if names else ''
 
     @staticmethod
     def unblock_steps(report):
         """O que desbloqueia um documento com erros (issue #79)."""
         errors = sum(f.get('severity') == 'error' for f in report.get('findings', []))
-        return (f'Para desbloquear os {errors} erro(s): (1) «Corrigir (PDF e Markdown lado a lado)» '
-                'e «Guardar e verificar»; ou (2), se o PDF confirma o Markdown, «Está correto '
-                '(falso alarme)» no aviso selecionado, ou «Mais opções» > «Marcar todos os alertas '
-                'como falso alarme…». Depois, «Aprovar». Se já conferiu tudo no PDF, clique logo em '
-                '«Aprovar»: a aplicação mostra os erros e pede a sua confirmação.')
+        return (f'Para desbloquear os {errors} erro(s):\n'
+                '1. Se o Markdown está mal, use «Corrigir (PDF e Markdown lado a lado)» e «Guardar e verificar».\n'
+                '2. Se o alerta continuar depois da correção, ou se o Markdown já estava certo, use '
+                '«Responder aos alertas…» e diga o que fez em cada um.\n'
+                '3. No fim, «Aprovar».')
 
     @staticmethod
     def decision_label(document):
@@ -491,7 +511,8 @@ class ReviewWindow:
                 lines.append(f"• {observation['recorded_at_utc']} — {f.get('message', '')}")
                 if f.get('resolution'):
                     resolution = f['resolution']
-                    lines.append(f"  Conferência por {resolution.get('reviewer', 'não indicado')}: "
+                    action = RESPONSES.get(resolution.get('action'), 'Conferência')
+                    lines.append(f"  {action}, por {resolution.get('reviewer', 'não indicado')}: "
                                  + resolution.get('notes', ''))
             for confirmation in row['confirmations']:
                 lines.append(f"• Confirmação por {confirmation['reviewer']} em {confirmation['at_utc']}: "
@@ -771,42 +792,75 @@ class ReviewWindow:
 
     def resolve_all(self):
         """Marcar como falso alarme, com confirmação, todos os alertas pendentes (issue #73)."""
-        self.resolve(every=True)
-
-    def resolve(self, every=False, confirmed=False, then=None):
-        """Marcar como falso alarme a ocorrência selecionada ou, com `every`, todas as pendentes."""
         if not self.current or self.busy:
             return
-        from .revisions import audit_revision, create_revision
-        findings = self.current[2]['findings']
-        if not every:
-            if not self.findings.selection():
-                messagebox.showinfo('Está correto', 'Selecione o aviso que conferiu. Para todos os '
-                                    'alertas, use «Mais opções» > «Marcar todos os alertas como '
-                                    'falso alarme…».', parent=self.window)
-                return
-            chosen = [findings[int(self.findings.selection()[0])]]
-        else:
-            chosen = [f for f in findings if f.get('severity') != 'info']
-            if not chosen:
-                return
-            if not confirmed and not messagebox.askyesno('Está correto',
-                                       f'Confirma que conferiu no PDF os {len(chosen)} alertas deste documento '
-                                       'e que o Markdown está correto?', parent=self.window):
-                return
+        chosen = open_alerts(self.current[2])
+        if chosen and messagebox.askyesno(
+                'Está correto', f'Confirma que conferiu no PDF os {len(chosen)} alertas deste documento '
+                'e que o Markdown já estava correto?\n\nSe corrigiu o texto, use antes «Responder aos alertas…».',
+                parent=self.window):
+            notes = self.notes.get('1.0', 'end').strip() or NOTES[FALSE_ALARM]
+            self.resolve({f.get('id'): (FALSE_ALARM, notes) for f in chosen})
+
+    def answer_alerts(self):
+        """Uma resposta e uma nota por alerta: corrigido à mão ou falso alarme (ADR-0040)."""
+        if not self.current or self.busy:
+            return
+        report = self.current[2]
+        if not any(f['severity'] != 'info' or f.get('resolution') for f in report['findings']):
+            messagebox.showinfo('Responder aos alertas', 'Este documento não tem alertas.', parent=self.window)
+            return
         try:
             self.check_revision_author()
-            if not all(f.get('id') for f in chosen):
-                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de resolver ocorrências.')
-            notes = self.notes.get('1.0', 'end').strip() or FALSE_ALARM_NOTE
+            if not all(f.get('id') for f in open_alerts(report)):
+                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de responder aos alertas.')
+        except (ValueError, OSError) as error:
+            messagebox.showerror('Responder aos alertas', str(error), parent=self.window)
+            return
+        from .revisions import has_text_edits
+        if self.responses is not None and self.responses.window.winfo_exists():
+            self.responses.window.destroy()
+        shown = self.current
+
+        def send(answers, approve):
+            if self.current is not shown:
+                messagebox.showinfo('Responder aos alertas', 'O documento mudou entretanto. Abra de novo as respostas.',
+                                    parent=self.window)
+                return
+            then = self.approve_answered if approve else None
+            if answers:
+                self.resolve(answers, then)
+            elif then:
+                then()
+        self.responses = AlertResponses(self.window, report, edited=has_text_edits(report), send=send,
+                                        note=self.notes.get('1.0', 'end').strip())
+
+    def approve_answered(self):
+        """Aprova depois de respondidos os alertas; a nota da decisão resume as respostas."""
+        from collections import Counter
+        if not self.notes.get('1.0', 'end').strip():
+            count = Counter(RESPONSES.get(f['resolution']['action'], f['resolution']['action'])
+                            for f in self.current[2]['findings'] if f.get('resolution'))
+            self.notes.delete('1.0', 'end')
+            self.notes.insert('1.0', 'Alertas respondidos: ' + '; '.join(f'{k} ({n})' for k, n in count.items()) + '.')
+        self.record('aprovado')
+
+    def resolve(self, answers, then=None):
+        """Grava as respostas `{id do alerta: (ação, nota)}`; `then` corre se já não houver erros."""
+        from .revisions import audit_revision, create_revision
+        findings = {f.get('id'): f for f in self.current[2]['findings']}
+        try:
+            self.check_revision_author()
+            if None in answers:
+                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de responder aos alertas.')
             pages = self.current[2].get('pages') or 1
             if self.revision is None:
                 self.revision = create_revision(self.output, self.selected.get(), self.reviewer.get())
         except (ValueError, OSError) as error:
-            messagebox.showerror('Está correto', str(error), parent=self.window)
+            messagebox.showerror('Responder aos alertas', str(error), parent=self.window)
             return
-        resolutions = [{'finding_id': f['id'], 'page': min(max(int(f.get('page') or 1), 1), pages),
-                        'notes': notes, 'action': 'falso_alarme'} for f in chosen]
+        resolutions = [{'finding_id': key, 'page': min(max(int(findings[key].get('page') or 1), 1), pages),
+                        'notes': note, 'action': action} for key, (action, note) in answers.items()]
         revision = self.revision
 
         def done(_result):
@@ -979,32 +1033,6 @@ class ReviewWindow:
             messagebox.showinfo('Aprovar em lote', f'Documentos aprovados: {count}.', parent=self.window)
         self.task(work, finished)
 
-    def approve_blocked(self):
-        """Aprovar um documento com erros: mostrar quais são e confirmar que o Markdown está certo.
-
-        A regra não muda: só se aprova sem erros por resolver. O que muda é que a pessoa os
-        pode confirmar aqui, de uma vez, como falsos alarmes registados em seu nome.
-        """
-        from collections import Counter
-        pending = [f for f in self.current[2]['findings'] if f.get('severity') != 'info']
-        count = Counter(rule_label(f['rule']) for f in pending)
-        listed = '\n'.join(f'{number} × {label}' for label, number in count.most_common(8))
-        if not messagebox.askyesno(
-                'Aprovar documento com alertas',
-                f'Este documento tem {len(pending)} alerta(s) por resolver:\n\n{listed}\n\n'
-                'Conferiu-os no PDF e o Markdown está correto?\n\n'
-                'Sim: os alertas ficam registados como falsos alarmes, em seu nome, e o documento '
-                'fica aprovado.\nNão: nada muda; use «Corrigir (PDF e Markdown lado a lado)».',
-                parent=self.window):
-            return
-        notes = self.notes.get('1.0', 'end').strip()
-
-        def approve():
-            self.notes.delete('1.0', 'end')
-            self.notes.insert('1.0', notes or APPROVAL_NOTE)
-            self.record('aprovado')
-        self.resolve(every=True, confirmed=True, then=approve)
-
     def record(self, decision):
         if not self.current or self.busy:
             return
@@ -1012,7 +1040,7 @@ class ReviewWindow:
         if decision == 'aprovado' and not notes and self.current[2].get('quality_status') == 'review':
             notes = APPROVAL_NOTE
         if decision == 'aprovado' and self.current[2].get('quality_status') == 'blocked':
-            self.approve_blocked()
+            self.answer_alerts()  # sem respostas não há aprovação
             return
         try:
             self.check_revision_author()
@@ -1035,13 +1063,13 @@ class ReviewWindow:
         if following:
             self.selected.set(following[0])
         self.filter_documents()  # com o filtro «Por decidir», o documento decidido sai da lista
-        saved = (f'{label} e gravado: {before}. '
+        saved = (f'{label} e gravado: {before}.\n'
                  + ('A aprovação já está gravada; «Entregar aprovados…», na janela principal, '
-                    'cria a entrega quando quiser. ' if decision == 'aprovado' else ''))
+                    'cria a entrega quando quiser.\n' if decision == 'aprovado' else ''))
         if not following:
             self.status.set(saved + 'Era o último documento desta lista.')
         else:
-            self.status.set(saved + self.status.get())
+            self.status.set(saved + '\nDocumento seguinte: ' + self.status.get())
 
 
 def _fold(text):

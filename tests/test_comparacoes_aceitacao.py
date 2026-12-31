@@ -328,12 +328,40 @@ def test_converte_so_o_que_falta_e_fora_das_convencoes_do_ano(mesa):
     assert comando(mesa, "convert-comparisons") == 0
     assert mesa.convertidos == ["ACAP_SINDEL_2023.pdf"]
     area = mesa.root / "2_processamento/comparacoes"
-    assert [p.name.startswith(NOME + "_ANT-") for p in area.glob("*.md")] == [True]
+    assert [p.stem for p in area.glob("*.md")] == ["2026_31_P_C_000_027204_ACAP-SINDEL"]
     assert [p.stem for p in (mesa.root / "2_processamento/texto").glob("*.md")] == [NOME]
     nomes = [r["nome"] for r in naming.name_records(
         mesa.root / "0_gestao/catalogo/registo_bte.jsonl", mesa.root, mesa.root / "0_gestao/vocabularios/siglas.csv",
         mesa.root / "0_gestao/vocabularios/empregadores_ambito.csv")]
-    assert not any("ANT-" in n for n in nomes)
+    assert not any("_31_" in n for n in nomes)
+
+
+@pytest.mark.parametrize("cabecalho, bte, esperado", [
+    # O índice diz CCT.20231229.511/2023: o número só vale para a publicação dessa data.
+    ("Boletim do Trabalho e Emprego {bte} 29 dezembro 2023", 48, "2023_48_P_C_511_027204_ACAP-SINDEL"),
+    ("Boletim do Trabalho e Emprego, n.º {bte}, 8/12/2018", 45, "2018_45_P_C_000_027204_ACAP-SINDEL"),
+    ("Sem cabeçalho", 6, "2021_06_P_C_000_027204_ACAP-SINDEL"),
+])
+def test_a_versao_anterior_tem_nome_proprio_pela_regra_do_ano(mesa, cabecalho, bte, esperado):
+    """31/12/2026: a versão anterior não pode parecer uma convenção do ano."""
+    mesa.atual(Convencao(NOVA))
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    mesa.pdf(mesa.pasta() / "ACAP_SINDEL_6_2021.pdf", Convencao(ANTERIOR, cabecalho=cabecalho, bte=bte))
+    comando(mesa, "convert-comparisons")
+    area = mesa.root / "2_processamento/comparacoes"
+    assert {p.stem for p in area.glob("*.md")} == {esperado, NOME}
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    assert pendentes(mesa)[NOME]["markdown_anterior"] == esperado
+    assert list(comparacoes.pares(mesa.root).values()) == [[NOME]]
+
+
+def test_sem_bte_nem_ano_pede_que_se_indiquem_no_nome_do_ficheiro(mesa, capsys):
+    mesa.atual(Convencao(NOVA))
+    comando(mesa, "prepare-comparisons", "--aplicar")
+    mesa.pdf(mesa.pasta() / "anterior.pdf", Convencao(ANTERIOR, cabecalho="Sem cabeçalho"))
+    comando(mesa, "convert-comparisons")
+    assert "BRISA_41_2024.pdf" in capsys.readouterr().out
+    assert mesa.convertidos == [NOME + ".pdf"]
 
 
 def test_sem_conversao_pede_a_e_so_le_de_outra_forma_a_pedido(mesa, capsys):
@@ -351,7 +379,7 @@ def test_usa_a_correcao_humana_e_avisa_quando_ela_chega_depois(mesa):
     preparar_par(mesa)
     comparar(mesa)
     area = mesa.root / "2_processamento/comparacoes"
-    anterior = next(area.glob("*_ANT-*.md")).stem + ".pdf"
+    anterior = next(area.glob("*_000_*.md")).stem + ".pdf"
     revisao = create_revision(area, anterior, "Pessoa A")
     rascunho = revisao / "correcao.md"
     rascunho.write_text(rascunho.read_text(encoding="utf-8").replace("4,29", "4,42"), encoding="utf-8")

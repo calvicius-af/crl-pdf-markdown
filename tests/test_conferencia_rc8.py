@@ -139,7 +139,10 @@ def test_falso_alarme_com_o_primeiro_selecionado_marca_so_esse(damaged_output, m
         if antes < 2:
             pytest.skip('O ensaio precisa de pelo menos dois alertas.')
         view.reviewer.set('Pessoa de ensaio')
-        view.resolve()
+        view.answer_alerts()
+        view.responses.tree.selection_set(view.responses.tree.get_children()[0])
+        view.responses.apply()
+        view.responses.finish()
         _esperar(root, view)
         assert len(view.findings.get_children()) == antes - 1
     finally:
@@ -155,7 +158,7 @@ def test_documento_bloqueado_diz_que_acoes_o_desbloqueiam(damaged_output):  # no
         assert 'Bloqueado por erros' in estado
         assert 'Para desbloquear' in estado
         assert '«Corrigir (PDF e Markdown lado a lado)»' in estado
-        assert '«Marcar todos os alertas como falso alarme…»' in estado
+        assert '«Responder aos alertas…»' in estado
         assert 'Bloqueado por erros' in view.filter_boxes['Estado']['values']
     finally:
         root.destroy()

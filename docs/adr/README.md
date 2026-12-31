@@ -1,6 +1,6 @@
 # Registos de decisão (ADR)
 
-Revisto para a versão 0.4.0rc13 (30/12/2026).
+Revisto para a versão 0.4.0rc14 (31/12/2026).
 
 As decisões de desenho e de domínio deste repositório ficam registadas aqui, com o
 contexto necessário para as perceber mais tarde. A numeração própria começa em 0023 para
@@ -32,6 +32,7 @@ com uma nota de estado no início; os restantes ficam no
 | [0037](0037-reler-tabelas-e-fracoes-no-pdf.md)           | Reler tabelas e frações no PDF                           | Proposto 30/12/2026              |
 | [0038](0038-comparar-versoes-na-aplicacao.md)             | Comparar versões de uma convenção na aplicação           | Proposto 30/12/2026; pontos 1 a 4 aceites |
 | [0039](0039-uma-so-aplicacao-no-mac.md)                 | Uma só aplicação no Mac, atualizada por dentro           | Orientação aceite 30/12/2026; forma proposta |
+| [0040](0040-respostas-por-alerta-e-nome-da-versao-anterior.md) | Uma resposta por alerta e nome próprio da versão anterior | Aceite 31/12/2026; forma dos pontos 1 a 3 proposta |
 
 A SPEC-0004 do `crl-app-cct`, que acompanha o ADR-0022, está em
 [specs](../../specs/0004-esquema-de-nomes-comum-as-tres-familias.md).

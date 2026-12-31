@@ -220,6 +220,11 @@ def _apply_resolutions(report, resolutions, reviewer, changed):
             # falso. Fica registado com responsável, página e notas, e a
             # ocorrência é conservada no histórico com a severidade original.
             pass
+        elif action == 'corrigido_manual':
+            # A pessoa corrigiu o texto e o alerta continua, porque compara com a leitura
+            # automática do PDF (ADR-0040). Sem texto corrigido, não há o que declarar.
+            if not (changed or report.get('text_edited')):
+                raise ValueError('«Corrigido à mão» exige um texto diferente do da extração.')
         elif finding['severity'] == 'error':
             permitted = ((rule == 'IMAGE' and action == 'decorativo')
                          or (rule == 'IMAGE' and action == 'transcrito' and changed)
@@ -287,6 +292,7 @@ def audit_revision(revision, *, resolutions=()):
         if _sha256(revision / 'correcao.md') != draft_digest:
             raise ValueError('O rascunho mudou durante a auditoria. Guarde e reaudite de novo.')
         updated['draft_sha256'] = draft_digest
+        updated['text_edited'] = has_text_edits(updated)
         updated['table_content_changed'] = table_signature(draft) != meta['table_signature']
         if same_revision and report.get('draft_sha256') == draft_digest:
             replacing = {r['finding_id'] for r in resolutions}
