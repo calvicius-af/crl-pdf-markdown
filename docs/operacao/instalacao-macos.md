@@ -101,7 +101,8 @@ No Terminal, `bash "Instalar CRL VERSAO.command"` aceita:
 É uma versão candidata. A verificação automática instala a aplicação num Mac do
 GitHub, converte o PDF de teste e abre a janela (workflow **Instalador macOS**). O
 percurso completo, com revisão, aprovação e entrega de PDF sintéticos, passou num Mac
-mini em 30/12/2026 (0.4.0rc12); no Mac do GitHub ainda não chegou ao fim.
+mini e no Mac do GitHub em 30/12/2026 (0.4.0rc13). O António instalou a 0.4.0rc13 em
+31/12/2026, com passagem das versões antigas para o Lixo.
 A importação no MAXQDA e a conferência
 com documentos reais continuam no
 [issue #37](https://github.com/calvicius-af/crl-pdf-markdown/issues/37).
