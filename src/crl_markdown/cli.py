@@ -48,19 +48,36 @@ def main(argv=None):
     maxqda.add_argument("--esquema", choices=["crl2026", "adr0022", "v4"], default="crl2026")
     preparation = commands.add_parser(
         "prepare-comparisons",
-        help="Criar em 3_analise/comparacoes uma pasta por revisão global, com o PDF actual")
+        help="Criar em 3_analise/comparacoes uma pasta por convenção a comparar, com o PDF atual, e associar as da equipa")
     preparation.add_argument("--workspace", required=True, type=Path)
     preparation.add_argument("--registo", type=Path)
     preparation.add_argument("--aplicar", action="store_true",
                              help="Criar as pastas e o pendentes.csv; sem esta opção só simula")
+    comparison_conversion = commands.add_parser(
+        "convert-comparisons", help="Converter as versões a comparar que ainda não passaram pela extração")
+    comparison_conversion.add_argument("--workspace", required=True, type=Path)
+    comparison_conversion.add_argument("--pasta", action="append", help="Só esta pasta de comparação; repetível")
+    comparison_conversion.add_argument("--ocr", action="store_true")
+    comparison_conversion.add_argument("--models", type=Path)
+    comparison_conversion.add_argument("--offline", action="store_true")
+    comparison_conversion.add_argument("--timeout", type=float, default=900)
     comparison = commands.add_parser(
-        "compare", help="Comparar a versão actual com a versão completa anterior (Excel por pasta)")
+        "compare", help="Comparar a versão atual com a versão completa anterior")
     comparison.add_argument("--workspace", required=True, type=Path)
-    comparison.add_argument("--pasta", help="Só esta pasta de 3_analise/comparacoes (nome ou caminho)")
-    comparison.add_argument("--anterior", type=Path,
-                            help="PDF da versão anterior a usar, com --pasta")
-    comparison.add_argument("--substituir", action="store_true",
-                            help="Refazer comparações já existentes")
+    comparison.add_argument("--pasta", action="append",
+                            help="Só esta pasta de 3_analise/comparacoes (nome ou caminho); repetível")
+    comparison.add_argument("--anterior", help="PDF da pasta a usar como versão anterior; fica registado")
+    comparison.add_argument("--textos-integrais", action="store_true",
+                            help="Confirmar que as duas versões são textos integrais da mesma convenção; fica registado")
+    comparison.add_argument("--substituir", action="store_true", help="Refazer comparações já existentes")
+    comparison.add_argument("--leitura-simples", action="store_true",
+                            help="Ler com pdfplumber as versões por converter; fica assinalado no resultado")
+    marking = commands.add_parser(
+        "mark-comparisons", help="Gerar um QDPX que assinala no MAXQDA as cláusulas alteradas")
+    marking.add_argument("--workspace", required=True, type=Path)
+    marking.add_argument("--pasta", action="append", help="Só esta pasta de comparação; repetível")
+    marking.add_argument("--qdpx", type=Path,
+                         help="Exportação REFI-QDA do projeto MAXQDA, para confirmar o texto dos documentos")
     doctor = commands.add_parser("doctor", help="Verificar instalação e guardar instruções de reparação")
     doctor.add_argument("--models", type=Path)
     doctor.add_argument("--out", type=Path, default=Path("assistencia"))
@@ -250,16 +267,35 @@ def main(argv=None):
             if args.aplicar:
                 print(f"Pendentes: {args.workspace / '3_analise/comparacoes/pendentes.csv'}")
             return 0
-        if args.command == "compare":
-            from .comparacoes import comparar_tudo, preparar
-            if args.anterior and not args.pasta:
-                raise ValueError("--anterior só se usa com --pasta.")
-            results = comparar_tudo(args.workspace, pasta=args.pasta, anterior=args.anterior,
-                                    substituir=args.substituir)
-            print(json.dumps(results, ensure_ascii=False, indent=2))
+        if args.command == "convert-comparisons":
+            from .comparacoes import converter, preparar
+            initialize(args.workspace, relatar=print)
+            reports = converter(args.workspace, Options(args.ocr, args.models, args.offline, args.timeout),
+                                pastas=args.pasta)
             if (args.workspace / "0_gestao/catalogo/registo_bte.jsonl").is_file():
                 preparar(args.workspace, aplicar=True, copiar=False)  # estados do pendentes.csv
-            return 0
+            return int(any(r["state"] == "falhou" for r in reports))
+        if args.command == "compare":
+            from .comparacoes import PASTA, comparar_tudo, escolher, preparar
+            if args.anterior or args.textos_integrais:
+                if len(args.pasta or []) != 1:
+                    raise ValueError("--anterior e --textos-integrais usam-se com uma só --pasta.")
+                folder = Path(args.pasta[0])
+                escolher(folder if folder.is_absolute() else args.workspace / PASTA / folder, args.anterior,
+                         integrais=True if args.textos_integrais else None)
+            results = comparar_tudo(args.workspace, pastas=args.pasta, substituir=args.substituir,
+                                    leitura_simples=args.leitura_simples)
+            for result in results:
+                for warning in result["avisos"]:
+                    print(f"{result['pasta']}: {warning}")
+            if (args.workspace / "0_gestao/catalogo/registo_bte.jsonl").is_file():
+                preparar(args.workspace, aplicar=True, copiar=False)  # estados do pendentes.csv
+            return int(any(r["estado"] == "falhou" for r in results))
+        if args.command == "mark-comparisons":
+            from .marcacao import marcar
+            marked = marcar(args.workspace, pastas=args.pasta, exportacao=args.qdpx)
+            print(marked["texto"])
+            return {"BLOQUEADO": 1, "INCOMPLETO": 2}.get(marked["veredicto"], 0)
         if args.command == "name":
             initialize(args.workspace, relatar=print)
             args.siglas = args.siglas or args.workspace / "0_gestao/vocabularios/siglas.csv"

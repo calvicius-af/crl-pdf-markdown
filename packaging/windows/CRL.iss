@@ -33,6 +33,8 @@ WizardStyle=modern
 UninstallDisplayName=CRL — PDF para Markdown {#AppVersion}
 CloseApplications=yes
 SetupLogging=yes
+SetupIconFile={#Payload}\python\Lib\site-packages\crl_markdown\icones\crl.ico
+UninstallDisplayIcon={app}\python\Lib\site-packages\crl_markdown\icones\crl.ico
 
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\Portuguese.isl"
@@ -41,8 +43,8 @@ Name: "pt"; MessagesFile: "compiler:Languages\Portuguese.isl"
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userdesktop}\Abrir CRL"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -X utf8 -B -m crl_markdown.desktop"; WorkingDir: "{app}\recursos"
-Name: "{userprograms}\Abrir CRL"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -X utf8 -B -m crl_markdown.desktop"; WorkingDir: "{app}\recursos"
+Name: "{userdesktop}\Abrir CRL"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -X utf8 -B -m crl_markdown.desktop"; WorkingDir: "{app}\recursos"; IconFilename: "{app}\python\Lib\site-packages\crl_markdown\icones\crl.ico"
+Name: "{userprograms}\Abrir CRL"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -X utf8 -B -m crl_markdown.desktop"; WorkingDir: "{app}\recursos"; IconFilename: "{app}\python\Lib\site-packages\crl_markdown\icones\crl.ico"
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-I -X utf8 -B -m crl_markdown.desktop"; WorkingDir: "{app}\recursos"; Description: "Abrir CRL"; Flags: nowait postinstall skipifsilent

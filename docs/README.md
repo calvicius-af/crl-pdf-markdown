@@ -1,6 +1,6 @@
 # Documentação do CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc8 (09/12/2026). As decisões ficam nos
+Revisto para a versão 0.4.0rc14 (31/12/2026). As decisões ficam nos
 [registos de decisão](adr/README.md), incluindo os ADR 0017, 0018, 0019 e 0022 trazidos do
 `crl-app-cct` (issue #42). Cada guia indica a versão para a qual foi revisto; os registos
 datados de `validacao`, `revisoes` e `desenvolvimento` são históricos (issue #46), com
@@ -9,7 +9,9 @@ em uso para cada candidato.
 
 Este é o repositório de desenvolvimento do percurso índice → PDF → Markdown
 validado para análise. `crl-app-cct` serve como contexto e origem de regras e
-vocabulários; pré-codificação, diacronia e QDPX não fazem parte deste produto.
+vocabulários; a pré-codificação não faz parte deste produto. Desde a 0.4.0rc12, a
+comparação de versões de uma convenção e as marcas dessa comparação em QDPX fazem-se
+aqui ([ADR-0038](adr/0038-comparar-versoes-na-aplicacao.md)).
 
 As [correções de 16/10 e casos MAXQDA](validacao/correcoes-maxqda-2026-10-16.md)
 registam a implementação e a validação posterior ao diagnóstico inicial.
@@ -27,11 +29,12 @@ defeitos do auditor e regista a reauditoria das 18 convenções selecionadas.
 | Organizar os dados e perceber o esquema de nomes adotado         | [Organização neste fork](organizacao-rnc.md)                                                                   |
 | Consultar o documento de organização fornecido                   | [README RNC](README_Organizacao_pastas_sharepoint.md)                                                          |
 | Instalar e atualizar na estação Windows                          | [Instalar e abrir no Windows](operacao/instalacao-windows.md)                                                  |
+| Instalar num Mac com processador Apple                           | [Instalar e abrir no macOS](operacao/instalacao-macos.md)                                                      |
 | Gerar e importar as variáveis de documento no MAXQDA             | [Tipologia e exemplos](maxqda/tipologia-e-exemplos.md) e [ADR-0024](adr/0024-variaveis-de-documento-maxqda.md) |
 | Saber porque foi tomada uma decisão                              | [Registos de decisão](adr/README.md)                                                                           |
 | Instalar sem internet e resolver falhas                          | [Instalação offline](operacao/instalacao-offline.md)                                                           |
 | Operar a aplicação sem depender do autor                         | [Guia de utilização e ajuda](operacao/guia-utilizacao.md)                                                      |
-| Comparar uma revisão global com a versão completa anterior       | [Comparações](operacao/comparacoes.md)                                                                         |
+| Comparar uma convenção com a versão completa anterior            | [Comparações](operacao/comparacoes.md)                                                                         |
 | Perceber e atualizar as siglas                                   | [Vocabulários](../vocabularios/README.md)                                                                      |
 | Consultar os resultados reais já medidos                         | [Validação](../VALIDACAO.md)                                                                                   |
 | Saber o estado atual e a ordem das melhorias                     | [SPEC-0001](../specs/0001-fecho-documental.md) e issues abertos                                                |

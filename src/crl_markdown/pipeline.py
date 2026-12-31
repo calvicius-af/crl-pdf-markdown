@@ -15,13 +15,13 @@ from pathlib import Path
 
 from . import models
 from .audit import abrir_duas_copias, audit_pdf
-from .caminhos import display, longpath
-from .document import plain_markdown, prepare
+from .caminhos import display, longpath, replace_file
+from .document import escape_text, plain_markdown, prepare
 from .isolamento import ConversorIsolado, FalhaArranque
 from .legacy import completude
 from .policies import fingerprint, informative, model_fingerprint, policy, profile_context
 from .quality import lint, parser
-from .report import new_manifest, write_reports
+from .report import new_manifest, pending_documents, pending_reason, write_reports
 
 
 @dataclass(frozen=True)
@@ -146,7 +146,7 @@ def atomic_write(path: Path, content: str):
             temporary.unlink(missing_ok=True)
             raise
     try:
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -229,6 +229,15 @@ def check_output_paths(target: Path, audit_dir: Path | None, *, overwrite=False)
         raise FileExistsError(f"Saída já existente: {target}; usar --overwrite para substituir.")
 
 
+def pages_read_by_ocr(options) -> set[int]:
+    """Páginas cujo texto veio de OCR dirigido, seguindo as reextrações encadeadas."""
+    if not isinstance(options, dict) or not options.get("selected_pages"):
+        return set()
+    selected = set(options["selected_pages"])
+    earlier = pages_read_by_ocr(options.get("parent_options")) - selected
+    return earlier | selected if options.get("force_full_page_ocr") else earlier
+
+
 def titulo_do_documento(markdown: str) -> str:
     """Primeiras linhas do documento, antes do primeiro cabeçalho estrutural."""
     from .legacy.sanidade import _linhas_do_titulo
@@ -279,13 +288,17 @@ def convert_pdf(
         if plumber_referencia is not None:
             plumber_referencia.close()  # já não serve; não fica em memória até ao fim
     try:
-        from .table_repair import recover_tables
+        from .table_repair import recover_fractions, recover_tables
         try:
-            table_repairs = recover_tables(pdf, result.document)
+            table_repairs = recover_tables(pdf, result.document, plumber_auditoria)
         except Exception:
             table_repairs = {}  # Conservar a extração e os seus bloqueios se não houver prova auxiliar.
+        try:
+            fractions = recover_fractions(pdf, result.document, plumber_auditoria)
+        except Exception:
+            fractions = None
         prepared = prepare(result.document, doc_id, subtype=subtype, reference_words=reference_words,
-                           table_repairs=table_repairs)
+                           table_repairs=table_repairs, fractions=fractions)
         markdown = prepared.markdown
         if markdown_override is not None:
             from .quality import normalize
@@ -295,7 +308,10 @@ def convert_pdf(
             prepared.structure, prepared.structured_text = correction_structure(
                 markdown, prepared.generated_headings, doc_id, subtype)
             prepared.tables = sum(t.type == 'table_open' for t in parser().parse(markdown))
-            prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT']
+            prepared.findings = [f for f in prepared.findings if f.rule != 'RENDER_CONTENT'
+                                 # Uma fórmula já reescrita à mão deixa de estar por conferir.
+                                 and not (f.rule == 'FORMULA' and escape_text(prepared.formulas.get(f.node, ''))
+                                          not in markdown)]
             prepared.transformations.append({'stage': 'correcao_humana',
                 'reason': 'Versão editada separadamente; nova auditoria de conteúdo e estrutura.'})
         title_added = not any(
@@ -319,6 +335,9 @@ def convert_pdf(
             reference=reference,
             docling_document=result.document,
             plumber_document=plumber_auditoria,
+            ocr_pages=pages_read_by_ocr(getattr(converter, 'extraction_options', None)),
+            formulas=list(prepared.formulas.values()),
+            reread=prepared.reread,
         )
     finally:
         if plumber_auditoria is not None:
@@ -499,7 +518,11 @@ def _run(
                 elif report_provider is not None:
                     report = report_provider(pdf, target, audit_dir)
                 elif isolated is not None:
-                    report = isolated.convert_pdf(pdf, target, overwrite, audit_dir)
+                    # Numa publicação o ficheiro chama-se sempre «doc»: o título e o
+                    # perfil vêm do nome real do documento.
+                    report = isolated.convert_pdf(
+                        pdf, target, overwrite, audit_dir,
+                        logical_name=(Path(relative_sources[index - 1]).stem if publication else None))
                 else:
                     report = convert_pdf(
                         pdf, target, converter, options, overwrite, audit_dir=audit_dir,
@@ -534,7 +557,12 @@ def _run(
                 + (" (já convertido, reaproveitado)" if report.get("reused") else "")
                 + (f": {report['error']}" if "error" in report else "")
             )
-            write_reports(manifest, output, atomic_write)
+            try:
+                write_reports(manifest, output, atomic_write)
+            except PermissionError as exc:
+                # O resumo é refeito a cada documento e no fim: um ficheiro
+                # preso agora não justifica deixar documentos por converter.
+                progress(f"  Aviso: relatório do lote não atualizado agora ({exc})")
         manifest["status"] = "concluida"
     except BaseException as exc:
         manifest["status"] = "interrompida"
@@ -546,14 +574,21 @@ def _run(
     finally:
         if isolated is not None:
             isolated.fechar()
-        report_path = write_reports(manifest, output, atomic_write)
-        progress(f"Relatório consolidado: {display(report_path.resolve())}")
-        log.close()
-        if native is not None:
-            faulthandler.disable()
-            native.close()
-            if (audit / "falha_nativa.log").stat().st_size == 0:
-                (audit / "falha_nativa.log").unlink()
+        try:
+            report_path = write_reports(manifest, output, atomic_write)
+            pending = pending_documents(manifest)
+            if pending:
+                progress(f"Documentos sem Markdown nesta corrida: {len(pending)}")
+                for record in pending:
+                    progress(f"  - {record['relative_source']}: {pending_reason(record)}")
+            progress(f"Relatório consolidado: {display(report_path.resolve())}")
+        finally:
+            log.close()
+            if native is not None:
+                faulthandler.disable()
+                native.close()
+                if (audit / "falha_nativa.log").stat().st_size == 0:
+                    (audit / "falha_nativa.log").unlink()
     return reports
 
 

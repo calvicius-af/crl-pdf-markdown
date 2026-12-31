@@ -81,6 +81,12 @@ def clausulas_sem_corpo(doc: dict, texto: str,
         elif not any(RE_FRASE_FECHADA.search(l) for l in corpo.split("\n") if l.strip()):
             if re.fullmatch(r'\(?\s*(?:Eliminar|Eliminad[oa]|Revogad[oa])\s*\)?\.?', corpo, re.IGNORECASE):
                 continue
+            # «… são alteradas nos termos seguintes:», um título solto e só depois a
+            # cláusula 1.ª (APROSE de 2026): o título não desfaz o anúncio.
+            linhas = [linha for linha in corpo.split("\n") if linha.strip()]
+            sem_titulo = "\n".join(linhas[:-1]) if len(linhas) > 1 and len(linhas[-1]) <= 150 else ""
+            if sem_titulo and _anuncia_o_que_segue(no, sem_titulo, comecos):
+                continue
             if (_anuncia_o_que_segue(no, corpo, comecos) or _corpo_sem_frases(bruto)
                     or _dois_pontos_como_no_pdf(no, corpo, comecos, referencia)):
                 continue

@@ -28,7 +28,7 @@ def applicability(profile):
 @lru_cache(maxsize=1)
 def _code_fingerprint():
     root = Path(__file__).parent
-    names = ['audit.py', 'document.py', 'quality.py', 'policies.py', 'table_repair.py',
+    names = ['audit.py', 'document.py', 'quality.py', 'policies.py', 'table_repair.py', 'releitura.py',
              'pipeline.py', 'textrepair.py', 'tipologias.py', 'legacy/sanidade.py',
              'legacy/extractor.py', 'legacy/extractor_docling.py', 'legacy/auditoria.py',
              'legacy/mobiliario.py', 'legacy/completude.py']

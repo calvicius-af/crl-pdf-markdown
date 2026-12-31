@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PREFIX = '\\\\?\\'
@@ -82,3 +83,44 @@ def open_with_system(path) -> Path:
     command = ['open', str(path)] if sys.platform == 'darwin' else ['xdg-open', str(path)]
     subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
     return path
+
+
+def open_folder(path) -> None:
+    """Mostrar uma pasta no Explorador, no Finder ou no gestor de ficheiros."""
+    if os.name == 'nt':
+        os.startfile(plain(str(path)))  # noqa: S606
+    else:
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(path)],  # noqa: S603
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# Esperas entre tentativas: cerca de 6 s no total.
+REPLACE_WAITS = (.1, .2, .4, .8, 1.6, 3)
+
+
+def replace_file(temporary, target):
+    """`os.replace` que espera por um ficheiro preso por instantes.
+
+    No Windows, a sincronização, o antivírus ou um leitor podem segurar o
+    destino por momentos e a substituição falha com WinError 5 ou 32.
+    """
+    _insist(os.replace, temporary, target)
+
+
+def rename_folder(source, target):
+    """Dá o nome final a uma pasta acabada de escrever, com as mesmas esperas.
+
+    Basta a sincronização ou o antivírus estar a ler um dos ficheiros novos para o
+    Windows recusar a mudança de nome da pasta inteira.
+    """
+    _insist(os.rename, source, target)
+
+
+def _insist(operation, source, target):
+    for wait in REPLACE_WAITS:
+        try:
+            operation(source, target)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    operation(source, target)

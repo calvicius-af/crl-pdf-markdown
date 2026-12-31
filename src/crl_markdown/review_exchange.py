@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from .caminhos import display, like, longpath
+from .caminhos import display, like, longpath, rename_folder, replace_file
 from .locking import exclusive
 from .models import _sha256
 from .pipeline import atomic_write
@@ -118,7 +118,7 @@ def export_review(output, destination, *, reviewer):
                 raise ValueError('A pasta mudou durante a exportação. Repita com os editores fechados.')
             if destination.exists():
                 raise FileExistsError('A pasta de destino foi criada por outra operação.')
-            staging.rename(destination)
+            rename_folder(staging, destination)
         finally:
             if staging.exists():
                 shutil.rmtree(staging)
@@ -266,7 +266,7 @@ def merge_review(output, branch, *, reviewer):
                 temporary = target.with_name('.importacao-' + uuid4().hex)
                 try:
                     shutil.copy2(updates / _journal_name(name), temporary)
-                    temporary.replace(target)
+                    replace_file(temporary, target)
                 finally:
                     temporary.unlink(missing_ok=True)
                 applied.append(name)

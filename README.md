@@ -1,11 +1,35 @@
 # CRL — PDF para Markdown
 
-Revisto para a versão 0.4.0rc8 (10/12/2026). As decisões estão nos
+Revisto para a versão 0.4.0rc14 (31/12/2026). As decisões estão nos
 [registos de decisão](docs/adr/README.md).
 
 Para utilizar no Windows, o procedimento da linha 0.4 é um **instalador único
 offline**, com Python, bibliotecas e modelos incluídos. Consulte
 [instalar e abrir no Windows](docs/operacao/instalacao-windows.md).
+Num Mac com processador Apple, consulte
+[instalar e abrir no macOS](docs/operacao/instalacao-macos.md).
+A versão **0.4.0rc14** pede uma resposta por alerta, separa o que foi corrigido à mão dos falsos
+alarmes e dá nome próprio às versões anteriores das comparações
+([ADR-0040](docs/adr/0040-respostas-por-alerta-e-nome-da-versao-anterior.md)). A versão
+**0.4.0rc13** instala-se no Mac como uma só aplicação, atualizada por dentro com um
+ZIP pequeno ([instalar no macOS](docs/operacao/instalacao-macos.md)). Desde a
+0.4.0rc12, compara as revisões globais e os textos «/ texto consolidado» com a versão
+completa anterior, na janela ou por comandos, e gera as marcas das cláusulas alteradas para o MAXQDA
+([ADR-0038](docs/adr/0038-comparar-versoes-na-aplicacao.md)).
+A versão **0.4.0rc11** lê pelos traços do PDF as tabelas que o Docling baralha (deitadas,
+com células que ocupam várias linhas ou com o algarismo dos milhares noutra célula) e
+escreve as frações com «/» ([ADR-0037](docs/adr/0037-reler-tabelas-e-fracoes-no-pdf.md)).
+No Windows, espera também pelas pastas presas ao criar uma entrega
+([ADR-0035](docs/adr/0035-ficheiro-preso-nao-interrompe-o-lote.md)).
+A versão **0.4.0rc10** corrige o que se viu ao conferir 411 documentos no Mac: recupera
+fórmulas e títulos que o Docling deixava de fora, conserva as leituras de OCR anteriores,
+mostra as tabelas numa grelha e explica como aprovar um documento com alertas
+([ADR-0036](docs/adr/0036-conferencia-no-mac-e-conteudo-por-ler.md)). Num lote já
+convertido, use **Reauditar lote**; não é preciso converter de novo.
+A versão **0.4.0rc9** não interrompe o lote por causa de um ficheiro preso, lista os
+documentos por converter e reconhece a pasta de trabalho a partir de uma subpasta
+([ADR-0035](docs/adr/0035-ficheiro-preso-nao-interrompe-o-lote.md)). Converta para uma
+pasta de saída nova: a impressão digital da conversão muda.
 A versão **0.4.0rc8** torna a auditoria depois do Docling mais rápida, com o
 mesmo resultado ([ADR-0029](docs/adr/0029-auditoria-sem-custo-quadratico.md)); muda a
 impressão digital da conversão, por isso converta para uma pasta de saída nova.
@@ -39,7 +63,8 @@ PDF → Docling → regras de estrutura e leitura do AppCCT → Markdown
 ```
 
 A versão 0.2 recuperou o núcleo de extração, legibilidade e auditoria do projeto
-original. A aplicação não executa pré-codificação, comparação temática nem geração de QDPX.
+original. A aplicação não executa pré-codificação nem comparação temática. O único QDPX que gera é
+o das cláusulas alteradas entre duas versões de uma convenção.
 O formato documental de trabalho é Markdown; os dados de auditoria ficam à parte.
 
 ## Organização RNC e fecho do desenvolvimento
@@ -90,11 +115,14 @@ e a [hierarquia Markdown](docs/operacao/hierarquia-markdown.md).
 O caminho antigo `data/`/`results/` continua disponível para compatibilidade;
 `--workspace` é o caminho recomendado para novos lotes.
 
-As revisões globais são comparadas com a versão completa anterior, cláusula a
-cláusula: `prepare-comparisons` cria uma pasta por convenção em
-`3_analise/comparacoes`, com o PDF actual e a lista do que falta descarregar, e
-`compare` produz um Excel por pasta. Ver [comparações](docs/operacao/comparacoes.md)
-e o [ADR-0028](docs/adr/0028-comparacao-com-a-versao-completa-anterior.md).
+As revisões globais e as alterações «/ texto consolidado» são comparadas com a versão
+completa anterior, cláusula a
+cláusula e alínea a alínea, em **Comparar versões…**. A versão anterior passa pela mesma
+extração e pode ser conferida. Cada comparação produz uma tabela, um documento de leitura
+e um relatório técnico; as cláusulas alteradas podem ser marcadas no MAXQDA. Os comandos
+equivalentes são `prepare-comparisons`, `convert-comparisons`, `compare` e
+`mark-comparisons`. Ver [comparações](docs/operacao/comparacoes.md) e o
+[ADR-0038](docs/adr/0038-comparar-versoes-na-aplicacao.md).
 
 O [pacote técnico offline](docs/operacao/instalacao-offline.md) continua disponível
 para o apoio preparar a distribuição. A instalação numa estação Windows e a importação
@@ -103,7 +131,7 @@ como único motor principal de conversão, com cache auditada e auditores auxili
 
 ## Instalar para desenvolvimento
 
-Candidato em preparação: **0.4.0rc8**. A preparação e os gates de entrega
+Candidato em preparação: **0.4.0rc14**. A preparação e os gates de entrega
 estão em [distribuição Windows](docs/desenvolvimento/distribuicao-windows.md).
 Os pacotes 0.3.1rc2 e o [guia técnico anterior](docs/operacao/testar-pacote-offline.md)
 exigiam Python pré-instalado e não satisfazem o critério da instalação autónoma.

@@ -1,6 +1,6 @@
 # Organização e nomes neste fork
 
-Revisto para a versão 0.4.0rc7 (09/12/2026). Decisões em vigor:
+Revisto para a versão 0.4.0rc7 (09/12/2026); comparações revistas para a 0.4.0rc12 (30/12/2026). Decisões em vigor:
 [ADR-0023](adr/0023-esquema-de-nomes-crl2026.md) (nomes),
 [ADR-0027](adr/0027-siglas-fonte-unica-e-diario.md) (siglas),
 [ADR-0018](adr/0018-familias-documentais-em-pastas-separadas.md) (famílias) e
@@ -57,7 +57,9 @@ são planas: desde 30/11/2026 deixaram de existir as subpastas `PRI/`, `SPE/` e
 `APU/` dentro de `convencoes/`, e o âmbito passa a estar no nome e nos metadados.
 
 As pastas `precodificado` e `qdpx` da árvore original não são criadas por este
-fork, que entrega Markdown. As outras fases do RNC são conservadas como destino
+fork, que entrega Markdown. As versões anteriores convertidas só para comparar ficam em
+`2_processamento/comparacoes`, à parte das convenções do ano
+([ADR-0038](adr/0038-comparar-versoes-na-aplicacao.md)). As outras fases do RNC são conservadas como destino
 do trabalho da equipa, sem automatizar o MaxQDA ou a redação do relatório.
 
 ## Nome adotado

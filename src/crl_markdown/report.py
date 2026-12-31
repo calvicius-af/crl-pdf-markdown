@@ -1,5 +1,7 @@
 """Relatório consolidado de uma corrida, incluindo tentativas sem Markdown."""
 
+import csv
+import io
 import json
 import os
 from collections import Counter
@@ -9,6 +11,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from .quality import normalize
+from .ui_labels import RESPONSES
 
 STATUS = {
     "passed": "Sem alertas automáticos",
@@ -21,6 +24,33 @@ STATUS = {
 
 def status(report):
     return report.get("quality_status", report.get("state", "review"))
+
+
+def pending_documents(manifest):
+    """Documentos que a corrida previa e que ficaram sem Markdown."""
+    return [r for r in manifest["documents"] if "quality_status" not in r]
+
+
+def pending_reason(record):
+    if record.get("error"):
+        return " ".join(str(record["error"]).split())
+    return "A corrida terminou antes de chegar a este documento."
+
+
+def pending_csv(manifest):
+    """Lista para abrir no Excel: um documento por linha, com o motivo."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\n")
+    writer.writerow(["documento", "estado", "motivo", "o_que_fazer", "pdf"])
+    for record in pending_documents(manifest):
+        writer.writerow([
+            record["relative_source"], STATUS.get(status(record), status(record)),
+            pending_reason(record),
+            record.get("recovery", {}).get("action")
+            or "Volte a converter a mesma pasta, sem substituir saídas existentes.",
+            record.get("source", ""),
+        ])
+    return "\ufeff" + buffer.getvalue()
 
 
 def escaped(value):
@@ -134,6 +164,19 @@ def diagnostic(manifest, parent, *, detailed=True):
         "| Documento | Estado | Cobertura | Ordem | Tabelas | Erros / avisos |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
+    pending = pending_documents(manifest)
+    if pending and manifest["status"] != "em_curso":
+        section = ["## Documentos sem Markdown", "",
+                   f"**{len(pending)}** documento(s) previsto(s) não têm Markdown. "
+                   "A mesma lista está em `por_processar.csv`.", "",
+                   "| Documento | Estado | Motivo |", "| --- | --- | --- |"]
+        for record in pending:
+            section.append(f"| {escaped(record['relative_source'])} | "
+                           f"{STATUS.get(status(record), escaped(status(record)))} | "
+                           f"{escaped(pending_reason(record))} |")
+        section.append("")
+        index = lines.index("## Documentos")
+        lines[index:index] = section
     events = manifest.get('execution_events', [])
     if events:
         totals = Counter(event['kind'] for event in events)
@@ -286,7 +329,7 @@ def diagnostic(manifest, parent, *, detailed=True):
                 ]
                 if finding.get('resolution'):
                     resolution = finding['resolution']
-                    lines.append('  Resolução ' + escaped(resolution['action']) + ': '
+                    lines.append('  Resolução ' + escaped(RESPONSES.get(resolution['action'], resolution['action'])) + ': '
                                  + escaped(resolution['notes']) + ' — ' + escaped(resolution['reviewer']))
                 if finding.get('evidence'):
                     lines.append('  Fonte: ' + escaped(finding['evidence'].get('source_cell', ''))
@@ -440,6 +483,9 @@ def write_reports(manifest, output: Path, write):
             'Consulte os relatórios individuais em `_auditoria/documentos`. '
             'O relatório consolidado completo é produzido ao terminar ou interromper.\n')
         write(folder / "detalhes.md", details)
+        # Uma publicação de correção tem um só documento, já convertido.
+        if not manifest.get('publication'):
+            write(folder / "por_processar.csv", pending_csv(manifest))
         write(folder / "relatorio.txt", "\n".join(overview) + "\n")
         write(folder / "manifest.json", json.dumps(compact, ensure_ascii=False, indent=2) + "\n")
     return output / "_auditoria" / "diagnostico.md"

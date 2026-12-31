@@ -27,7 +27,6 @@ import csv
 import hashlib
 import io
 import json
-import os
 import re
 import shutil
 from datetime import date, datetime
@@ -35,6 +34,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import nomeacao, siglas_lista
+from .caminhos import replace_file
 
 APROVAR = {"aprovar", "aprovado", "aprovada", "sim", "s"}
 
@@ -220,7 +220,7 @@ def regerar(lista: Path, destinos: list[Path]) -> str:
         temporario = destino.with_name(destino.name + ".novo")
         temporario.unlink(missing_ok=True)
         siglas_lista.escrever(linhas, temporario)
-        os.replace(temporario, destino)
+        replace_file(temporario, destino)
         manifesto = destino.with_name(destino.stem + ".manifest.json")
         siglas_lista.escrever_manifesto(lista, destino, relatorio, manifesto)
     return siglas_lista.texto_relatorio(relatorio)
@@ -420,7 +420,7 @@ def _escrever_derivados(pasta: Path, semente: Path, campos, linhas, fim, nao_rea
     lista = pasta / LISTA_EFECTIVA
     temporario = lista.with_name(lista.name + ".novo")
     _escrever_lista(temporario, campos, linhas, fim)
-    os.replace(temporario, lista)
+    replace_file(temporario, lista)
     texto = regerar(lista, [pasta / "siglas.csv"])
     manifesto = pasta / "siglas.manifest.json"
     dados = _estado_manifesto(pasta)
@@ -502,7 +502,7 @@ def _escrever_csv(caminho: Path, campos, linhas, *, acrescentar=False):
         return
     temporario = caminho.with_name(caminho.name + ".novo")
     temporario.write_text(texto.getvalue(), encoding="utf-8-sig", newline="")
-    os.replace(temporario, caminho)
+    replace_file(temporario, caminho)
 
 
 def aplicar_na_pasta(workspace: Path, decisoes: list[dict], *, responsavel: str = "",

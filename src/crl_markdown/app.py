@@ -1,12 +1,13 @@
 """Interface local; extração em thread e atualizações Tk apenas na thread principal."""
 
 import queue
+import sys
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .caminhos import open_with_system
+from .caminhos import open_folder, open_with_system
 from .pipeline import Options, run
 
 
@@ -17,7 +18,10 @@ def main(argv=None):
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--installed", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    from .janelas import bind_system_commands, separate_windows, set_icon
+    separate_windows()
     root = tk.Tk()
+    set_icon(root)
     from . import __version__, settings
     from .progress import OperationProgress, ProgressReporter, duration
     root.title(f"CRL — PDF para Markdown {__version__}")
@@ -72,7 +76,8 @@ def main(argv=None):
         if values:
             apply_settings(values)
 
-    family_labels = {"Convenções (inclui ACEP/ACCE/ACCG)": "convencao", "Portarias": "extensao",
+    family_labels = {"Convenções (inclui ACEP/ACCE/ACCG, retificações e deliberações)": "convencao",
+                     "Portarias": "extensao",
                      "Adesões": "adesao", "Acórdãos": "acordao", "Cessações de vigência": "cessacao",
                      "Outros avisos": "aviso", "Todos os documentos IRCT": "todos"}
     selected_family = tk.StringVar(value="Todos os documentos IRCT")
@@ -85,11 +90,12 @@ def main(argv=None):
             source.set(str(document_source(workspace_path.get(), family_labels[selected_family.get()])))
     ttk.Label(frame, text="Preparar documentos Markdown para importação no MAXQDA").grid(
         row=0, column=0, sticky="w")
+    ttk.Label(frame, text=f"Versão {__version__}").grid(row=0, column=0, sticky="e")
     def use_workspace():
-        from .workspace import initialize
+        from .workspace import initialize, workspace_root
         folder = filedialog.askdirectory(title="Escolha ou crie a pasta RNC_Dados_AAAA")
         if folder:
-            workspace = initialize(Path(folder))
+            workspace = initialize(workspace_root(folder))
             values = settings.defaults(workspace)
             settings.save(values)
             apply_settings(values)
@@ -108,20 +114,24 @@ def main(argv=None):
             if running.is_set():
                 messagebox.showinfo("Atualização", "Espere que a operação em curso termine.")
                 return
-            package = filedialog.askopenfilename(
-                title="Pacote de atualização CRL", filetypes=[("Pacote CRL", "CRL-atualizacao-*.zip")])
+            # O seletor do macOS só aceita extensões; o Safari pode já ter descompactado o ZIP.
+            kinds = ([("Pacote CRL", ".zip"), ("Pacote CRL descompactado", ".json")] if sys.platform == "darwin"
+                     else [("Pacote CRL", "CRL-atualizacao-*.zip")])
+            package = filedialog.askopenfilename(title="Pacote de atualização CRL", filetypes=kinds)
             if not package:
                 return
-            from .atualizacao import apply
+            from .atualizacao import apply, reopen_when_closed
             try:
                 record = apply(Path(package))
-            except ValueError as error:
+            except (ValueError, OSError) as error:
                 messagebox.showerror("Atualização não aplicada", str(error))
                 return
             # O código novo só deve correr num processo novo: fechar já.
             messagebox.showinfo("Atualização aplicada",
-                                f"Versão {record['version']} instalada. A aplicação vai fechar; "
-                                "abra-a de novo pelo atalho Abrir CRL.")
+                                f"Versão {record['version']} instalada. A aplicação vai fechar "
+                                + ("e abrir de novo." if sys.platform == "darwin"
+                                   else "e pode abri-la de novo pelo atalho Abrir CRL."))
+            reopen_when_closed()
             root.destroy()
         ttk.Button(toolbar, text="Aplicar atualização…", command=apply_update).pack(side="left", padx=(8, 0))
     if not args.installed:
@@ -232,6 +242,7 @@ def main(argv=None):
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", close)
+    bind_system_commands(root, close)
 
     def open_report():
         if report_path:
@@ -274,9 +285,12 @@ def main(argv=None):
                         f"{review} para rever ({blocked} bloqueados), {failed} falhas. Ver _auditoria.",
                     )
                 )
+                for record in reports:
+                    if record["state"] == "falhou":
+                        events.put(("log", f"Falhou: {record['relative_source']}: {record['error']}"))
                 if failed:
                     events.put(("log", "Alguns PDFs não puderam ser convertidos. Confira o relatório "
-                                "do lote ou use Guardar relatório para o apoio."))
+                                "do lote, o ficheiro por_processar.csv, ou use Guardar relatório para o apoio."))
             except Exception as exc:
                 events.put(("failure", exc))
                 from .diagnostics import save_failure
@@ -324,7 +338,8 @@ def main(argv=None):
         attachments = [report_path, report_path.with_suffix(".json")] if report_path else []
         audit = (report_path.parent if report_path and report_path.name == "diagnostico.md"
                  else Path(output.get()) / "_auditoria")
-        attachments += [audit / name for name in ("manifest.json", "progresso.log", "falha_nativa.log")]
+        attachments += [audit / name for name in (
+            "por_processar.csv", "manifest.json", "progresso.log", "falha_nativa.log")]
         try:
             export_support(target, error=last_error, context=operation_context,
                            log=log.get("1.0", "end"), attachments=attachments)
@@ -477,6 +492,40 @@ def main(argv=None):
         except (ValueError, OSError) as error:
             messagebox.showinfo("Ainda não é possível conferir", str(error))
 
+    def compare_versions():
+        if running.is_set():
+            return
+        if not workspace_path.get():
+            use_workspace()
+        if not workspace_path.get():
+            return
+        from .comparacoes_app import ComparacoesWindow
+        from .review_app import ReviewWindow
+
+        def execute(label, work, after):
+            if running.is_set():
+                messagebox.showinfo("Operação em curso", "Espere que a operação em curso termine.")
+                return
+            begin_operation(label)
+            def worker():
+                try:
+                    reporter = ProgressReporter(lambda line: events.put(("log", line)),
+                                                lambda event: events.put(("progress", event)))
+                    result = work(reporter.log, reporter)
+                except Exception as error:
+                    events.put(("failure", error))
+                    events.put(("done", ""))
+                else:
+                    events.put(("done", ""))
+                    events.put(("call", lambda: after(result)))
+            threading.Thread(target=worker, daemon=True).start()
+
+        ComparacoesWindow(root, Path(workspace_path.get()), execute,
+                          opcoes=lambda: Options(ocr.get(), Path(models.get()) if models.get() else None, offline.get()),
+                          textos=[configured["markdown"]] if configured else [],
+                          abrir=lambda path: open_folder(path) if Path(path).is_dir() else open_with_system(path),
+                          conferir=lambda folder: ReviewWindow(root, folder))
+
     def remember_review_folder(folder):
         try:
             settings.remember_review(Path(folder), workspace_path.get())
@@ -566,6 +615,18 @@ def main(argv=None):
             messagebox.showinfo("Pasta de saída", "Selecione a saída de uma conversão existente.")
             return
         current_output = Path(output.get())
+        audit = current_output / "_auditoria"
+        corrected = len(list((audit / "versoes").glob("*.json")))
+        decided = sum(1 for folder in (audit / "revisoes").glob("*") if folder.is_dir())
+        if (corrected or decided) and not messagebox.askyesno(
+                "Reauditar lote",
+                "A reauditoria aplica as regras atuais à extração original, numa pasta nova, e a "
+                "conferência passa a abrir essa pasta.\n\n"
+                f"Nesta pasta há {corrected} documento(s) corrigidos ou relidos com OCR e {decided} com "
+                "decisão. Passam para a pasta nova os que têm exatamente o mesmo texto e nenhum "
+                "alerta novo, com o nome e a data de quem decidiu. No fim mostra-se a lista dos que "
+                "têm de ser repetidos. Esta pasta fica como está.\n\nContinuar?"):
+            return
         reaudit_cancel.clear()
         begin_operation("A reauditar o Markdown")
         def worker():
@@ -576,6 +637,11 @@ def main(argv=None):
                                                cancel_event=reaudit_cancel, include_history=True)
                 events.put(("output", str(destination)))
                 events.put(("report", destination / "_auditoria/diagnostico.md"))
+                if corrected or decided:
+                    from .passagem import carry_reviews, summary
+                    carried = carry_reviews(current_output, destination,
+                                            progress=lambda line: events.put(("log", line)))
+                    events.put(("notice", ("Decisões e correções", summary(carried))))
                 events.put(("log", f"Reauditoria terminada: {len(reports)} documentos. Nova saída: {destination}"))
             except (ValueError, OSError, RuntimeError) as error:
                 events.put(("failure", error))
@@ -612,6 +678,8 @@ def main(argv=None):
         ("Recuperar importação interrompida…", recover_review_import, "Repõe o estado anterior a uma importação incompleta."),
         ("Entregar aprovados…", deliver_approved, "Cria uma entrega dos documentos já aprovados."),
         ("Reauditar lote (sem nova extração)", reaudit_batch, "Aplica os controlos atuais ao Markdown existente."),
+        ("Comparar versões…", compare_versions,
+         "Compara as revisões globais e os textos «/ texto consolidado» com a versão completa anterior e prepara o resultado para o MAXQDA."),
     )
     tool_descriptions = []
     for index, (label, command, description) in enumerate(tools):
@@ -639,6 +707,12 @@ def main(argv=None):
             elif kind == "report":
                 report_path = text
                 report_button.configure(state="normal")
+            elif kind == "call":
+                # Fora deste ciclo: uma falha chega à janela de erro sem parar a atividade.
+                root.after(0, text)
+            elif kind == "notice":
+                # Depois de a operação terminar, para não ficar «em curso» atrás do aviso.
+                root.after(200, lambda notice=text: messagebox.showinfo(*notice))
             elif kind == "done":
                 running.clear()
                 operation.finish(failed=operation_failed)
@@ -647,7 +721,11 @@ def main(argv=None):
                 from .diagnostics import support_dialog
                 last_error = text
                 operation_failed = True
-                support_dialog(root, text, "Operação pela interface")
+                audit = Path(output.get()) / "_auditoria"
+                support_dialog(root, text, "Operação pela interface", log=log.get("1.0", "end"),
+                               attachments=[audit / name for name in (
+                                   "diagnostico.md", "por_processar.csv", "manifest.json",
+                                   "progresso.log", "falha_nativa.log")])
             else:
                 follow = log.yview()[1] >= 0.99
                 log.configure(state="normal")
@@ -686,6 +764,10 @@ def main(argv=None):
     root.update_idletasks()
     minimum_height = max(600, frame.winfo_reqheight() - activity.winfo_reqheight() + 100)
     root.minsize(750, minimum_height)
+    from .atualizacao import history
+    from .novidades import linhas
+    for text in linhas(__version__, history() if args.installed else ()):
+        events.put(('log', text))
     poll()
     def first_start():
         if startup_error:

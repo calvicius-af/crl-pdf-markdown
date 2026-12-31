@@ -148,6 +148,17 @@ def restore_active(output, relative_source, set_aside):
         Path(path).unlink(missing_ok=True)
 
 
+def extraction_digest(report):
+    """SHA-256 do Markdown tal como saiu da extração (ou reextração) que serve de base."""
+    revision = report.get('revision')
+    return revision.get('extraction_markdown_sha256') if revision else report['markdown_sha256']
+
+
+def has_text_edits(report):
+    """A versão ativa tem texto corrigido à mão? Marcar falsos alarmes não muda o texto."""
+    return report['markdown_sha256'] != extraction_digest(report)
+
+
 def create_revision(output, relative_source, reviewer):
     from .validation import _key, _verified
 
@@ -171,7 +182,8 @@ def create_revision(output, relative_source, reviewer):
                 'parent': _identity(target, report_path, report),
                 'generated_headings': report.get('generated_headings', []),
                 'table_signature': table_signature(target.read_text(encoding='utf-8')),
-                'revision_id': revision.name}
+                'revision_id': revision.name,
+                'extraction_markdown_sha256': extraction_digest(report)}
         atomic_write(revision / 'revision.json', json.dumps(meta, ensure_ascii=False, indent=2) + '\n')
         return like(revision, requested)
 
@@ -208,6 +220,11 @@ def _apply_resolutions(report, resolutions, reviewer, changed):
             # falso. Fica registado com responsável, página e notas, e a
             # ocorrência é conservada no histórico com a severidade original.
             pass
+        elif action == 'corrigido_manual':
+            # A pessoa corrigiu o texto e o alerta continua, porque compara com a leitura
+            # automática do PDF (ADR-0040). Sem texto corrigido, não há o que declarar.
+            if not (changed or report.get('text_edited')):
+                raise ValueError('«Corrigido à mão» exige um texto diferente do da extração.')
         elif finding['severity'] == 'error':
             permitted = ((rule == 'IMAGE' and action == 'decorativo')
                          or (rule == 'IMAGE' and action == 'transcrito' and changed)
@@ -275,6 +292,7 @@ def audit_revision(revision, *, resolutions=()):
         if _sha256(revision / 'correcao.md') != draft_digest:
             raise ValueError('O rascunho mudou durante a auditoria. Guarde e reaudite de novo.')
         updated['draft_sha256'] = draft_digest
+        updated['text_edited'] = has_text_edits(updated)
         updated['table_content_changed'] = table_signature(draft) != meta['table_signature']
         if same_revision and report.get('draft_sha256') == draft_digest:
             replacing = {r['finding_id'] for r in resolutions}

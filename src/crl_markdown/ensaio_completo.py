@@ -96,6 +96,7 @@ def check(pdfs: Path, out: Path, *, models=None, steps=None, converter=None, ocr
 
     def step(name, **details):
         steps.append({'passo': name, **details})
+        print(f'Passo concluído: {name}', flush=True)  # se o ensaio parar, sabe-se onde
 
     from .release_check import converter as factory
     if converter is None:

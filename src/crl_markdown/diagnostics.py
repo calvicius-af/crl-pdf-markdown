@@ -2,7 +2,6 @@
 
 import errno
 import json
-import os
 import platform
 import re
 import sys
@@ -10,6 +9,8 @@ import tempfile
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .caminhos import replace_file
 
 
 def atomic_write(path, text):
@@ -19,7 +20,7 @@ def atomic_write(path, text):
         temporary = Path(handle.name)
         handle.write(text.encode("utf-8"))
     try:
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -63,11 +64,14 @@ def explain(error: BaseException) -> dict:
             "Não há espaço livre suficiente. Peça ao apoio informático para libertar espaço "
             "na pasta de saída ou escolha uma unidade local com espaço e tente novamente."
         )
-    elif isinstance(error, PermissionError) or (
+    # `error_type`: a exceção original de um erro vindo do processo de conversão.
+    elif isinstance(error, PermissionError) or getattr(error, "error_type", "") == "PermissionError" or (
             isinstance(error, OSError) and error.errno == errno.EROFS):
         code, action = "CRL-PERMISSOES", (
-            "Escolha uma pasta local onde possa guardar ficheiros, por exemplo Documentos. "
-            "Feche o ficheiro aberto no Excel ou noutro programa e tente novamente. "
+            "Outro programa está a usar o ficheiro, ou não tem permissão para gravar nesta pasta. "
+            "Feche o ficheiro no Excel ou noutro programa, ponha a sincronização em pausa "
+            "e repita a conversão na mesma pasta, sem substituir as saídas existentes: "
+            "os documentos já convertidos são reaproveitados. "
             "Se continuar, entregue este relatório ao apoio informático."
         )
     elif isinstance(error, FileExistsError):
@@ -151,15 +155,15 @@ def export_support(target, *, error=None, context="Interface", log="", attachmen
             archive.writestr("operacao.txt", safe_detail(log))
             for index, attachment in enumerate(attachments):
                 path = Path(attachment)
-                if path.is_file() and path.suffix in {".json", ".md", ".txt", ".jsonl", ".log"}:
+                if path.is_file() and path.suffix in {".json", ".md", ".txt", ".jsonl", ".log", ".csv"}:
                     archive.writestr(f"relatorios/{index}-{path.name}",
                                      safe_detail(path.read_text(encoding="utf-8", errors="replace")))
-        os.replace(temporary, target)
+        replace_file(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def support_dialog(parent, error, context):
+def support_dialog(parent, error, context, log="", attachments=()):
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
@@ -182,7 +186,7 @@ def support_dialog(parent, error, context):
                                              filetypes=[("Relatório de apoio", "*.zip")])
         if target:
             try:
-                export_support(target, error=error, context=context)
+                export_support(target, error=error, context=context, log=log, attachments=attachments)
             except OSError:
                 messagebox.showerror("Não foi possível guardar", "Escolha outra pasta onde tenha "
                                      "permissão para guardar ficheiros.", parent=window)

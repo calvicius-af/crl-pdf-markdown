@@ -70,7 +70,7 @@ def _trabalhador(ligacao, options, factory, registo_falhas):
             break
         if tarefa is None:
             break
-        pdf, target, overwrite, audit_dir = tarefa
+        pdf, target, overwrite, audit_dir, logical_name = tarefa
         if destino is not None:
             destino.write(
                 f"\nDocumento: {pdf}\nUTC: {datetime.now(timezone.utc).isoformat()} "
@@ -85,7 +85,7 @@ def _trabalhador(ligacao, options, factory, registo_falhas):
                 break
         try:
             report = convert_pdf(pdf, target, converter, options, overwrite, audit_dir=audit_dir,
-                                 logical_name=target.stem)
+                                 logical_name=logical_name or target.stem)
             ligacao.send(("ok", report))
         except Exception as exc:
             ligacao.send(("erro", type(exc).__name__, str(exc), traceback.format_exc()))
@@ -167,7 +167,8 @@ class ConversorIsolado:
         except (EOFError, OSError):  # a ligação fechou com o processo
             return None
 
-    def convert_pdf(self, pdf: Path, target: Path, overwrite: bool, audit_dir: Path) -> dict:
+    def convert_pdf(self, pdf: Path, target: Path, overwrite: bool, audit_dir: Path,
+                    logical_name: str | None = None) -> dict:
         from .pipeline import check_output_paths
         # A fábrica pode cair antes de o trabalhador conferir as saídas.
         # Só permitir repetir/substituir artefactos criados por esta tentativa.
@@ -178,7 +179,7 @@ class ConversorIsolado:
             # Na repetição, os ficheiros que existam foram escritos pela
             # tentativa que caiu: a primeira já tinha confirmado que não havia.
             try:
-                self.ligacao.send((pdf, target, overwrite or tentativa == 2, audit_dir))
+                self.ligacao.send((pdf, target, overwrite or tentativa == 2, audit_dir, logical_name))
             except OSError:  # o processo morreu antes de receber o documento
                 resultado = None
             else:

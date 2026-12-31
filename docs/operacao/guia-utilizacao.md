@@ -1,6 +1,7 @@
 # Preparar os documentos e resolver problemas
 
-Revisto para a versão 0.4.0rc8 (10/12/2026), com as correções da janela de conferência
+Revisto para a versão 0.4.0rc14 (31/12/2026), com a lista de documentos por converter
+(ADR-0035), as correções da janela de conferência
 pedidas no teste da rc7 (spec #66), a reextração de páginas num documento já corrigido
 (ADR-0031), a pré-visualização do Markdown (ADR-0032) e o perfil documental pelos nomes
 `crl2026` (ADR-0033). Mantém a rotação de páginas do ADR-0025, os caminhos de auditoria
@@ -32,7 +33,10 @@ curtos do ADR-0026 e as variáveis MAXQDA do ADR-0024.
 4. Clique em **Construir Markdown** e aguarde. Docling pode demorar; não feche
    a janela durante a extração.
 5. Clique em **Abrir relatório do lote**. Comece pelos documentos «Bloqueado por
-   erros» e «Falhou». «Sem alertas automáticos» também exige a revisão prevista no método.
+   erros» e «Falhou». A secção «Documentos sem Markdown» diz o que ficou por
+   converter e porquê; a mesma lista está em `_auditoria/por_processar.csv`. Para os
+   completar, repita a conversão da mesma pasta, sem substituir as saídas: os
+   documentos já convertidos são reaproveitados. «Sem alertas automáticos» também exige a revisão prevista no método.
 6. Clique em **Conferir / aprovar…**. Abra PDF, Markdown e evidências. Registe
    o seu nome, o âmbito efetivamente conferido e a resolução dos avisos.
    Documentos bloqueados por erros não podem ser aprovados; a janela diz que ações os
@@ -54,15 +58,19 @@ de correções, que conserva o original e cria uma publicação auditada separad
    **Pasta de saída** e clique em **Reauditar lote (sem nova extração)**.
    A operação verifica a cache e cria uma pasta nova. O campo de saída passa a
    apontar para essa nova corrida quando termina; a anterior fica conservada.
+   As decisões e as correções passam quando o texto é exatamente o mesmo e não há
+   alertas novos, com o nome e a data de quem decidiu. No fim, uma mensagem indica
+   as que têm de ser repetidas e porquê; a lista fica em `_auditoria/passagem.json`.
 2. Abra **Conferir / aprovar…**. O nome de quem revê fica guardado neste
    computador e aparece no topo da janela; altere-o se outra pessoa rever.
    Filtre pela **Decisão** (por omissão, **Por decidir**: só o trabalho que falta;
    também **Aprovado**, **Rejeitado** ou **Todas**), pelo estado de qualidade, pela
-   família ou pelo tipo de problema (**Texto**, **Números e sinais**, **Tabelas** ou
+   família (as opções «Só: …» isolam, por exemplo, as deliberações ou as
+   retificações dentro das convenções) ou pelo tipo de problema (**Texto**, **Números e sinais**, **Tabelas** ou
    **Imagens**) e use **Anterior** e **Seguinte** para percorrer os documentos. A lista
    mostra só os alertas que pedem ação; o primeiro fica selecionado e a sua descrição
-   aparece logo por baixo. A linha de estado diz a qualidade, o perfil documental e de
-   onde veio (pelo catálogo ou pelo nome do ficheiro) e a decisão atual, com o
+   aparece logo por baixo. A linha de estado diz a qualidade, o tipo de documento e
+   de onde a aplicação o soube (o catálogo do BTE ou o nome do ficheiro) e a decisão atual, com o
    responsável e a data.
 3. Se o Markdown tem um erro, clique em **Corrigir (PDF e Markdown lado a lado)**
    ou faça duplo clique no alerta. Abre uma janela com a página do PDF à
@@ -78,30 +86,39 @@ de correções, que conserva o original e cria uma publicação auditada separad
    Enquanto verifica, a janela mostra uma barra de progresso e não pode ser fechada;
    fecha sozinha no fim. Se a verificação falhar, o erro aparece nessa janela e o
    texto editado fica como estava.
-4. Se conferiu no PDF que o Markdown está certo, clique em **Está correto
-   (falso alarme)**: marca o alerta selecionado. Para marcar todos os alertas do
-   documento, use **Mais opções** > **Marcar todos os alertas como falso alarme…**,
-   que pede confirmação. A nota é opcional; sem nota fica registado um texto padrão.
-   Cada alerta fica no histórico com o responsável, a página e a gravidade original.
+4. Clique em **Responder aos alertas…** para dizer o que fez em cada alerta. Selecione um
+   ou vários, escolha a resposta, escreva a nota e use **Aplicar aos selecionados**:
+   **Corrigido à mão**, se alterou essa parte e o alerta continua porque o texto já não é
+   o da leitura automática (por exemplo, uma tabela refeita); **Falso alarme**, se o
+   Markdown já estava certo. A nota é opcional; sem nota fica um texto padrão. Pode voltar
+   à janela para mudar uma resposta. Se nada precisou de correção, **Mais opções** >
+   **Marcar todos os alertas como falso alarme…** responde a todos de uma vez.
+   Cada resposta fica no histórico com o responsável, a página e a gravidade original.
 5. Clique em **Aprovar** ou **Rejeitar**. A decisão fica gravada nesse momento. Aprovar
    declara que conferiu o documento e é a decisão que **Entregar aprovados…** aceita;
-   esse botão, na janela principal, só cria a pasta de entrega, quando quiser. A
-   aprovação é recusada enquanto houver erros por resolver. Depois de registar, a
+   esse botão, na janela principal, só cria a pasta de entrega, quando quiser. Se
+   ainda houver erros por resolver, abre-se a janela das respostas: responda a todos os
+   alertas e use **Gravar e aprovar**. Depois de registar, a
    janela passa ao documento seguinte e, com o filtro **Por decidir**, o documento
    decidido sai da lista. Uma correção publicada depois da aprovação põe o documento
    outra vez em **Por decidir**, porque a aprovação era de outra versão.
 
-Um documento **bloqueado por erros** desbloqueia-se de uma de duas formas, e a linha de
-estado repete-as: corrigir com **Corrigir (PDF e Markdown lado a lado)** e **Guardar e
-verificar**; ou, se o PDF confirma o Markdown, marcar os alertas como falso alarme.
-Todos os erros admitem falso alarme, que fica registado com o nome de quem o marcou.
+Para desbloquear um documento **bloqueado por erros**, corrija com **Corrigir (PDF e
+Markdown lado a lado)** e **Guardar e verificar**. Se algum alerta continuar, ou se o
+Markdown já estava certo, use **Responder aos alertas…**. O texto de estado repete estes
+passos.
 6. Em **Mais opções** ficam as ações menos frequentes: abrir o PDF ou o
    Markdown na aplicação predefinida do sistema, o relatório do documento,
    **Aprovar todos os documentos sem alertas desta lista** (aprovação em lote,
    em nome de quem revê, que não altera decisões já registadas),
    **Reler páginas com OCR**, **Rodar páginas e reextrair (tabela deitada)**, o
    histórico de ocorrências e a troca de cópias de revisão com outra pessoa. O
-   OCR relê só as páginas indicadas e confirma antes a pasta de modelos. O OCR
+   OCR serve para tabelas ou texto que no PDF são uma imagem. Relê só as páginas
+   indicadas (a aplicação propõe as que têm figuras ou tabelas por ler), conserva as
+   que já releu e diz quantas tabelas encontrou em cada uma. O resultado entra na
+   conferência e na entrega; o ficheiro da pasta de saída conserva a extração original.
+   Os valores lidos de uma imagem ficam com um aviso, por não haver texto no PDF que os
+   confirme. O OCR
    troca o texto, mas não endireita uma tabela impressa deitada (90 graus): para
    essa, use **Rodar páginas e reextrair**. A janela sugere o sentido pela direção
    do texto da página; o OCR é opcional e só serve se o texto do PDF estiver mal.
@@ -382,7 +399,7 @@ e aparece na folha `Revisao` de cada XLSX, com o motivo.
 | Situação                               | Próximo passo                                                                                 |
 | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Falhou                                 | Leia «O que fazer» no relatório; confirme ficheiro, modelos, acesso e instalação.             |
-| Bloqueado por erros                    | Confira no PDF; corrija e verifique, ou marque os alertas como falso alarme; depois aprove.   |
+| Bloqueado por erros                    | Confira no PDF; corrija e verifique, ou responda aos alertas; depois aprove.                  |
 | Por siglas pendentes                   | Use **Aprovar siglas pendentes…**; as decisões aplicam-se e a organização continua.           |
 | Rever                                  | Confira as páginas e os avisos. Registe o resultado mesmo quando o aviso for falso positivo.  |
 | Sem alertas automáticos                | Aplique a amostragem/revisão definida no método; não equivale a aprovação humana.             |

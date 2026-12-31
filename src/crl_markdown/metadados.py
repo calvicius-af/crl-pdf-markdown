@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from . import nomeacao
-from .caminhos import like, longpath
+from .caminhos import like, longpath, replace_file
 
 FICHEIRO = Path("0_gestao/catalogo/metadados_sharepoint.xlsx")
 TABELA = "IRCT"
@@ -95,7 +95,7 @@ def escrever(caminho: Path, linhas: list[dict]) -> Path:
         temporario = Path(handle.name)
     try:
         livro.save(temporario)
-        temporario.replace(caminho)
+        replace_file(temporario, caminho)
     finally:
         temporario.unlink(missing_ok=True)
     return like(caminho, pedido)

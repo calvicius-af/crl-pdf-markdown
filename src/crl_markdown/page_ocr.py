@@ -9,6 +9,7 @@ direitos; as coordenadas voltam depois ao referencial do PDF original.
 """
 
 import json
+import re
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass
@@ -226,10 +227,42 @@ MENSAGEM_CORRECAO_ATIVA = (
     'pasta. As correções que ainda forem precisas têm de ser refeitas depois.')
 
 
+def _reading_summary(path, markdown, pages):
+    """Quantas tabelas com conteúdo saíram das páginas relidas, e onde começam no Markdown."""
+    from docling_core.types.doc import DoclingDocument, TableItem
+
+    tables, first = {page: 0 for page in sorted(pages)}, []
+    for item, _ in DoclingDocument.load_from_json(path).iterate_items():
+        page = next((p.page_no for p in getattr(item, 'prov', []) if p.page_no in pages), None)
+        if page is None:
+            continue
+        if isinstance(item, TableItem):
+            filled = [c.text for c in item.data.table_cells if c.text.strip()]
+            if filled:
+                tables[page] += 1
+                first[:0] = [max(filled, key=len)] if sum(tables.values()) == 1 else []
+        elif getattr(item, 'text', '').strip():
+            first.append(item.text)
+
+    def words(value):
+        return re.sub(r'\W+', ' ', value).strip().casefold()
+    lines = [words(line) for line in markdown.split('\n')]
+    line = next((n for text in first[:5] if words(text)
+                 for n, content in enumerate(lines, 1) if words(text)[:40] in content), 0)
+    return {'tables_on_pages': tables, 'first_line': line}
+
+
 def reextract_pages(output, relative_source, reviewer, models, pages, *, progress=print,
                     rotation=0, ocr=True, discard_active=False):
     """Reextrair páginas; com `discard_active`, a correção ativa é posta de lado (ADR-0031)."""
-    from .revisions import current_pointer, restore_active, set_aside_active
+    from .revisions import (
+        _record,
+        current_pointer,
+        has_text_edits,
+        restore_active,
+        set_aside_active,
+    )
+    from .validation import _verified
 
     if not pages or any(isinstance(p, bool) or not isinstance(p, int) or p < 1 for p in pages):
         raise ValueError('Indique números de página positivos.')
@@ -237,7 +270,11 @@ def reextract_pages(output, relative_source, reviewer, models, pages, *, progres
         raise ValueError('Indique OCR, uma rotação de 90, 180 ou 270 graus, ou ambos.')
     check_ocr_models(models, ocr=ocr)
     set_aside = None
-    if current_pointer(longpath(output).resolve(), relative_source).exists():
+    base = longpath(output).resolve()
+    # Uma reextração anterior sem texto corrigido à mão é a base da seguinte: reler a página 4
+    # não pode apagar o que se releu na 3 (ADR-0036).
+    if (current_pointer(base, relative_source).exists()
+            and has_text_edits(_verified(base, _record(base, relative_source))[2])):
         if not discard_active:
             raise CorrecaoAtiva(MENSAGEM_CORRECAO_ATIVA)
         set_aside = set_aside_active(output, relative_source, reviewer,
@@ -265,6 +302,7 @@ def _reextract_pages(output, relative_source, reviewer, models, pages, *, progre
         copy_extraction,
         create_revision,
         current_pointer,
+        has_text_edits,
         new_publication,
         publication_files,
     )
@@ -286,7 +324,7 @@ def _reextract_pages(output, relative_source, reviewer, models, pages, *, progre
         target, report_path, report = _verified(output, document)
         if _identity(target, report_path, report) != meta['parent']:
             raise ValueError('A versão mudou. Repita o OCR a partir da versão atual.')
-        if report.get('revision'):
+        if has_text_edits(report):
             raise ValueError('Há uma correção humana ativa. Reaplicar OCR exige preservar e reconciliar '
                              'essa edição; use uma nova reauditoria do original para este ensaio.')
         previous_markdown = report.get('markdown_sha256')
@@ -319,6 +357,7 @@ def _reextract_pages(output, relative_source, reviewer, models, pages, *, progre
         meta['ocr_pages'] = list(options.selected_pages) if ocr else []
         meta['reextracted_pages'] = list(options.selected_pages)
         meta['rotation'] = rotation
+        meta['extraction_markdown_sha256'] = updated['markdown_sha256']
         meta['generated_headings'] = updated['generated_headings']
         atomic_write(revision / 'revision.json', json.dumps(meta, ensure_ascii=False, indent=2) + '\n')
         shutil.copy2(published, revision / 'correcao.md')
@@ -337,5 +376,7 @@ def _reextract_pages(output, relative_source, reviewer, models, pages, *, progre
         atomic_write(current_pointer(output, relative_source), json.dumps(pointer, ensure_ascii=False, indent=2) + '\n')
         from .occurrences import record_version
         record_version(output, relative_source, updated, origin='page_rotation' if rotation else 'page_ocr')
-        return like(publication, requested), {**updated,
-                                              'markdown_changed': updated['markdown_sha256'] != previous_markdown}
+        return like(publication, requested), {
+            **updated, 'markdown_changed': updated['markdown_sha256'] != previous_markdown,
+            **_reading_summary(audit / (published.stem + '.docling.json'),
+                               published.read_text(encoding='utf-8'), set(options.selected_pages))}

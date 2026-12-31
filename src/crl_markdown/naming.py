@@ -81,7 +81,9 @@ def _copy_verified(source, destination, digest):
             if not destination.is_file() or sha256_ficheiro(destination) != digest:
                 raise ValueError("Já existe outro PDF com este nome; não substituir.")
         except OSError as error:
-            if error.errno not in {errno.EXDEV, errno.EOPNOTSUPP, errno.EPERM, errno.ENOSYS}:
+            if error.errno not in {errno.EXDEV, errno.EOPNOTSUPP, errno.EPERM, errno.ENOSYS,
+                                   # O Windows responde assim numa partilha sem hard links.
+                                   errno.EINVAL, errno.EACCES}:
                 raise
             # Algumas partilhas não suportam hard links. A criação exclusiva
             # conserva a proteção contra substituição e apaga uma cópia incompleta.

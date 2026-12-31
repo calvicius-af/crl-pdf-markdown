@@ -129,7 +129,7 @@ def decision_state(output, document):
 
 def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
            scope: str, notes: str = '', expected: dict | None = None,
-           expected_decision=_UNSPECIFIED, reconcile_heads=None) -> Path:
+           expected_decision=_UNSPECIFIED, reconcile_heads=None, carried_from=None) -> Path:
     if not reviewer.strip() or decision not in {'aprovado', 'rejeitado'}:
         raise ValueError('Indique o nome de quem reviu e a decisão aprovado/rejeitado.')
     if scope not in {'integral', 'amostra'}:
@@ -175,6 +175,8 @@ def decide(output: Path, relative_source: str, *, reviewer: str, decision: str,
             'report_sha256': _sha256(report_path),
             'previous_decision': previous_decision,
         }
+        if carried_from is not None:
+            record['carried_from'] = carried_from
         if reconcile_heads is not None:
             record['previous_decisions'] = sorted(reconcile_heads)
             record['reconciliation'] = True
@@ -199,7 +201,7 @@ def _decision(output: Path, document: dict, report_path: Path):
 
 def deliver(output: Path, destination: Path) -> Path:
     """Cria entrega nova, completa e imutável; só documentos com revisão integral."""
-    from .caminhos import like, longpath
+    from .caminhos import like, longpath, rename_folder
     requested = destination
     output, destination = longpath(output), longpath(destination)
     with exclusive(output / '_auditoria/.operacao.lock'):
@@ -252,14 +254,15 @@ def deliver(output: Path, destination: Path) -> Path:
                      '| Documento | Revisor | Data |', '| --- | --- | --- |']
             for r in records:
                 review = r['human_review']
-                lines.append(f"| {escaped(r['document'])} | {escaped(review['reviewer'])} | {review['date_utc']} |")
+                lines.append(f"| {escaped(r['document'])} | {escaped(review['reviewer'])} | "
+                             f"{(review.get('carried_from') or review)['date_utc']} |")
             lines += ['', '## Documentos excluídos', '']
             lines += [f"- {escaped(r['document'])}: {escaped(r['reason'])}" for r in excluded] or ['Nenhum.']
             atomic_write(staging / 'conformidade.md', '\n'.join(lines) + '\n')
             # Uma pasta nova impede substituir um corpus já importado/codificado.
             if destination.exists():
                 raise FileExistsError('A pasta de entrega foi criada por outra operação; escolha outro nome.')
-            staging.rename(destination)
+            rename_folder(staging, destination)
         finally:
             if staging.exists():
                 shutil.rmtree(staging)

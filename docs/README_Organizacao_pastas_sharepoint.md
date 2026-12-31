@@ -1,6 +1,6 @@
 # RNC: organização e nomenclatura dos ficheiros
 
-Revisto para a versão 0.4.0rc7 (09/12/2026). As decisões estão nos [registos de decisão](adr/README.md); a aplicação destas regras neste repositório está resumida em [organização e nomes](organizacao-rnc.md).
+Revisto para a versão 0.4.0rc7 (09/12/2026); só as comparações foram revistas para a 0.4.0rc12 (30/12/2026). As decisões estão nos [registos de decisão](adr/README.md); a aplicação destas regras neste repositório está resumida em [organização e nomes](organizacao-rnc.md).
 
 Relatório da Negociação Coletiva · Centro de Relações Laborais · Versão 5.2 · 9 de dezembro de 2026
 
@@ -184,7 +184,7 @@ Esta aplicação trabalha diretamente sobre a árvore do RNC: escolhe-se a pasta
 | `2_processamento/texto/` | Markdown por documento e `_auditoria/` com relatórios, correções e decisões | **Construir Markdown**, `crl-md convert --workspace …` |
 | `2_processamento/maxqda/` | XLSX de variáveis de documento, um por tipologia | nomeação, **Gerar variáveis MAXQDA (sem rede)**, `crl-md maxqda-variables` |
 | `3_analise/corpus_aprovado/` | entregas de Markdown aprovado, com `conformidade.md` | **Entregar aprovados…**, `crl-md deliver` |
-| `3_analise/comparacoes/` | uma pasta por revisão global e um Excel de comparação | `crl-md prepare-comparisons` e `crl-md compare` |
+| `3_analise/comparacoes/` | uma pasta por convenção a comparar, com os dois PDF e os ficheiros da comparação | **Comparar versões…** ou os comandos `crl-md …-comparisons` e `crl-md compare` |
 
 A pasta de saída da conversão pode ficar fora do SharePoint, numa pasta local de caminho curto (ver 2.1). Sem pasta RNC, a aplicação aceita ainda as pastas antigas `data/raw/` e `results/`, por compatibilidade.
 
@@ -624,7 +624,7 @@ O que o comando faz, ao aplicar:
 2. Verifica cada PDF pelo SHA-256 do registo e recusa substituir um ficheiro existente. Dois documentos com o mesmo nome novo ficam ambos por renomear.
 3. Escreve a tabela de correspondência `0_gestao/catalogo/correspondencia_nomes_crl2026.csv` antes de mover qualquer ficheiro, com o nome e o caminho antigos e novos, o SHA-256 e o estado de cada linha. Numa segunda execução, as linhas novas juntam-se às anteriores.
 4. Move cada PDF para a pasta plana da sua família (`convencoes/PRI/` passa a `convencoes/`) e apaga as subpastas `PRI/`, `SPE/` e `APU/` que fiquem vazias. A instalação no destino é exclusiva: se outro processo criar entretanto um ficheiro com o nome novo, esse ficheiro é conservado e o documento fica por renomear.
-5. Renomeia também as pastas de comparação (`3_analise/comparacoes/<nome>/`), o PDF atual e o Excel de comparação que lá estejam, e atualiza as colunas `pasta` e `comparacao` do `pendentes.csv`.
+5. Renomeia também as pastas de comparação (`3_analise/comparacoes/<nome>/`), o PDF atual e o Excel de comparação das versões até à 0.4.0rc11 que lá estejam, e atualiza as colunas `pasta` e `comparacao` do `pendentes.csv`.
 6. Atualiza o registo (guardando o nome e o caminho anteriores), o catálogo e o `metadados_sharepoint.xlsx`.
 7. Lista na tabela, sem os alterar, outros ficheiros da pasta de trabalho cujo nome comece pelo nome antigo (por exemplo, Markdown já convertido), para revisão manual.
 
@@ -646,7 +646,7 @@ Na janela da aplicação, os botões do separador «Preparar e conferir» fazem 
 | `crl-md convert --workspace RNC_Dados_2026 --familia convencao` | **Construir Markdown** | Converte os PDF da família para Markdown, com auditoria, em `2_processamento/texto/` |
 | `crl-md maxqda-variables --workspace RNC_Dados_2026` | **Gerar variáveis MAXQDA (sem rede)** | Regenera os XLSX de variáveis sem renomear |
 | `crl-md deliver --out … --destination …` | **Entregar aprovados…** | Entrega o Markdown aprovado com o relatório de conformidade |
-| `crl-md prepare-comparisons` e `crl-md compare` | (sem botão) | Comparação com a versão completa anterior ([ADR-0028](adr/0028-comparacao-com-a-versao-completa-anterior.md)) |
+| `crl-md prepare-comparisons`, `convert-comparisons`, `compare` e `mark-comparisons` | **Comparar versões…** | Comparação com a versão completa anterior e marcas para o MAXQDA ([ADR-0038](adr/0038-comparar-versoes-na-aplicacao.md)) |
 | `crl-md doctor` | (sem botão) | Verifica a instalação e guarda instruções de reparação |
 
 ### 11.1 Processar um número do BTE

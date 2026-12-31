@@ -23,6 +23,8 @@ class Prepared:
     reordered: bool
     tables: int
     transformations: list[dict] = field(default_factory=list)
+    formulas: dict[str, str] = field(default_factory=dict)  # nó Docling: texto em linha
+    reread: set[str] = field(default_factory=set)  # tabelas lidas pela grelha do PDF
 
 
 def escape_text(text: str) -> str:
@@ -107,13 +109,59 @@ def table_markdown(rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-def item_text(item, findings, reference_words=()) -> str | None:
+STRUCTURAL = re.compile(r"^(?:artigo|cl[aá]usula|cap[ií]tulo|t[ií]tulo|sec[çc][ãa]o|anexo)\b", re.IGNORECASE)
+
+
+def original_text(item) -> str:
+    """Texto do item; sem ele, o que o Docling leu no PDF.
+
+    O Docling classifica alguns trechos como fórmula e, sem o modelo de fórmulas, deixa
+    `text` vazio: só `orig` tem o conteúdo. Desapareciam fórmulas e títulos «Artigo 2.º».
+    """
+    return item.text or getattr(item, "orig", "") or ""
+
+
+def is_formula(item) -> bool:
+    """Fórmula recuperada de `orig`, em que se perde a disposição (frações, expoentes)."""
+    label = getattr(getattr(item, "label", None), "value", "")
+    text = original_text(item).strip()
+    return (label == "formula" and not item.text and bool(re.search(r"[=×÷*/+<>≤≥]|\d\s*[-−–]\s*\d|[(]", text))
+            and not STRUCTURAL.match(text))
+
+
+def _lost_marker(item) -> bool:
+    """O PDF tem a alínea ou o número antes do texto, e o Docling só o guardou no original."""
+    marker = (getattr(item, "marker", "") or "").strip()
+    original = html.unescape(getattr(item, "orig", "") or "").strip()
+    return (bool(re.fullmatch(r"\d+\s*[-–—.)]|[A-Za-zà-ú][.)]|[ivxlIVXL]+\)", marker))
+            and original.startswith(marker)
+            and original[len(marker):].strip() == html.unescape(item.text or "").strip())
+
+
+HEADING_AS_HEADER = re.compile(r'^["«“(.…)\s]*(?:ANEXO\b.{0,60}|(?:Deve|Onde se) l[eê](?:r-se)?:?)$')
+
+
+def headings_as_headers(document, ordered):
+    """Títulos que o Docling tomou por cabeçalho: repostos no início da sua página."""
+    first, found = {}, {}
+    for item in ordered:
+        if getattr(item, 'prov', None):
+            first.setdefault(item.prov[0].page_no, item.self_ref)
+    present = {id(item) for item in ordered}
+    for item in document.texts:
+        if (getattr(item.label, 'value', '') == 'page_header' and len(item.prov) == 1 and id(item) not in present
+                and item.prov[0].page_no in first and HEADING_AS_HEADER.match(item.text.strip())):
+            found.setdefault(first[item.prov[0].page_no], []).append(item)
+    return found
+
+
+def item_text(item, findings, reference_words=(), content=None) -> str | None:
     from docling_core.types.doc import ListItem
 
     label = getattr(getattr(item, "label", None), "value", "")
     if label in {"page_header", "page_footer"}:
         return None
-    text = repair_wrapped(html.unescape(item.text or ""), reference_words)
+    text = repair_wrapped(html.unescape(original_text(item) if content is None else content), reference_words)
     # As mesmas regras estreitas de limpeza do projeto original.
     cleaned = docling_rules.limpar_texto_item(text)
     if cleaned is None:
@@ -130,7 +178,10 @@ def item_text(item, findings, reference_words=()) -> str | None:
     if isinstance(item, ListItem):
         # O Docling pode acrescentar uma bala por cima de um marcador original.
         cleaned = re.sub(r"^[-•]\s+(?=\d+(?:\s*[-–—.)]|[A-ZÀ-Ú])|[a-zà-ú]\))", "", cleaned)
-        if docling_rules.RE_NUMERO_COLADO_LISTA.match(cleaned):
+        if _lost_marker(item) and content is None:
+            # «2.º ciclo» ou «d) e e)» parecem já ter marcador, mas a alínea ficou só no original.
+            cleaned = item.marker.strip() + " " + cleaned
+        elif docling_rules.RE_NUMERO_COLADO_LISTA.match(cleaned):
             cleaned = docling_rules.RE_NUMERO_COLADO_LISTA.sub(r"\1- ", cleaned)
         elif not (docling_rules.RE_MARCADOR_PROPRIO.match(cleaned)
                   or re.match(r"^\d+\s+a\s+\d+\s*[-–—.)]", cleaned)):
@@ -182,16 +233,53 @@ def is_bte_margin_picture(item, document):
     return True
 
 
-def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=(), table_repairs=None) -> Prepared:
+def _inside_reread(item, repairs):
+    """Texto que a tabela relida já contém: a grelha desenhada era maior do que a do Docling."""
+    from .releitura import _plain
+
+    if len(item.prov) != 1:
+        return None
+    prov = item.prov[0]
+    value = _plain(html.unescape(original_text(item)))
+    for node, repair in (repairs or {}).items():
+        if not value or not repair.get('verified') or repair['page'] != prov.page_no:
+            continue
+        x0, top, x1, bottom = repair['bbox']
+        box = prov.bbox.to_top_left_origin(repair['page_height'])
+        if not (x0 <= (box.l + box.r) / 2 <= x1 and top <= (box.t + box.b) / 2 <= bottom):
+            continue
+        if any(value in _plain(part) for part in [*(c for row in repair['rows'] for c in row), repair['note']]):
+            return node
+    return None
+
+
+def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=(), table_repairs=None,
+            fractions=None) -> Prepared:
     from docling_core.types.doc import PictureItem, TableItem, TextItem
+
+    from .releitura import UNEVEN, uneven_rows
 
     findings = []
     ordered = docling_rules._itens_ordenados(document)
     original = [item for item, _ in document.iterate_items()]
     reordered = [id(item) for item in ordered] != [id(item) for item in original]
-    stream, table_data = [], {}
+    stream, table_data, formula_data, formulas = [], {}, {}, {}
     transformations = []
+    reread = set()
+    fractions = fractions or {'placed': {}, 'single': set(), 'unplaced': []}
+
+    def add_formula(node, value):
+        # Numa linha própria: a estruturação juntava-a ao parágrafo seguinte.
+        key = f"CRLFORMULA{len(formula_data)} | CRLFORMULAEND"
+        formula_data[key] = value
+        formulas[node if node not in formulas else f'{node}#{len(formula_data)}'] = value
+        stream.extend([rules.MARCA_TABELA_INI, key, rules.MARCA_TABELA_FIM])
+    headers = headings_as_headers(document, ordered)
     for item in ordered:
+        for header in headers.get(item.self_ref, ()):
+            stream.append(header.text.strip())
+            transformations.append({'stage': 'titulo_lido_como_cabecalho', 'node': header.self_ref,
+                                    'before': '', 'after': header.text.strip()})
         if isinstance(item, PictureItem):
             if is_bte_margin_picture(item, document):
                 continue
@@ -202,18 +290,43 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                                     node=item.self_ref, bbox=box))
         elif isinstance(item, TableItem):
             repair = (table_repairs or {}).get(item.self_ref)
+            if repair and repair.get('as_text'):
+                stream.extend(row[0] for row in repair['rows'])
+                transformations.append({'stage': 'clausulas_lidas_como_tabela', 'node': item.self_ref,
+                                        'page': repair['page']})
+                findings.append(Finding('TABLE_AS_TEXT', 0,
+                    f"Página {repair['page']}: cláusulas sem conteúdo, que não são uma tabela, escritas como texto.",
+                    'info', **item_location(item)))
+                continue
             rows = repair['rows'] if repair else table_rows(item, findings, reference_words)
             if repair:
+                if repair.get('verified'):
+                    reread.add(item.self_ref)
+                    rows = [[rules._texto_celula(repair_wrapped(cell, reference_words)) for cell in row]
+                            for row in rows]
                 transformations.append({'stage': 'reconstrucao_tabela_pdf', 'node': item.self_ref,
                                         **{k: v for k, v in repair.items() if k != 'rows'}})
-                findings.append(Finding('TABLE_RECONSTRUCTED', 0,
-                    f"Página {repair['page']}: grelha reconstruída por linhas desenhadas no PDF; "
-                    'caracteres conferidos. Rever correspondência e importação.', 'warning', **item_location(item)))
+                if repair.get('verified'):
+                    doubt = repair.get('doubt')
+                    findings.append(Finding('TABLE_RECONSTRUCTED', 0,
+                        f"Página {repair['page']}: tabela lida pelas linhas desenhadas no PDF; todas as "
+                        'letras conferidas.' + (f' Conferir no PDF: {doubt}.' if doubt else ''),
+                        'warning' if doubt else 'info', **item_location(item)))
+                else:
+                    findings.append(Finding('TABLE_RECONSTRUCTED', 0,
+                        f"Página {repair['page']}: grelha reconstruída por linhas desenhadas no PDF; "
+                        'caracteres conferidos. Rever correspondência e importação.', 'warning',
+                        **item_location(item)))
                 if repair.get('unassigned'):
                     findings.append(Finding('TABLE_GRID_GAP', 0,
                         f"Página {repair['page']}: {len(repair['unassigned'])} carácter(es) fora "
                         'das células reconhecidas, conservados em linha separada. '
                         'Atribuir a célula correta antes de aprovar.', 'error', **item_location(item)))
+            uneven = [] if repair and repair.get('verified') else uneven_rows(rows)
+            if uneven:
+                findings.append(Finding('TABLE_ROW_VALUES', 0,
+                    f'Tabela {len(table_data) + 1}, linha {uneven[0] + 1}: {UNEVEN}. Conferir no PDF.',
+                    'warning', **item_location(item)))
             if not rows or not any(cell for row in rows for cell in row):
                 findings.append(Finding("TABLE_EMPTY", 0, "Tabela Docling sem conteúdo.", "error", **item_location(item)))
                 continue
@@ -240,6 +353,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
             key = f"CRLTABLE{len(table_data)} | CRLTABLEEND"
             table_data[key] = rows
             stream.extend([rules.MARCA_TABELA_INI, key, rules.MARCA_TABELA_FIM])
+            if repair and repair.get('note'):
+                stream.append(repair['note'])  # nota escrita dentro da moldura, fora das células
             if any(cell.row_span > 1 or cell.col_span > 1 for cell in item.data.table_cells):
                 findings.append(
                     Finding(
@@ -251,8 +366,39 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                     )
                 )
         elif isinstance(item, TextItem):
+            table = _inside_reread(item, table_repairs)
+            if table:
+                transformations.append({'stage': 'texto_dentro_da_tabela_relida', 'node': item.self_ref,
+                                        'table': table, 'before': original_text(item), 'after': ''})
+                continue
+            if item.self_ref in fractions['placed']:
+                for index, piece in enumerate(fractions['placed'][item.self_ref]):
+                    if isinstance(piece, tuple):
+                        add_formula(item.self_ref, html.unescape(piece[0]))
+                    else:
+                        # O marcador da lista só pertence ao início do texto.
+                        piece = (item_text(item, findings, reference_words, piece) if index == 0
+                                 else repair_wrapped(html.unescape(piece), reference_words))
+                        stream.extend((piece or '').splitlines())
+                transformations.append({'stage': 'fracao_pdf', 'node': item.self_ref,
+                                        'before': original_text(item),
+                                        'after': [p[0] if isinstance(p, tuple) else p
+                                                  for p in fractions['placed'][item.self_ref]],
+                                        'reason': 'traço de fração desenhado no PDF'})
+                continue
             text = item_text(item, findings, reference_words)
             before = item.text or ""
+            if text and is_formula(item) and item.self_ref in fractions['single']:
+                add_formula(item.self_ref, " ".join(text.split()))  # no PDF também está numa só linha
+                continue
+            if text and is_formula(item):
+                page = item.prov[0].page_no if item.prov else "?"
+                findings.append(Finding("FORMULA", 0,
+                    f"Página {page}: fórmula «{' '.join(text.split())[:90]}» copiada do PDF em linha; os "
+                    "traços de fração e a posição dos termos perdem-se. Conferir no PDF.",
+                    "warning", **item_location(item)))
+                add_formula(item.self_ref, " ".join(text.split()))
+                continue
             if before != (text or ""):
                 transformations.append({
                     "stage": "normalizacao_item", "node": str(getattr(item, "self_ref", "")),
@@ -262,6 +408,12 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                 })
             if text:
                 stream.extend(text.splitlines())
+    warned = {f.page for f in findings if f.rule == 'FORMULA'}
+    for fraction in fractions['unplaced']:
+        if fraction['page'] not in warned:
+            findings.append(Finding('FORMULA', 0,
+                f"Página {fraction['page']}: há uma fração no PDF, «{fraction['text'][:90]}», sem o traço no "
+                'Markdown. Conferir no PDF.', 'warning', page=fraction['page']))
     if not stream:
         raise RuntimeError("Docling não extraiu texto nem tabelas.")
     source = "\n".join(stream) + "\n"
@@ -270,6 +422,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
     expanded = source
     for key, rows in table_data.items():
         expanded = expanded.replace(key, "\n".join(" | ".join(row) for row in rows))
+    for key, formula in formula_data.items():
+        expanded = expanded.replace(key, formula)
     structure, structured_text = rules.estruturar(expanded, doc_id, subtipo=subtype)
 
     by_id = {node["id"]: node for node in nodes["nos"]}
@@ -328,7 +482,8 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
                 generated.append(heading)
         for line in body:
             output.append(
-                table_markdown(table_data[line]) if line in table_data else escape_text(line)
+                table_markdown(table_data[line]) if line in table_data
+                else escape_text(formula_data.get(line, line))
             )
     markdown = normalize("\n\n".join(output) + "\n")
     plain = plain_markdown(markdown, generated)
@@ -349,5 +504,5 @@ def prepare(document, doc_id: str, *, subtype="desconhecido", reference_words=()
         )
     return Prepared(
         markdown, plain, structure, structured_text, list({f.to_dict()['id']: f for f in findings}.values()), generated, reordered, len(table_data),
-        transformations
+        transformations, formulas, reread
     )

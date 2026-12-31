@@ -34,6 +34,23 @@ FOLDERS = (
 )
 
 
+def workspace_root(folder):
+    """A raiz RNC, mesmo que a pessoa tenha escolhido uma subpasta.
+
+    Escolher `RNC_Dados_2026/0_gestao` criava uma segunda árvore lá dentro, e a
+    conversão deixava de encontrar o catálogo. Abaixo do primeiro nível, só conta
+    como raiz uma pasta que já tenha `0_gestao`.
+    """
+    folder = Path(folder)
+    phases = {name.split("/")[0] for name in FOLDERS}
+    if folder.name in phases:
+        return folder.parent
+    for ancestor in folder.parents:
+        if ancestor.name in phases and (ancestor.parent / "0_gestao").is_dir():
+            return ancestor.parent
+    return folder
+
+
 # Derivados das siglas: nunca se copiam do pacote; são gerados na pasta a partir
 # da semente e do diário da equipa (siglas_decisoes.sincronizar_pasta).
 NAO_COPIAR = {"lista_siglas_global.csv", "siglas.csv", "siglas.manifest.json"}

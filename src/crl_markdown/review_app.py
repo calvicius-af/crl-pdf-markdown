@@ -2,34 +2,35 @@
 
 import json
 import queue
-import re
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
+from .alertas_app import FALSE_ALARM, NOTES, AlertResponses, open_alerts
 from .caminhos import longpath, open_with_system
 from .models import _sha256
 from .pipeline import atomic_write
+from .pre_visualizacao import preview_lines
 from .report import STATUS
 from .ui_labels import (
     CATEGORIES,
     FAMILIES,
     PROFILE_ORIGINS,
     PROFILES,
+    RESPONSES,
     category,
     family,
     rule_label,
 )
 from .validation import _load, _verified, decide, decision_state, review_head
 
-FALSE_ALARM = 'está correto (falso alarme)'
 # Decisão humana sobre a versão atual, separada do estado de qualidade (issue #74).
 DECISIONS = {'por_decidir': 'Por decidir', 'aprovado': 'Aprovado', 'rejeitado': 'Rejeitado'}
 DECISION_FILTER = ['Por decidir', 'Aprovado', 'Rejeitado', 'Todas']
 BATCH_NOTE = 'Aprovação em lote: documento sem alertas automáticos.'
 APPROVAL_NOTE = 'Avisos conferidos no PDF; o Markdown está correto.'
-FALSE_ALARM_NOTE = 'Conferido no PDF: o Markdown está correto; o alerta automático não corresponde a um erro.'
 
 
 def load_document(output, document):
@@ -58,11 +59,37 @@ def current_inventory(output):
             raise ValueError('O relatório da versão ativa perdeu integridade.')
         report = json.loads(path.read_text(encoding='utf-8'))
         document.update(quality_status=report['quality_status'], findings=report.get('findings', []),
+                        document_profile=report.get('document_profile'),
                         markdown_sha256=report.get('markdown_sha256'),
                         source_sha256=report.get('source_sha256'))
     for document in manifest['documents']:
         document['decision'], document['decision_record'] = decision_state(output, document)
     return manifest
+
+
+def profile_code(document):
+    """Código do tipo de documento no filtro; o prefixo evita confusão com o nome de uma pasta."""
+    return 'tipo:' + str(document.get('document_profile') or 'desconhecido')
+
+
+def family_choices(documents):
+    """Opções do filtro «Família»: as pastas e, dentro delas, os tipos de documento.
+
+    As deliberações, as retificações e as alterações ficam na pasta das convenções;
+    só pelo tipo se conseguem isolar. Um tipo que ocupa sozinho uma pasta não se repete.
+    """
+    folders = {}
+    for d in documents:
+        folders.setdefault(family(d), set()).add(profile_code(d))
+    choices = {}
+    for code in sorted(folders):
+        label = FAMILIES.get(code, code.replace('_', ' ').capitalize())
+        choices[label] = code
+        if len(folders[code]) > 1:
+            for kind in sorted(folders[code]):
+                name = PROFILES.get(kind.removeprefix('tipo:'), 'Não identificado')
+                choices.setdefault(f'Só: {name}', kind)
+    return choices
 
 
 class ReviewWindow:
@@ -80,12 +107,17 @@ class ReviewWindow:
         self.shown_document = ''
         self.saved_notes = ''
         self.decision_head = None
+        self.responses = None
+        self.pairs = None  # versões anteriores e a convenção com que se comparam
         self.discard_active = False
         self.window = tk.Toplevel(root)
         self.window.title('Rever documentos')
         self.window.geometry('1150x780')
         self.window.minsize(950, 640)
-        self.window.transient(root)
+        # Ligada a uma janela escondida, esta também fica invisível e, no Mac, o Tk 8.6 tenta
+        # desenhá-la sem fim: `update()` nunca devolve o controlo.
+        if root.winfo_viewable():
+            self.window.transient(root)
         self.window.protocol('WM_DELETE_WINDOW', self.close)
         guards = getattr(root, 'review_close_guards', [])
         guards.append(self.can_close)
@@ -104,19 +136,18 @@ class ReviewWindow:
         self.decision = tk.StringVar(value='Por decidir')
         self.family = tk.StringVar(value='Todas')
         self.rule = tk.StringVar(value='Todas')
-        families = sorted({family(d) for d in self.documents})
-        self.family_values = {FAMILIES.get(code, code.replace('_', ' ').capitalize()): code for code in families}
+        self.family_values = family_choices(self.documents)
         self.rule_values = {label: code for code, label in CATEGORIES.items()}
         self.filter_boxes = {}
         for label, variable, choices in [
             ('Decisão', self.decision, DECISION_FILTER),
-            ('Estado', self.state, ['Todos', *(STATUS[k] for k in ('blocked', 'review', 'passed', 'falhou'))]),
+            ('Estado', self.state, ['Todos', *(STATUS[k] for k in ('blocked', 'review', 'passed', 'falhou', 'nao_processado'))]),
             ('Família', self.family, ['Todas', *self.family_values]),
             ('Problema', self.rule, ['Todas', *self.rule_values]),
         ]:
             ttk.Label(filters, text=label).pack(side='left', padx=(0, 4))
             box = ttk.Combobox(filters, textvariable=variable, values=choices, state='readonly',
-                               width=14 if label == 'Decisão' else 22)
+                               width={'Decisão': 14, 'Família': 34}.get(label, 20))
             box.pack(side='left', padx=(0, 12))
             self.filter_boxes[label] = box
             box.bind('<<ComboboxSelected>>', self.filter_documents)
@@ -131,7 +162,10 @@ class ReviewWindow:
         self.position = tk.StringVar()
         ttk.Label(navigation, textvariable=self.position, width=12, anchor='e').pack(side='left')
         self.status = tk.StringVar()
-        ttk.Label(frame, textvariable=self.status, wraplength=1080).pack(anchor='w')
+        status = ttk.Label(frame, textvariable=self.status, wraplength=1080, justify='left')
+        status.pack(anchor='w')
+        self.window.bind('<Configure>', lambda e: status.configure(wraplength=max(400, e.width - 40))
+                         if e.widget is self.window else None)
         self.findings = ttk.Treeview(frame, columns=('severity', 'rule', 'page', 'message'),
                                      show='headings', height=10, selectmode='browse')
         for key, label, width in [('severity', 'Gravidade', 85), ('rule', 'Problema', 190),
@@ -150,12 +184,11 @@ class ReviewWindow:
         # aparecem na janela principal.
         self.integral = tk.BooleanVar()
         self.page = tk.StringVar()
-        self.resolution_action = tk.StringVar(value=FALSE_ALARM)
         actions = ttk.Frame(frame)
         actions.pack(fill='x', pady=(8, 0))
         ttk.Button(actions, text='Corrigir (PDF e Markdown lado a lado)',
                    command=self.edit_revision).pack(side='left')
-        ttk.Button(actions, text='Está correto (falso alarme)', command=self.resolve).pack(side='left', padx=6)
+        ttk.Button(actions, text='Responder aos alertas…', command=self.answer_alerts).pack(side='left', padx=6)
         self.approve = ttk.Button(actions, text='Aprovar', command=lambda: self.record('aprovado'))
         self.approve.pack(side='left', padx=(18, 6))
         ttk.Button(actions, text='Rejeitar', command=lambda: self.record('rejeitado')).pack(side='left')
@@ -238,8 +271,7 @@ class ReviewWindow:
             messagebox.showerror('Não foi possível atualizar a conferência', str(error), parent=self.window)
             return
         self.documents = self.manifest['documents']
-        self.family_values = {FAMILIES.get(code, code.replace('_', ' ').capitalize()): code
-                              for code in sorted({family(d) for d in self.documents})}
+        self.family_values = family_choices(self.documents)
         for label, variable, values in [('Família', self.family, self.family_values),
                                          ('Problema', self.rule, self.rule_values)]:
             self.filter_boxes[label]['values'] = ['Todas', *values]
@@ -247,7 +279,8 @@ class ReviewWindow:
                 variable.set('Todas')
         choices = []
         for d in self.documents:
-            if self.family.get() != 'Todas' and family(d) != self.family_values.get(self.family.get()):
+            if (self.family.get() != 'Todas'
+                    and self.family_values.get(self.family.get()) not in (family(d), profile_code(d))):
                 continue
             if (self.decision.get() != 'Todas'
                     and DECISIONS.get(d.get('decision'), 'Por decidir') != self.decision.get()):
@@ -298,6 +331,11 @@ class ReviewWindow:
             self.status.set('Sem documentos para os filtros escolhidos.')
             return
         document = next(d for d in self.documents if d['relative_source'] == self.selected.get())
+        if 'quality_status' not in document and document.get('state') in {'falhou', 'nao_processado'}:
+            from .report import pending_reason
+            self.status.set(f"{STATUS[document['state']]}: sem Markdown. {pending_reason(document)} "
+                            'Volte a converter a mesma pasta, sem substituir as saídas existentes.')
+            return
         try:
             self.current = load_document(self.output, document)
             self.decision_head = review_head(self.output, document['relative_source'])
@@ -310,17 +348,20 @@ class ReviewWindow:
             # <revisão>/pub-<8>/doc.md (ADR-0026)
             self.revision = target.parent.parent
         state = report['quality_status']
-        profile = PROFILES.get(report.get('document_profile'), 'Não identificado')
+        profile = 'Tipo de documento: ' + PROFILES.get(report.get('document_profile'), 'Não identificado')
         origin = PROFILE_ORIGINS.get(report.get('profile_origin'))
         if origin:
             profile += f' ({origin})'
-        self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)} · '
+        profile += self.pair_label(report)
+        self.status.set(f'{STATUS.get(state, state)} · {profile} · {self.decision_label(document)}\n'
                         + (self.unblock_steps(report) if state == 'blocked'
                            else 'Confira e aprove ou rejeite.'))
         if document.get('latest_attempt'):
-            self.status.set(self.status.get() + ' · A última tentativa não terminou; '
+            self.status.set(self.status.get() + '\nA última tentativa não terminou; '
                             'está a conferir a versão anterior verificada.')
-        self.approve.configure(state='disabled' if state == 'blocked' else 'normal')
+        # Sempre ativo: um botão apagado não explicava porquê. Com erros por resolver,
+        # `record` diz quais são e pede a confirmação que falta (ADR-0036).
+        self.approve.configure(state='normal')
         for i, finding in enumerate(report.get('findings', [])):
             if finding['severity'] == 'info':
                 continue  # Informação e alertas já resolvidos não pedem ação.
@@ -344,18 +385,33 @@ class ReviewWindow:
             self.notes.insert('1.0', draft['notes'])
             self.saved_notes = draft['notes']
             # Uma nota recuperada nunca equivale a uma nova conferência integral.
-            self.status.set(self.status.get() + f" · Notas de {draft['reviewer']} recuperadas (não é aprovação). "
+            self.status.set(self.status.get() + f"\nNotas de {draft['reviewer']} recuperadas (não é aprovação). "
                             'Indique quem está a rever.')
+
+    def pair_label(self, report):
+        """Na área das comparações, a convenção atual com que esta versão se compara."""
+        from .comparacoes import pares
+        from .extracoes import AREA
+        output = Path(self.output)
+        if '/'.join(output.parts[-2:]) != AREA:
+            return ''
+        if self.pairs is None:
+            try:
+                self.pairs = pares(output.parents[1])
+            except (ValueError, OSError):
+                self.pairs = {}
+        names = self.pairs.get(report.get('source_sha256'))
+        return f" · Versão anterior de {', '.join(names)}" if names else ''
 
     @staticmethod
     def unblock_steps(report):
         """O que desbloqueia um documento com erros (issue #79)."""
         errors = sum(f.get('severity') == 'error' for f in report.get('findings', []))
-        return (f'Para desbloquear os {errors} erro(s): (1) «Corrigir (PDF e Markdown lado a lado)» '
-                'e «Guardar e verificar»; ou (2), se o PDF confirma o Markdown, «Está correto '
-                '(falso alarme)» no aviso selecionado, ou «Mais opções» > «Marcar todos os alertas '
-                'como falso alarme…». Todos os erros admitem falso alarme, que fica registado com o '
-                'seu nome. Depois, «Aprovar».')
+        return (f'Para desbloquear os {errors} erro(s):\n'
+                '1. Se o Markdown está mal, use «Corrigir (PDF e Markdown lado a lado)» e «Guardar e verificar».\n'
+                '2. Se o alerta continuar depois da correção, ou se o Markdown já estava certo, use '
+                '«Responder aos alertas…» e diga o que fez em cada um.\n'
+                '3. No fim, «Aprovar».')
 
     @staticmethod
     def decision_label(document):
@@ -455,7 +511,8 @@ class ReviewWindow:
                 lines.append(f"• {observation['recorded_at_utc']} — {f.get('message', '')}")
                 if f.get('resolution'):
                     resolution = f['resolution']
-                    lines.append(f"  Conferência por {resolution.get('reviewer', 'não indicado')}: "
+                    action = RESPONSES.get(resolution.get('action'), 'Conferência')
+                    lines.append(f"  {action}, por {resolution.get('reviewer', 'não indicado')}: "
                                  + resolution.get('notes', ''))
             for confirmation in row['confirmations']:
                 lines.append(f"• Confirmação por {confirmation['reviewer']} em {confirmation['at_utc']}: "
@@ -609,7 +666,7 @@ class ReviewWindow:
         if self.window.winfo_exists():
             self.window.after(100, self.poll)
 
-    def edit_revision(self):
+    def edit_revision(self, focus=None):
         if not self.current or self.busy:
             return
         from .revisions import create_revision
@@ -640,7 +697,7 @@ class ReviewWindow:
         finding = None
         if self.findings.selection():
             finding = self.current[2]['findings'][int(self.findings.selection()[0])]
-        CorrectionEditor(self, revision, finding)
+        CorrectionEditor(self, revision, focus or finding)
 
     def pdf_panel(self, parent, first_page):
         """Página do PDF desenhada na própria janela, para comparar sem trocar de aplicação."""
@@ -691,11 +748,9 @@ class ReviewWindow:
             state['width'] = int(min(max(state['width'] * factor, 400), 2000))
             show()
 
-        ttk.Button(bar, text='Página anterior', command=lambda: move(-1)).pack(side='left')
-        ttk.Label(bar, textvariable=label, width=18, anchor='center').pack(side='left', padx=6)
-        ttk.Button(bar, text='Página seguinte', command=lambda: move(1)).pack(side='left')
-        ttk.Button(bar, text='Ampliar', command=lambda: zoom(1.25)).pack(side='left', padx=(12, 0))
-        ttk.Button(bar, text='Reduzir', command=lambda: zoom(.8)).pack(side='left', padx=4)
+        ttk.Button(bar, text='Anterior', command=lambda: move(-1)).pack(side='left')
+        ttk.Label(bar, textvariable=label, width=15, anchor='center').pack(side='left', padx=6)
+        ttk.Button(bar, text='Seguinte', command=lambda: move(1)).pack(side='left')
         wanted = tk.StringVar()
 
         def go_to(value):
@@ -711,11 +766,13 @@ class ReviewWindow:
             show()
             return True
 
-        ttk.Label(bar, text='Ir para a página').pack(side='left', padx=(12, 4))
-        entry = ttk.Entry(bar, textvariable=wanted, width=6)
+        ttk.Label(bar, text='Ir para').pack(side='left', padx=(6, 2))
+        entry = ttk.Entry(bar, textvariable=wanted, width=4)
         entry.pack(side='left')
         entry.bind('<Return>', lambda _e: go_to(wanted.get()))
-        ttk.Button(bar, text='Ir', command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
+        ttk.Button(bar, text='Ir', width=2, command=lambda: go_to(wanted.get())).pack(side='left', padx=4)
+        ttk.Button(bar, text='−', width=2, command=lambda: zoom(.8)).pack(side='right')
+        ttk.Button(bar, text='+', width=2, command=lambda: zoom(1.25)).pack(side='right', padx=4)
         canvas.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, 'units'))
         show()
         from types import SimpleNamespace
@@ -735,44 +792,83 @@ class ReviewWindow:
 
     def resolve_all(self):
         """Marcar como falso alarme, com confirmação, todos os alertas pendentes (issue #73)."""
-        self.resolve(every=True)
-
-    def resolve(self, every=False):
-        """Marcar como falso alarme a ocorrência selecionada ou, com `every`, todas as pendentes."""
         if not self.current or self.busy:
             return
-        from .revisions import audit_revision, create_revision
-        findings = self.current[2]['findings']
-        if not every:
-            if not self.findings.selection():
-                messagebox.showinfo('Está correto', 'Selecione o aviso que conferiu. Para todos os '
-                                    'alertas, use «Mais opções» > «Marcar todos os alertas como '
-                                    'falso alarme…».', parent=self.window)
-                return
-            chosen = [findings[int(self.findings.selection()[0])]]
-        else:
-            chosen = [f for f in findings if f.get('severity') != 'info']
-            if not chosen:
-                return
-            if not messagebox.askyesno('Está correto',
-                                       f'Confirma que conferiu no PDF os {len(chosen)} alertas deste documento '
-                                       'e que o Markdown está correto?', parent=self.window):
-                return
+        chosen = open_alerts(self.current[2])
+        if chosen and messagebox.askyesno(
+                'Está correto', f'Confirma que conferiu no PDF os {len(chosen)} alertas deste documento '
+                'e que o Markdown já estava correto?\n\nSe corrigiu o texto, use antes «Responder aos alertas…».',
+                parent=self.window):
+            notes = self.notes.get('1.0', 'end').strip() or NOTES[FALSE_ALARM]
+            self.resolve({f.get('id'): (FALSE_ALARM, notes) for f in chosen})
+
+    def answer_alerts(self):
+        """Uma resposta e uma nota por alerta: corrigido à mão ou falso alarme (ADR-0040)."""
+        if not self.current or self.busy:
+            return
+        report = self.current[2]
+        if not any(f['severity'] != 'info' or f.get('resolution') for f in report['findings']):
+            messagebox.showinfo('Responder aos alertas', 'Este documento não tem alertas.', parent=self.window)
+            return
         try:
             self.check_revision_author()
-            if not all(f.get('id') for f in chosen):
-                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de resolver ocorrências.')
-            notes = self.notes.get('1.0', 'end').strip() or FALSE_ALARM_NOTE
+            if not all(f.get('id') for f in open_alerts(report)):
+                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de responder aos alertas.')
+        except (ValueError, OSError) as error:
+            messagebox.showerror('Responder aos alertas', str(error), parent=self.window)
+            return
+        from .revisions import has_text_edits
+        if self.responses is not None and self.responses.window.winfo_exists():
+            self.responses.window.destroy()
+        shown = self.current
+
+        def send(answers, approve):
+            if self.current is not shown:
+                messagebox.showinfo('Responder aos alertas', 'O documento mudou entretanto. Abra de novo as respostas.',
+                                    parent=self.window)
+                return
+            then = self.approve_answered if approve else None
+            if answers:
+                self.resolve(answers, then)
+            elif then:
+                then()
+        self.responses = AlertResponses(self.window, report, edited=has_text_edits(report), send=send,
+                                        note=self.notes.get('1.0', 'end').strip())
+
+    def approve_answered(self):
+        """Aprova depois de respondidos os alertas; a nota da decisão resume as respostas."""
+        from collections import Counter
+        if not self.notes.get('1.0', 'end').strip():
+            count = Counter(RESPONSES.get(f['resolution']['action'], f['resolution']['action'])
+                            for f in self.current[2]['findings'] if f.get('resolution'))
+            self.notes.delete('1.0', 'end')
+            self.notes.insert('1.0', 'Alertas respondidos: ' + '; '.join(f'{k} ({n})' for k, n in count.items()) + '.')
+        self.record('aprovado')
+
+    def resolve(self, answers, then=None):
+        """Grava as respostas `{id do alerta: (ação, nota)}`; `then` corre se já não houver erros."""
+        from .revisions import audit_revision, create_revision
+        findings = {f.get('id'): f for f in self.current[2]['findings']}
+        try:
+            self.check_revision_author()
+            if None in answers:
+                raise ValueError('Esta auditoria é antiga. Use Reauditar lote antes de responder aos alertas.')
             pages = self.current[2].get('pages') or 1
             if self.revision is None:
                 self.revision = create_revision(self.output, self.selected.get(), self.reviewer.get())
         except (ValueError, OSError) as error:
-            messagebox.showerror('Está correto', str(error), parent=self.window)
+            messagebox.showerror('Responder aos alertas', str(error), parent=self.window)
             return
-        resolutions = [{'finding_id': f['id'], 'page': min(max(int(f.get('page') or 1), 1), pages),
-                        'notes': notes, 'action': 'falso_alarme'} for f in chosen]
+        resolutions = [{'finding_id': key, 'page': min(max(int(findings[key].get('page') or 1), 1), pages),
+                        'notes': note, 'action': action} for key, (action, note) in answers.items()]
         revision = self.revision
-        self.task(lambda: audit_revision(revision, resolutions=resolutions), lambda _result: self.refresh())
+
+        def done(_result):
+            self.saved_notes = self.notes.get('1.0', 'end-1c')  # já seguiram com a resolução
+            self.refresh()
+            if then and self.current and self.current[2].get('quality_status') != 'blocked':
+                then()
+        self.task(lambda: audit_revision(revision, resolutions=resolutions), done)
 
     def ocr_pages(self):
         self.reextract_dialog(rotate=False)
@@ -790,7 +886,10 @@ class ReviewWindow:
             messagebox.showinfo('Responsável', 'Indique o responsável pela nova extração.', parent=self.window)
             return
         self.discard_active = False
-        if self.current[2].get('revision'):
+        if any(not guard() for window, guard in list(self.editors.values()) if window.winfo_exists()):
+            return
+        from .revisions import has_text_edits
+        if has_text_edits(self.current[2]):
             from .page_ocr import MENSAGEM_CORRECAO_ATIVA
             if not messagebox.askyesno('Correção ativa', MENSAGEM_CORRECAO_ATIVA + '\n\nContinuar?',
                                        parent=self.window):
@@ -806,10 +905,16 @@ class ReviewWindow:
                 'do PDF; o PDF original não muda.')).pack(anchor='w', pady=(0, 8))
         else:
             ttk.Label(frame, wraplength=460, justify='left', text=(
-                'O OCR substitui o texto das páginas. Não endireita tabelas deitadas: '
-                'para essas, use «Rodar páginas e reextrair».')).pack(anchor='w', pady=(0, 8))
+                'Para tabelas ou texto que no PDF são uma imagem (não se consegue selecionar o texto). '
+                'As páginas são lidas de novo e entram no Markdown desta conferência; pode indicar '
+                'várias, e as que já releu mantêm-se. Não endireita tabelas deitadas: para essas, '
+                'use «Rodar páginas e reextrair».')).pack(anchor='w', pady=(0, 8))
         ttk.Label(frame, text='Páginas a reler (exemplo: 2,5-7)').pack(anchor='w')
-        pages = tk.StringVar(value=self.page.get())
+        # Sem rotação, propor todas as páginas com figura ou tabela por ler, e não só a do aviso.
+        unread = sorted({f['page'] for f in self.current[2].get('findings', [])
+                         if f.get('rule') in {'IMAGE', 'TABLE_EMPTY'} and f.get('page')
+                         and f.get('severity') == 'error'})
+        pages = tk.StringVar(value=self.page.get() if rotate or not unread else ','.join(map(str, unread)))
         ttk.Entry(frame, textvariable=pages, width=60).pack(fill='x', pady=6)
         angles = {'90 graus, sentido horário': 90, '270 graus (90 no sentido anti-horário)': 270,
                   '180 graus': 180}
@@ -863,13 +968,24 @@ class ReviewWindow:
             dialog.destroy()
 
             def finished(result):
+                # Uma janela «Corrigir» aberta mostrava ainda o texto anterior à leitura.
+                for window, _guard in list(self.editors.values()):
+                    if window.winfo_exists():
+                        window.destroy()
                 self.refresh()
                 _publication, report = result
                 listed = ', '.join(map(str, selected))
+                found = '\n'.join(f'Página {page}: ' + (f'{count} tabela(s) com conteúdo' if count
+                                                        else 'nenhuma tabela reconhecida')
+                                  for page, count in report.get('tables_on_pages', {}).items())
                 if report.get('markdown_changed'):
-                    text = (f'Páginas {listed} reextraídas. O Markdown mudou e esta é agora a versão ativa '
-                            'nesta conferência. Confira-a com «Abrir Markdown» ou «Corrigir». A pasta de '
-                            'saída só muda na próxima entrega.')
+                    if messagebox.askyesno(title, (
+                            f'Leitura terminada.\n\n{found}\n\nO resultado já está no Markdown desta '
+                            'conferência e será o entregue depois de aprovar. O ficheiro na pasta de '
+                            'saída conserva a extração original.\n\n'
+                            'Abrir agora o PDF e o Markdown lado a lado, nessa página?'), parent=self.window):
+                        self.edit_revision(focus={'page': selected[0], 'line': report.get('first_line', 0)})
+                    return
                 else:
                     text = (f'Páginas {listed} reextraídas, mas o Markdown ficou igual ao anterior. '
                             + ('Experimente o outro sentido de rotação ou corrija a tabela à mão.' if rotation
@@ -923,6 +1039,9 @@ class ReviewWindow:
         notes = self.notes.get('1.0', 'end').strip()
         if decision == 'aprovado' and not notes and self.current[2].get('quality_status') == 'review':
             notes = APPROVAL_NOTE
+        if decision == 'aprovado' and self.current[2].get('quality_status') == 'blocked':
+            self.answer_alerts()  # sem respostas não há aprovação
+            return
         try:
             self.check_revision_author()
             # Aprovar declara a conferência do documento; é a decisão que a entrega aceita.
@@ -944,63 +1063,13 @@ class ReviewWindow:
         if following:
             self.selected.set(following[0])
         self.filter_documents()  # com o filtro «Por decidir», o documento decidido sai da lista
-        saved = (f'{label} e gravado: {before}. '
+        saved = (f'{label} e gravado: {before}.\n'
                  + ('A aprovação já está gravada; «Entregar aprovados…», na janela principal, '
-                    'cria a entrega quando quiser. ' if decision == 'aprovado' else ''))
+                    'cria a entrega quando quiser.\n' if decision == 'aprovado' else ''))
         if not following:
             self.status.set(saved + 'Era o último documento desta lista.')
         else:
-            self.status.set(saved + self.status.get())
-
-
-_HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
-_TABLE_RULE = re.compile(r'^\s*\|?[\s:|-]+\|?\s*$')
-_BULLET = re.compile(r'^(\s*)[-*+]\s+(.*)$')
-_BOLD = re.compile(r'\*\*(.+?)\*\*|__(.+?)__')
-_ESCAPED = re.compile(r'\\([\\`*_{}\[\]()#+\-.!|<>])')
-
-
-def _inline(text):
-    """Tira a marcação em linha e devolve (texto, [(etiqueta, início, fim)])."""
-    tags, out, last = [], '', 0
-    for match in _BOLD.finditer(text):
-        out += _ESCAPED.sub(r'\1', text[last:match.start()])
-        inner = _ESCAPED.sub(r'\1', match.group(1) or match.group(2))
-        tags.append(('negrito', len(out), len(out) + len(inner)))
-        out += inner
-        last = match.end()
-    return out + _ESCAPED.sub(r'\1', text[last:]), tags
-
-
-def preview_lines(markdown):
-    """Pré-visualização só de leitura (ADR-0032): uma linha por linha do Markdown.
-
-    Manter a correspondência linha a linha deixa os avisos apontar para a linha certa
-    também na vista formatada.
-    """
-    lines = []
-    for raw in markdown.split('\n'):
-        heading = _HEADING.match(raw)
-        if heading:
-            text, tags = _inline(heading[2])
-            lines.append((text, [(f'titulo{min(len(heading[1]), 3)}', 0, len(text)), *tags]))
-        elif raw.lstrip().startswith('|'):
-            if _TABLE_RULE.match(raw):
-                lines.append(('', []))
-            else:
-                cells = [_inline(c.strip())[0] for c in raw.strip().strip('|').split('|')]
-                text = ' │ '.join(cells)
-                lines.append((text, [('tabela', 0, len(text))]))
-        elif raw.strip() == '<!-- image -->':
-            lines.append(('[imagem]', [('discreto', 0, 8)]))
-        elif _BULLET.match(raw):
-            bullet = _BULLET.match(raw)
-            text, tags = _inline(bullet[2])
-            prefix = bullet[1] + '• '
-            lines.append((prefix + text, [(t, a + len(prefix), b + len(prefix)) for t, a, b in tags]))
-        else:
-            lines.append(_inline(raw))
-    return lines
+            self.status.set(saved + '\nDocumento seguinte: ' + self.status.get())
 
 
 def _fold(text):
@@ -1037,7 +1106,15 @@ class CorrectionEditor:
         edit_body.columnconfigure(0, weight=1)
         # Quebra por palavra (issue #72): só visual; os avisos apontam para linhas lógicas.
         self.text = tk.Text(edit_body, wrap='word', undo=True)
-        self.preview = tk.Text(edit_body, wrap='word', font=('Segoe UI', 10), padx=8, pady=6)
+        # Letras do próprio sistema: «Segoe UI» e «Consolas» só existem no Windows e, no
+        # Mac, as tabelas saíam desalinhadas por falta de letra de largura fixa.
+        base = tkfont.nametofont('TkDefaultFont', root=editor).actual()
+        fixed = tkfont.nametofont('TkFixedFont', root=editor).actual()
+        family_name, size = base['family'], max(10, abs(base['size']))
+        installed = set(tkfont.families(editor))
+        table_family = next((f for f in ('Menlo', 'Consolas') if f in installed), fixed['family'])
+        self.table_font = tkfont.Font(root=editor, family=table_family, size=size - 1)
+        self.preview = tk.Text(edit_body, wrap='word', font=(family_name, size), padx=8, pady=6)
         self.vertical = ttk.Scrollbar(edit_body, orient='vertical')
         self.vertical.grid(row=1, column=1, sticky='ns')
         self.text.insert('1.0', self.session.text)
@@ -1045,17 +1122,29 @@ class CorrectionEditor:
             widget.tag_configure('ocorrencia', background='#fff2a8')
             widget.tag_configure('procura', background='#c9e7ff')
             widget.tag_configure('procura_atual', background='#6fb7ff')
-        for name, size in (('titulo1', 15), ('titulo2', 13), ('titulo3', 11)):
-            self.preview.tag_configure(name, font=('Segoe UI', size, 'bold'), spacing1=6)
-        self.preview.tag_configure('negrito', font=('Segoe UI', 10, 'bold'))
-        self.preview.tag_configure('tabela', font=('Consolas', 9), background='#f3f3f3')
+        for name, extra in (('titulo1', 5), ('titulo2', 3), ('titulo3', 1)):
+            self.preview.tag_configure(name, font=(family_name, size + extra, 'bold'), spacing1=6)
+        self.preview.tag_configure('negrito', font=(family_name, size, 'bold'))
+        # As linhas de uma tabela não quebram: se não couber, desliza-se na horizontal.
+        for name, options in (('tabela', {}), ('tabela_par', {'background': '#eef3f8'}),
+                              ('tabela_titulo', {'background': '#dde6ef'})):
+            self.preview.tag_configure(name, font=self.table_font, wrap='none', **options)
         self.preview.tag_configure('discreto', foreground='#777777')
+        for name in ('ocorrencia', 'procura', 'procura_atual'):
+            self.preview.tag_raise(name)
+        self.horizontal = ttk.Scrollbar(edit_body, orient='horizontal', command=self.preview.xview)
+        self.preview.configure(xscrollcommand=self.horizontal.set)
+        self.preview_width = 0
+        self.widest_table_line = 0
+        self.preview_lines = {}
+        self._resize_job = None
+        self.preview.bind('<Configure>', self._preview_resized)
         from . import settings
         self.mode = None
         self.show_code() if settings.markdown_view() == 'codigo' else self.show_preview()
         # Procurar no Markdown (issue #76), também por Ctrl+F.
         finder = ttk.Frame(edit_body)
-        finder.grid(row=2, column=0, columnspan=2, sticky='ew', pady=(4, 0))
+        finder.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(4, 0))
         self.search_term = tk.StringVar()
         self.search_count = tk.StringVar()
         self._match = -1
@@ -1069,6 +1158,8 @@ class CorrectionEditor:
         self.search_term.trace_add('write', lambda *_: setattr(self, '_match', -1))
         editor.bind('<Control-f>', lambda _e: search_entry.focus_set())
         editor.bind('<Control-F>', lambda _e: search_entry.focus_set())
+        if editor.tk.call('tk', 'windowingsystem') == 'aqua':
+            editor.bind('<Command-f>', lambda _e: search_entry.focus_set())
         line = int((finding or {}).get('line') or 0)
         if line:
             self.mark_line(line)
@@ -1076,14 +1167,14 @@ class CorrectionEditor:
         editor.protocol('WM_DELETE_WINDOW', self.close)
         editor.bind('<Destroy>', self._forget, add='+')
         controls = ttk.Frame(edit_body)
-        controls.grid(row=3, column=0, columnspan=2, sticky='ew', pady=8)
+        controls.grid(row=4, column=0, columnspan=2, sticky='ew', pady=8)
         self.buttons = [
             ttk.Button(controls, text='Guardar e verificar', command=self.audit),
             ttk.Button(controls, text='Guardar sem verificar', command=self.save),
         ]
         for button in self.buttons:
             button.pack(side='left', padx=4)
-        self.hint = ttk.Label(controls, text='Depois de verificar, aprove ou rejeite na janela principal.')
+        self.hint = ttk.Label(controls, text='Depois, aprove ou rejeite em Rever documentos.')
         self.hint.pack(side='left', padx=8)
         # Indicação de trabalho em curso na própria janela (issue #75).
         self.working = False
@@ -1105,6 +1196,7 @@ class CorrectionEditor:
         shown.configure(yscrollcommand=self.vertical.set)
         self.toggle.configure(text='Ver formatado' if mode == 'codigo' else 'Editar Markdown')
         settings.remember_markdown_view(mode)
+        self._fit_horizontal()
 
     def show_code(self):
         """Mostra o código Markdown, onde se fazem as correções (botão «Editar Markdown»)."""
@@ -1112,20 +1204,70 @@ class CorrectionEditor:
 
     def show_preview(self):
         """Vista formatada só de leitura, refeita a partir do texto atual (ADR-0032)."""
+        self._show('formatado')
+        self.window.update_idletasks()
+        self._render_preview()
+
+    def _render_preview(self):
         widget = self.preview
+        self.preview_width = self._table_width()
         widget.configure(state='normal')
         widget.delete('1.0', 'end')
-        for number, (line, tags) in enumerate(preview_lines(self.text.get('1.0', 'end-1c')), 1):
-            if number > 1:
-                widget.insert('end', '\n')
-            widget.insert('end', line)
+        self.preview_lines = {}
+        lines = preview_lines(self.text.get('1.0', 'end-1c'), self.preview_width)
+        longest = max((line for line, tags, _ in lines if any(t[0].startswith('tabela') for t in tags)),
+                      key=len, default='')
+        self.widest_table_line = self.table_font.measure(longest)
+        for number, (line, tags, source) in enumerate(lines, 1):
+            widget.insert('end', ('\n' if number > 1 else '') + line)
             for tag, start, end in tags:
+                # Numa tabela, o fundo vai até ao fim da linha, sem falhas entre linhas.
                 widget.tag_add(tag, f'{number}.{start}', f'{number}.{end}')
-        for start, end in zip(*[iter(self.text.tag_ranges('ocorrencia'))] * 2):
-            widget.tag_add('ocorrencia', f'{start.string.split(".")[0]}.0',
-                           f'{end.string.split(".")[0]}.end')
+            first, _last = self.preview_lines.get(source, (number, number))
+            self.preview_lines[source] = (first, number)
+        for start, _end in zip(*[iter(self.text.tag_ranges('ocorrencia'))] * 2):
+            self._mark_preview(int(start.string.split('.')[0]))
         widget.configure(state='disabled')
-        self._show('formatado')
+        self._fit_horizontal()
+
+    def _table_width(self):
+        """Caracteres da letra das tabelas que cabem na largura do painel."""
+        pixels = self.preview.winfo_width() - 24
+        return max(60, pixels // max(1, self.table_font.measure('0'))) if pixels > 100 else 100
+
+    def _preview_resized(self, _event=None):
+        if self._resize_job is not None:
+            self.preview.after_cancel(self._resize_job)
+        self._resize_job = self.preview.after(200, self._refit_tables)
+
+    def _refit_tables(self):
+        """Refazer as tabelas para a nova largura, sem perder o sítio onde se estava a ler."""
+        self._resize_job = None
+        self._fit_horizontal()
+        if self.mode != 'formatado' or self._table_width() == self.preview_width:
+            return
+        top = int(self.preview.index('@0,0').split('.')[0])
+        source = next((s for s, (a, b) in self.preview_lines.items() if a <= top <= b), None)
+        self._render_preview()
+        self._match = -1
+        if source in self.preview_lines:
+            self.preview.yview(f'{self.preview_lines[source][0]}.0')
+
+    def _fit_horizontal(self):
+        """Barra horizontal só quando uma tabela do documento não cabe na largura.
+
+        Não pode depender das linhas à vista, que é o que o Tk comunica: com uma tabela larga
+        no fundo do painel, a barra tapava-a, deixava de ser precisa, desaparecia, a tabela
+        voltava a ver-se e a janela ficava presa nesse ciclo."""
+        if self.mode == 'formatado' and self.widest_table_line > self.preview.winfo_width() - 24:
+            self.horizontal.grid(row=2, column=0, sticky='ew')
+        else:
+            self.horizontal.grid_remove()
+
+    def _mark_preview(self, line):
+        first, last = self.preview_lines.get(line, (line, line))
+        self.preview.tag_add('ocorrencia', f'{first}.0', f'{last}.end')
+        return first
 
     def toggle_view(self):
         self.show_preview() if self.mode == 'codigo' else self.show_code()
@@ -1140,30 +1282,49 @@ class CorrectionEditor:
             self.search_count.set('')
             return
         content = _fold(widget.get('1.0', 'end-1c'))
-        starts, at = [], content.find(term)
+        matches, at = [], content.find(term)
         while at >= 0:
-            starts.append(at)
+            matches.append((at, at + len(term)))
             at = content.find(term, at + 1)
-        if not starts:
+        if widget is self.preview:
+            matches = self._add_wrapped_cells(matches, content, term)
+        if not matches:
             self._match = -1
             self.search_count.set('sem ocorrências')
             return
-        for start in starts:
-            widget.tag_add('procura', f'1.0+{start}c', f'1.0+{start + len(term)}c')
+        for start, end in matches:
+            widget.tag_add('procura', f'1.0+{start}c', f'1.0+{end}c')
         self._match = (0 if self._match < 0 and delta > 0 else
-                       len(starts) - 1 if self._match < 0 else (self._match + delta) % len(starts))
-        start = starts[self._match]
-        widget.tag_add('procura_atual', f'1.0+{start}c', f'1.0+{start + len(term)}c')
+                       len(matches) - 1 if self._match < 0 else (self._match + delta) % len(matches))
+        start, end = matches[self._match]
+        widget.tag_add('procura_atual', f'1.0+{start}c', f'1.0+{end}c')
         widget.mark_set('insert', f'1.0+{start}c')
         widget.see('insert')
-        self.search_count.set(f'{self._match + 1} de {len(starts)}')
+        self.search_count.set(f'{self._match + 1} de {len(matches)}')
+
+    def _add_wrapped_cells(self, matches, content, term):
+        """Uma expressão partida em duas linhas da mesma célula: destacar a linha da tabela."""
+        offsets, position = [0], 0
+        for line in content.split('\n'):
+            position += len(line) + 1
+            offsets.append(position)
+        for number, raw in enumerate(self.text.get('1.0', 'end-1c').split('\n'), 1):
+            if not raw.lstrip().startswith('|') or term not in _fold(raw):
+                continue
+            first, last = self.preview_lines.get(number, (1, 1))
+            start, end = offsets[first - 1], offsets[last] - 1
+            if not any(start <= a < end for a, _ in matches):
+                matches.append((start, end))
+        return sorted(matches)
 
     def mark_line(self, line):
-        for widget in (self.text, self.preview):
-            widget.tag_remove('ocorrencia', '1.0', 'end')
-            widget.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
-            widget.see(f'{line}.0')
-            widget.mark_set('insert', f'{line}.0')
+        self.text.tag_remove('ocorrencia', '1.0', 'end')
+        self.preview.tag_remove('ocorrencia', '1.0', 'end')
+        self.text.tag_add('ocorrencia', f'{line}.0', f'{line}.end')
+        shown = self._mark_preview(line)
+        for widget, target in ((self.text, line), (self.preview, shown)):
+            widget.see(f'{target}.0')
+            widget.mark_set('insert', f'{target}.0')
 
     def save(self):
         try:
